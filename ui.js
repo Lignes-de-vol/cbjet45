@@ -26,9 +26,9 @@ function RK(a,b,l,ta,tb,fa,fb){ reg(a,'mb',l+' '+ta); reg(b,'mb',l+' '+tb); ACT[
 const LT = (...n) => `<div class="lts">${n.map(t=>`<span><i></i>${t}</span>`).join('')}</div>`;
 const PN = (t,inner,st='') => `<div class="pnl" style="${st};${PST[t]||''}"><div class="pt" data-p="${t.replace(/&amp;/g,'&')}">${t}</div><div class="ctls">${inner}</div></div>`;
 const PST={ // plafonnier : colonnes de hauteur égale, comme sur le poster
- 'TRANSFER':'height:118px','HYDRAULIC':'height:150px','APU':'height:180px','COM':'height:180px','PRESS':'height:124px','DC PWR':'height:116px','BATTERY':'height:116px','AC PWR':'height:108px','PASS SIGNS':'height:120px','ANN LT':'height:120px',
- 'ENG FIRE':'height:330px','FUEL':'height:110px','ENG START':'height:130px','APR':'height:118px','CONTROL':'height:118px','EXTERNAL':'height:244px',
- 'COCKPIT VOICE RECORDER':'height:118px','RAM AIR':'height:104px','PAX OXY':'height:104px','BLEED AIR':'height:228px','CONDITIONING':'height:118px','ANTI ICE':'height:220px','LIGHTING':'height:136px',
+ 'TRANSFER':'height:118px','HYDRAULIC':'height:150px','APU':'height:180px','COM':'height:180px','PRESS':'height:124px','DC PWR':'height:116px','BATTERY':'height:116px','AC PWR':'height:116px','PASS SIGNS':'height:128px','ANN LT':'height:128px',
+ 'ENG FIRE':'height:330px','FUEL':'height:118px','ENG START':'height:130px','APR':'height:126px','CONTROL':'height:126px','EXTERNAL':'height:244px',
+ 'COCKPIT VOICE RECORDER':'height:118px','RAM AIR':'height:104px','PAX OXY':'height:104px','BLEED AIR':'height:228px','CONDITIONING':'height:126px','ANTI ICE':'height:220px','LIGHTING':'height:144px',
  'AUVENT CDB':'width:400px;flex:none','FLIGHT CONTROL PANEL (FCP)':'flex:1'};
 const SUB = t => `<div class="sub">${t}</div>`, BR='<div style="flex-basis:100%"></div>';
 const A3=[45,90,135], AH=[-45,0,45], AK=[-130,0,130];
@@ -342,15 +342,15 @@ const VIEWS={
 // ---------- Zones à taille réelle : maquette fixe mise à l'échelle, zoom intelligent ----------
 const DZW={ovh:1186,main:1385,ped:918,fly:900};   // largeur de la maquette (proportions du poster)
 const ZS={ovh:null,main:null,ped:null,fly:null}; // null = zone entière ajustée à l'écran ; sinon zoom fixé
-for(const v of ZONES){ const s=$('#v-'+v); s.innerHTML=`<div class="zhead"><button class="back" data-go="home">← Cockpit entier</button><div class="zbar" data-zv="${v}" aria-label="Zoom"><button data-zm="fit" title="Voir toute la zone">⤢ Zone entière</button><button data-zm="-" title="Réduire">−</button><span>100 %</span><button data-zm="+" title="Agrandir">+</button></div><span class="zhint">Cliquez un panneau pour le zoomer · glissez le fond pour vous déplacer · Échap pour revenir</span></div><div class="bay" data-zv="${v}"><div class="dz" style="width:${DZW[v]}px">${s.innerHTML}</div></div>`; }
+for(const v of ZONES){ const s=$('#v-'+v); s.innerHTML=`<div class="bay" data-zv="${v}"><div class="dz" style="width:${DZW[v]}px">${s.innerHTML}</div></div>`; }
 const DZH={};
 function zFit(v){ const b=$('#v-'+v+' .bay'); if(!b) return 1; const dz=b.querySelector('.dz');
   if(!DZH[v]&&dz.offsetParent){ const z0=dz.style.zoom; dz.style.zoom=1; DZH[v]=dz.offsetHeight; dz.style.zoom=z0; }
-  const fw=(b.clientWidth-34)/DZW[v], fh=DZH[v]? (innerHeight-150)/DZH[v] : fw;
-  return Math.min(1.25,fw,Math.max(fh,.45)); }
+  const fw=(b.clientWidth-30)/DZW[v], fh=DZH[v]? (b.clientHeight-30)/DZH[v] : fw;
+  return Math.min(1.25,fw,Math.max(fh,.4)); }
 function applyZoom(v){ const b=$('#v-'+v+' .bay'); if(!b||!b.offsetParent) return; const f=zFit(v), z=ZS[v]==null?f:Math.max(ZS[v],f*.999);
   b.querySelector('.dz').style.zoom=z; b.classList.toggle('zoomed',ZS[v]!=null&&z>f*1.01);
-  const sp=$('#v-'+v+' .zbar span'); if(sp) sp.textContent=Math.round(z*100)+' %'; }
+  const sp=$('#zoomTb span'); if(sp&&curView==v) sp.textContent=Math.round(z*100)+' %'; }
 function setZoom(v,z,keep){ const b=$('#v-'+v+' .bay'); const f=zFit(v); const old=ZS[v]==null?f:ZS[v];
   const cx=(b.scrollLeft+b.clientWidth/2)/old, cy=(b.scrollTop+b.clientHeight/2)/old;
   ZS[v]= (z==null||z<=f*1.01)?null:Math.min(2.2,z); applyZoom(v);
@@ -559,10 +559,10 @@ function renderLesBar(){
   bar.style.display='block'; bar.classList.toggle('min',lesMin);
   bar.innerHTML=`<div class="lh">Leçon ${LES.indexOf(L)+1} · ${done?'terminée':(lesStep+1)+'/'+n} <progress max="${n}" value="${lesStep}"></progress><button id="lbMin" title="Réduire / déplier">${lesMin?'▴':'▾'}</button></div>
    <p>${done?'<b>Leçon terminée ✓</b>':`<span class="who">${st.w}</span>${esc(st.x)}`}</p>
-   ${!done&&stepZoom(st)?zoomHTML(stepZoom(st),'lesZoom',260):''}
+   ${!done&&stepZoom(st)?`<div class="lzh">🔍 Regardez l'écran encadré en magenta : <b>${esc(ZR[stepZoom(st)][5]||'')}</b></div>`:''}
    <div class="lb">${!done&&st.act?`<button class="ibtn pri" id="lbAct">${esc(st.act[0])}</button>`:''}${!done&&st.t.length?`<button class="ibtn" id="lbShow">Montrer</button>`:''}${done&&LES.indexOf(L)<LES.length-1?'<button class="ibtn pri" id="lbNx">Leçon suivante</button>':''}<button class="ibtn" id="lbList">Étapes</button><button class="ibtn" id="lbRe">Recommencer</button><button class="ibtn" id="lbQ">Quitter</button></div>`;
   $('#lbMin').onclick=()=>{ lesMin=!lesMin; renderLesBar(); };
-  const zk=!done&&stepZoom(st); frameScreen(zk); if(zk&&!lesMin){ ZV.push({el:$('#lesZoom'),key:zk}); updateZoom(true); }
+  const zk=!done&&stepZoom(st); frameScreen(zk);
   $('#lbAct')&&($('#lbAct').onclick=()=>st.act[1]()); $('#lbShow')&&($('#lbShow').onclick=()=>{ focusCtl(st.t[0]); showGuide(st.t[0]); });
   $('#lbNx')&&($('#lbNx').onclick=()=>startLesson(LES.indexOf(L)+1)); $('#lbList').onclick=()=>showView('lessons');
   $('#lbRe').onclick=()=>startLesson(LES.indexOf(L)); $('#lbQ').onclick=()=>{curLes=null;highlight([]);renderSide();};
@@ -578,7 +578,7 @@ function highlight(ids){ $$('.tgt').forEach(e=>e.classList.remove('tgt')); ids.f
   $$('#ckSvg .z[data-zv]').forEach(g=>g.classList.toggle('hot',zs.has(g.dataset.zv))); }
 // En session (vol développé, à deux) : on reste sur le cockpit entier ; on n'agrandit une zone que si l'on y est déjà
 function sessFocus(id){ if(ZONES.includes(curView)) focusCtl(id); }
-function startLesson(i){ setMode(false); curLes=LES[i]; lesStep=0; preset(curLes.pre); renderSide(); stepShow(); if(!curLes.steps[0].t.length) showView('ovh'); }
+function startLesson(i){ setMode(false); if(window.VD&&VD.on){ VD.stop(); VD.finished=false; } curLes=LES[i]; lesStep=0; preset(curLes.pre); renderSide(); stepShow(); if(!curLes.steps[0].t.length) showView('ovh'); }
 function stepShow(){ const s=curLes&&curLes.steps[lesStep]; highlight(s?s.t:[]); if(s&&s.t[0]) focusCtl(s.t[0]); }
 function lessonTick(){ if(!curLes||lesStep>=curLes.steps.length) return; let adv=false;
   while(lesStep<curLes.steps.length && curLes.steps[lesStep].ok()){ lesStep++; adv=true; }
@@ -624,7 +624,7 @@ function toast(t){ let el=$('#toast'); if(!el){ el=document.createElement('div')
   el.textContent=t; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none',3200); }
 function togglePause(){ S.paused=!S.paused; $('#bPause').textContent=S.paused?'Reprendre':'Pause'; $('#bPause').classList.toggle('on',S.paused); }
 $('#bPause').onclick=togglePause;
-$('#bScr').onclick=()=>{ $('.app').classList.toggle('noscr'); if(ZONES.includes(curView)) setTimeout(()=>applyZoom(curView),50); };
+$('#bScr').onclick=()=>{ $('.app').classList.toggle('noscr'); setTimeout(()=>{ if(ZONES.includes(curView)) applyZoom(curView); if(curView=='home') sizeHome(); },50); };
 $('#bSpeed').onclick=()=>{ S.rate=S.rate==1?2:S.rate==2?4:1; $('#bSpeed').textContent='×'+S.rate; };
 function setMode(free){ explore=free; $('#mFree').classList.toggle('on',free); $('#mAct').classList.toggle('on',!free); document.body.classList.toggle('free',free); hidePop(); }
 $('#mAct').onclick=()=>setMode(false); $('#mFree').onclick=()=>{ setMode(true); toast('Mode libre : cliquez sur ce que vous voulez comprendre'); };
@@ -763,3 +763,39 @@ function frameScreen(key){ $$('.zfr').forEach(e=>e.remove()); if(!key) return; c
   $$('.scr[data-g]').forEach(s=>{ if(s.closest('#ckSvg')) return; const b=document.createElement('button'); b.className='zbtn'; b.title='Agrandir cet écran'; b.textContent='⤢'; s.appendChild(b);
     b.addEventListener('click',e=>{ e.stopPropagation(); const k={PFD:'PFD',ND:'ND',EICAS:'EICAS'}[s.dataset.g]; $('#zmBody').innerHTML=zoomHTML(k,'zmView',innerHeight*.82); m.style.display='grid'; ZV.push({el:$('#zmView'),key:k}); updateZoom(true); }); });
 })();
+
+
+// ===================== Coque de l'application : barre du haut, centre, bande de consigne =====================
+(function shell(){
+  const app=$('.app'), mid=$('#mid'), top=$('.top');
+  const center=document.createElement('div'); center.id='center'; app.insertBefore(center,mid);
+  const bar=document.createElement('div'); bar.id='topbar';
+  bar.innerHTML=`<button id="navTog" class="tbIcon" title="Afficher / masquer le menu (M)">☰</button>
+   <nav id="crumbs" aria-label="Zones du cockpit">${[['home','Cockpit'],['ovh','Plafonnier'],['main','Planche'],['ped','Pupitre'],['fly','Pilotage']].map(([v,t])=>`<button data-go="${v}">${t}</button>`).join('')}</nav>
+   <div class="zbar" id="zoomTb" aria-label="Zoom de la zone"><button data-zm="fit" title="Voir toute la zone (Échap)">⤢</button><button data-zm="-" title="Réduire (Ctrl + molette)">−</button><span>100 %</span><button data-zm="+" title="Agrandir (Ctrl + molette)">+</button></div>
+   <div id="tbTitle"></div><div class="tbSp"></div><div id="netBar"></div>`;
+  center.appendChild(bar);
+  const tools=top.querySelector('.tools'); bar.appendChild(tools);
+  center.appendChild(mid);
+  const coach=document.createElement('div'); coach.id='coach'; coach.appendChild($('#lesCard')); coach.appendChild($('#vdCard')); center.appendChild(coach);
+  // libellés courts dans la barre
+  $('#mAct').textContent='Manipuler'; $('#mFree').textContent='Mode libre';
+  $('#bScr').textContent='Écrans'; $('#bScr').title='Masquer / afficher les écrans de vol (E)';
+  // menu repliable (mémorisé), info-bulles sur les icônes
+  $$('#nav .nv').forEach(b=>b.title=b.querySelector('span').textContent);
+  let nm; try{ nm=localStorage.getItem('cbjNav'); }catch(e){}
+  if(nm==null) nm = innerWidth<1750 ? '1' : '0';
+  app.classList.toggle('navmin',nm=='1');
+  const tog=()=>{ app.classList.toggle('navmin'); try{localStorage.setItem('cbjNav',app.classList.contains('navmin')?'1':'0');}catch(e){} setTimeout(()=>{ if(ZONES.includes(curView)) applyZoom(curView); if(curView=='home') sizeHome(); },60); };
+  $('#navTog').onclick=tog;
+  document.addEventListener('keydown',e=>{ if(S.mcduFocus||(e.target.closest&&e.target.closest('input,textarea'))) return; if(e.ctrlKey||e.metaKey||e.altKey) return;
+    if(e.key=='m'||e.key=='M'){ tog(); } if(e.key=='e'||e.key=='E'){ $('#bScr').click(); } });
+})();
+// En-tête : le titre n'apparaît que hors cockpit ; les onglets de zones indiquent où l'on est
+const _sv=showView; showView=function(v){ _sv(v); const ck=v=='home'||ZONES.includes(v);
+  document.body.classList.toggle('ckView',ck); $$('#crumbs button').forEach(b=>b.classList.toggle('on',b.dataset.go==v));
+  $('#tbTitle').textContent= ck?'':VIEWS[v][1];
+  const zt=$('#zoomTb'); zt.dataset.zv=v; zt.style.display=ZONES.includes(v)?'':'none'; if(v=='home') sizeHome(); };
+function sizeHome(){ const m=$('#mid'), c=$('.ckpt'); if(!m||!c) return; const w=Math.min(m.clientWidth-28, (m.clientHeight-24)*1.6); c.style.width=Math.max(320,w)+'px'; }
+addEventListener('resize',()=>{ if(curView=='home') sizeHome(); });
+showView(curView);

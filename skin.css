@@ -26,19 +26,19 @@
 body.free .ctl:hover{outline:2px dashed #7fd3ff;outline-offset:2px}
 
 /* Interrupteur à levier (toggle) : écrou chromé + levier en bout arrondi */
-.tgb{width:26px;height:26px;margin:12px 0 11px;border-radius:50%;border:1px solid #07080a;position:relative;
+.tgb{width:26px;height:26px;margin:15px 0 15px;border-radius:50%;border:1px solid #07080a;position:relative;
   background:radial-gradient(circle,#0e1012 0 5px,#3b4046 5.5px 6.5px,transparent 7px),
    conic-gradient(from 15deg,#f1f3f5,#8c939a 16%,#e5e8eb 33%,#737a81 50%,#eef0f2 66%,#858c93 83%,#f1f3f5);
   box-shadow:0 2px 3px #000c,inset 0 0 0 2px #00000026}
-.tgb i{position:absolute;left:8.5px;width:7px;top:-9px;height:21px;border-radius:3px;z-index:1;
+.tgb i{position:absolute;left:8.5px;width:7px;top:-7px;height:18px;border-radius:3px;z-index:1;
   background:linear-gradient(90deg,#7d848b,#f7f8f9 40%,#c4c9ce 60%,#6e757c);box-shadow:2px 3px 3px #000a;transition:top .12s,height .12s}
 .tgb i::after{content:"";position:absolute;left:-3px;top:-5px;width:13px;height:10px;border-radius:50%;
   background:radial-gradient(circle at 38% 32%,#fff,#d5d9dd 35%,#7b828a 80%);box-shadow:0 1px 2px #000b}
-.tg[data-p="0"] .tgb i{top:12px;height:21px}
+.tg[data-p="0"] .tgb i{top:12px;height:18px}
 .tg[data-p="0"] .tgb i::after{top:auto;bottom:-5px}
 .tg3[data-p="1"] .tgb i,.tg.spring .tgb i{top:8px;height:8px}
 .tg3[data-p="1"] .tgb i::after,.tg.spring .tgb i::after{top:-2px}
-.tg.spring.flick .tgb i{top:-9px;height:21px}.tg.spring.flick .tgb i::after{top:-5px}
+.tg.spring.flick .tgb i{top:-7px;height:18px}.tg.spring.flick .tgb i::after{top:-5px}
 
 /* Rotacteur : bouton moleté noir, index blanc */
 .rot .knob,.sw .knob{width:30px;height:30px;border-radius:50%;border:1px solid #050607;
@@ -225,7 +225,7 @@ body.free .ctl:hover{outline:2px dashed #7fd3ff;outline-offset:2px}
 #v-ovh .pnl>.pt{margin:0 8px 4px;font-size:11px}
 #v-ovh .ctl .lbl{min-height:0;margin-bottom:1px}
 #v-ovh .ctl{padding:0}
-#v-ovh .tgb{margin:9px 0 8px}
+#v-ovh .tgb{margin:14px 0 13px}
 #v-ovh .tgl{min-height:9px;line-height:1}
 #v-ovh .ctls{gap:0 4px}
 #v-ovh .fgrp{max-width:none;flex:1 1 0;min-width:0;margin:1px;padding:2px}
@@ -235,3 +235,92 @@ body.free .ctl:hover{outline:2px dashed #7fd3ff;outline-offset:2px}
 #v-ovh .rot .rotw{margin-top:-4px}
 .du{justify-content:center}.du .duS{flex:none}
 #v-main .gs .pnl .ctls{flex-wrap:nowrap}
+
+/* =========================================================================
+   COQUE « POSTE D'ENTRAÎNEMENT » : 4 bandes qui ne se chevauchent jamais
+   menu (repliable) | centre = barre du haut + cockpit + bande de consigne | écrans
+   ========================================================================= */
+.app{grid-template-columns:232px minmax(0,1fr) 500px!important}
+.app.navmin{grid-template-columns:62px minmax(0,1fr) 500px!important}
+.app.noscr{grid-template-columns:232px minmax(0,1fr) 0!important}
+.app.navmin.noscr{grid-template-columns:62px minmax(0,1fr) 0!important}
+@media(max-width:1500px){.app{grid-template-columns:210px minmax(0,1fr) 420px!important}.app.navmin{grid-template-columns:62px minmax(0,1fr) 420px!important}}
+#nav{padding:14px 10px;transition:padding .15s}
+.app.navmin #nav{padding:12px 7px;overflow-x:hidden}
+.app.navmin .brand{padding:0 0 12px}.app.navmin .brand b,.app.navmin .brand small,.app.navmin .nv span,.app.navmin .nv em,.app.navmin .nsep,.app.navmin .nfoot,.app.navmin #acct{display:none}
+.app.navmin .brand svg{width:40px;height:40px}
+.app.navmin .nv{justify-content:center;padding:8px 0;min-height:44px}
+.brand{padding:4px 0 14px}.brand b{font-size:22px}
+.nv{min-height:42px;padding:7px 10px;margin:2px 0}.nv span{font-size:14px}
+.nsep{margin:12px 10px 4px}
+
+#center{display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden;background:var(--bg)}
+#topbar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);min-height:56px;flex-wrap:wrap;z-index:6}
+.tbIcon{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:17px;flex:none}
+.tbIcon:hover{background:#f1f4f8}
+#crumbs{display:flex;gap:2px;background:#f1f4f8;border-radius:11px;padding:3px}
+#crumbs button{border:0;background:transparent;border-radius:8px;padding:7px 11px;font:700 13px Manrope;cursor:pointer;color:#4a5668;white-space:nowrap;min-height:34px}
+#crumbs button:hover{background:#e3e9f2;color:#0f1b2d}
+#crumbs button.on{background:var(--navy);color:#fff}
+body:not(.ckView) #crumbs button.on{background:transparent;color:#4a5668}
+#tbTitle{font:800 16px Manrope;color:#0f1b2d;padding-left:6px;white-space:nowrap}
+.tbSp{flex:1}
+#topbar .tools{gap:6px;flex-wrap:nowrap}
+#topbar .hb{min-height:36px;padding:6px 11px;font-size:13.5px}
+#topbar .seg button{min-height:32px;padding:5px 11px;font-size:13.5px}
+#topbar #clock{padding:7px 10px;font-size:12.5px}
+@media(max-width:1750px){#topbar #clock{display:none}}
+@media(max-width:1450px){#crumbs button{padding:7px 8px;font-size:12.5px}#topbar .hb{padding:6px 8px}}
+
+#mid{flex:1;height:auto!important;padding:14px 16px 18px!important;overflow:auto}
+.top{margin-bottom:14px}
+.top .tools:empty{display:none}
+body.ckView .top{display:none}
+body.ckView #freeBanner{display:none!important}
+#freeBanner{margin:0 0 12px}
+
+/* bande de consigne (leçon OU vol développé), toujours sous le cockpit */
+#coach{flex:none;max-height:38vh;overflow:auto;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 18px #0f1b2d14}
+#coach:not(:has(> div[style*="block"])){display:none}
+#lesCard,#vdCard{position:static!important;margin:0!important;border:0!important;border-top:4px solid #c026a8!important;border-radius:0!important;box-shadow:none!important;padding:10px 16px 12px!important}
+#lesCard .lh,#vdCard .lh{gap:10px}
+#vdCard .lh>span:first-child{white-space:nowrap}
+#vdCard .lhr{font-weight:700;color:#7a4a74;letter-spacing:.04em;text-transform:none;white-space:nowrap}
+#vdCard .lh progress,#lesCard .lh progress{flex:1;min-width:60px}
+.vrow{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr) auto;gap:14px;align-items:start;margin-top:8px}
+.vrow .vlog{margin:0;max-height:150px;border-right:1px solid var(--line);padding-right:10px}
+.vrow .vmain>div:first-child{margin-top:0}
+.vside{display:flex;flex-direction:column;gap:4px}
+.vside .ibtn{margin:0;white-space:nowrap}
+.vcall{font-size:20px!important}
+.ibtn{user-select:none;-webkit-user-select:none}
+#lesCard p{font-size:15px;margin:6px 0}
+.lzh{font-size:13px;color:#8a1a78;background:#fdf0fb;border:1px solid #f1c9ea;border-radius:8px;padding:5px 9px;display:inline-block;margin:0 0 6px}
+@media(max-width:1200px){.vrow{grid-template-columns:1fr}.vrow .vlog{display:none}.vside{flex-direction:row;flex-wrap:wrap}}
+
+/* colonne de droite = écrans de vol uniquement (+ fiche dessous) */
+#right{padding:10px!important;background:#e9edf2}
+#right .scrCard{margin-bottom:10px}
+
+/* session à deux : dans la barre du haut */
+#netBar{position:static!important;transform:none!important;display:none;box-shadow:none!important;border-radius:11px!important;padding:3px 4px 3px 10px!important;gap:5px!important;font-size:12.5px!important;flex-wrap:nowrap!important}
+#netBar.on{display:flex}
+#netBar button{min-height:30px!important;padding:4px 9px!important;font-size:12.5px!important}
+#netBar .nbP{padding:3px 7px!important}
+
+/* accueil : le cockpit occupe la place */
+#v-home .zones{display:none}
+.ckpt{margin:0 auto}
+
+
+/* le cockpit remplit le centre */
+body.ckView #mid{overflow:hidden;padding:10px 12px!important}
+body.ckView .view.on{height:100%}
+#v-home .ov{height:100%;display:flex;align-items:center;justify-content:center}
+.bay{height:100%;max-height:none!important;margin:0}
+#zoomTb{margin:0}
+.ibtn.pri kbd{background:#ffffff2e;color:#fff;border-color:#ffffff66}
+
+#topbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#topbar>*{flex:none}
+#zoomTb button{min-width:30px;height:30px}

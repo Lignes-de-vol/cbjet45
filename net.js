@@ -166,18 +166,17 @@ NET.paintLv=function(){ const me=$('#nbMe'), pe=$('#nbPeer');
 document.addEventListener('keydown',e=>{ if(e.ctrlKey&&e.shiftKey&&(e.key=='M'||e.key=='m')){ e.preventDefault(); NET.toggleMic(); } });
 // barre de session flottante
 NET.renderBar=function(){
-  let b=$('#netBar'); const con=NET.conn&&NET.conn.open;
-  if(!con){ if(b) b.remove(); return; }
-  if(!b){ b=document.createElement('div'); b.id='netBar'; document.body.appendChild(b);
+  let b=$('#netBar'); const con=NET.conn&&NET.conn.open; if(!b) return;
+  if(!con){ b.innerHTML=''; b.classList.remove('on'); return; } b.classList.add('on');
+  if(!b.dataset.bound){ b.dataset.bound=1;
     b.addEventListener('click',e=>{ const k=e.target.closest('[data-nb]'); if(!k) return; const a=k.dataset.nb;
       if(a=='mic') NET.toggleMic(); if(a=='leave'){ NET.leave(); renderNet(); } if(a=='home'){ showView('home'); $('#mid').scrollTop=0; } }); }
   const other=NET.peerRole||'…';
-  b.innerHTML=`<span class="nbDot"></span><b>Session ${NET.code}</b>
-   <span class="nbP" id="nbMe" title="Vous">${VD.role} · vous ${NET.micOn?'🎙':'🔇'}</span>
-   <span class="nbP" id="nbPeer" title="Votre binôme">${other} · binôme ${NET.peerMic?'🎙':'🔇'}</span>
-   <button data-nb="mic" class="nbMic ${NET.micOn?'on':''}" title="Activer / couper le micro (Ctrl+Maj+M)">${NET.micOn?'🎙 Micro activé':(NET.stream?'🔇 Micro coupé':'🎙 Activer le micro')}</button>
-   <button data-nb="home" title="Cockpit entier (Échap)">Cockpit</button>
-   <button data-nb="leave" class="nbLeave" title="Quitter la session">Quitter</button>`;
+  b.innerHTML=`<span class="nbDot" title="Session ${NET.code} connectée"></span><b>${NET.code}</b>
+   <span class="nbP" id="nbMe" title="Vous">${VD.role} ${NET.micOn?'🎙':'🔇'}</span>
+   <span class="nbP" id="nbPeer" title="Votre binôme">${other} ${NET.peerMic?'🎙':'🔇'}</span>
+   <button data-nb="mic" class="nbMic ${NET.micOn?'on':''}" title="Activer / couper le micro (Ctrl+Maj+M)">${NET.micOn?'🎙 Micro':'🔇 Micro'}</button>
+   <button data-nb="leave" class="nbLeave" title="Quitter la session">✕</button>`;
 };
 const _ns=netStatus; netStatus=function(t,e){ _ns(t,e); NET.renderBar(); };
 // ---------- Page ----------

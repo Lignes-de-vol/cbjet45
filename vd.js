@@ -428,8 +428,8 @@ function vdCard(){
        ${s.acts.some(a=>/^rev/.test(a.spec))?'<button class="ibtn" data-vd="rev">'+(VD.rev?'Désarmer':'Armer')+' les reverses</button>':''}
        ${deb&&s.acts.length?'<button class="ibtn" data-vd="show">Montrer</button>':''}</div></div>`;
   }
-  c.innerHTML=`<div class="lh">Vol développé · ${esc(P.n)} · vous êtes ${VD.role} <progress max="${n}" value="${VD.i}"></progress><button data-vd="min">${VD.min?'▴':'▾'}</button></div>
-   ${VD.min?'':`<div class="vlog">${logH}</div>${body}${VD.warn?`<div class="vwarn">${esc(VD.warn)}</div>`:''}<div class="vbtns"><button class="ibtn" data-vd="pause">${S.paused?'Reprendre':'Pause'}</button><button class="ibtn" data-vd="again">Recommencer</button><button class="ibtn" data-vd="stop">Arrêter</button></div>`}`;
+  c.innerHTML=`<div class="lh"><span>▶ Vol développé · ${esc(P.n)}</span><span class="lhr">vous êtes <b>${VD.role}</b> · ${VD.lvl=='deb'?'débutant':'confirmé'} · ${VD.i}/${n}</span><progress max="${n}" value="${VD.i}"></progress><button data-vd="min">${VD.min?'▴':'▾'}</button></div>
+   ${VD.min?'':`<div class="vrow"><div class="vlog">${logH||'<div class="vl">Début de la phase…</div>'}</div><div class="vmain">${body}${VD.warn?`<div class="vwarn">${esc(VD.warn)}</div>`:''}</div><div class="vside"><button class="ibtn" data-vd="pause">${S.paused?'▶ Reprendre':'❚❚ Pause'}</button><button class="ibtn" data-vd="again">↺ Recommencer</button><button class="ibtn" data-vd="stop">■ Arrêter</button></div></div>`}`;
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-vd]'); if(!b) return; const k=b.dataset.vd;
   if(window.NET&&NET.guest&&['said','hint','brk','rev','ff','again','stop','nextph'].includes(k)){ NET.send({t:'vd',k}); if(k=='hint'){VD.hiShow=true;vdCard();} return; }
