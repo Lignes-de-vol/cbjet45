@@ -57,7 +57,7 @@ function mcduKeyPress(k){
   if(f.sp.length<22) f.sp+=k;
 }
 function mcduLsk(l){ const pg=MP[S.fms.page](), fn=pg.k[l]; if(!fn) return; const v=S.fms.sp.trim(); const r=fn(v); if(r!=='bad' && v && fn.length) S.fms.sp=''; }
-function mcduClick(e){ audioInit(); const k=e.target.closest('[data-k]'), l=e.target.closest('[data-l]'); if(explore) return; if(k) mcduKeyPress(k.dataset.k); if(l) mcduLsk(l.dataset.l); renderMCDU(); }
+function mcduClick(e){ audioInit(); const k=e.target.closest('[data-k]'), l=e.target.closest('[data-l]'); if(explore) showGuide('MCDU'); if(k) mcduKeyPress(k.dataset.k); if(l) mcduLsk(l.dataset.l); renderMCDU(); }
 function mcduKey(e){
   if(e.key=='Escape'){ S.mcduFocus=false; $('#mcduBox').style.outline=''; return; }
   e.preventDefault();

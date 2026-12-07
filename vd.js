@@ -272,7 +272,7 @@ VD.start=function(ph,opt={}){
   if(!opt.keep){ vdPreset(P.pre); if(P.mod) P.mod(); }
   VD.steps=expand(P.steps); VD.enter(0);
   if(!(window.NET&&NET.conn)) VD.seats={PF:VD.role=='PF'?'me':'bot',PM:VD.role=='PM'?'me':'bot'};
-  curLes=null; highlight([]); renderLesBar(); setMode(false);
+  curLes=null; highlight([]); renderLesBar(); setMode(false); if(!ZONES.includes(curView)) showView('home');
   VD.render(true); if(window.NET&&NET.host) NET.push();
 };
 VD.stop=function(){ VD.on=false; S.botStick=false; S.scripted=false; S.trBrake=false; highlight([]); frameScreen(null); VD.render(true); try{speechSynthesis.cancel();}catch(e){} };
@@ -318,7 +318,7 @@ VD.step=function(dt){
   if(!VD.entered){ VD.entered=true; VD.dirty=true;
     if(s.clOpen) eclOpen(s.clOpen);
     if(s.env) VD.envStart(s.env);
-    if(seatOf(s.r)!='bot' && VD.lvl=='deb'){ const ids=[...new Set(s.acts.flatMap(a=>a.ids).concat(s.clItem?['kVALID']:[]))]; highlight(ids); if(ids[0] && seatOf(s.r)=='me') focusCtl(ids[0]); }
+    if(seatOf(s.r)!='bot' && VD.lvl=='deb'){ const ids=[...new Set(s.acts.flatMap(a=>a.ids).concat(s.clItem?['kVALID']:[]))]; highlight(ids); if(ids[0] && seatOf(s.r)=='me') sessFocus(ids[0]); }
     else highlight([]);
   }
   VD.t+=dt;

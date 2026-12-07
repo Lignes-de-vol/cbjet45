@@ -91,7 +91,7 @@ kbd{font:12px "B612 Mono",monospace;background:#f1f4f8;border:1px solid #d6dde7;
   <div class="top">
     <div class="tt"><div class="eyebrow" id="vEye">Vue d'ensemble</div><h1 id="vTitle">Le poste de pilotage</h1><p class="lead" id="vLead">Cliquez sur une zone du cockpit pour y travailler.</p></div>
     <div class="tools">
-      <div class="seg" role="group" aria-label="Mode"><button id="mAct" class="on" title="Les clics actionnent les commandes">Manipuler</button><button id="mFree" title="Les clics expliquent sans rien actionner">Mode libre · à quoi ça sert ?</button></div>
+      <div class="seg" role="group" aria-label="Mode"><button id="mAct" class="on" title="Les clics actionnent les commandes">Manipuler</button><button id="mFree" title="Les clics actionnent la commande et ouvrent une bulle explicative">Mode libre · à quoi ça sert ?</button></div>
       <button class="hb" id="bScr" title="Masquer / afficher la colonne des écrans">Écrans ⇆</button>
       <button class="hb" id="bPause">Pause</button>
       <button class="hb" id="bSpeed">×1</button>
@@ -116,7 +116,7 @@ kbd{font:12px "B612 Mono",monospace;background:#f1f4f8;border:1px solid #d6dde7;
 .zc span{color:var(--mut);font-size:13.5px;display:block}
 .zc em{font-style:normal;font:700 12px Manrope;color:var(--blue);display:block;margin-top:8px}
 </style>
-<div id="freeBanner">Mode libre : cliquez sur n'importe quel interrupteur, écran (et chaque partie d'écran), titre de panneau ou zone du cockpit pour savoir à quoi il sert. Rien n'est actionné.</div>
+<div id="freeBanner">Mode libre : chaque clic actionne normalement la commande et ouvre en plus une bulle qui explique à quoi elle sert. Cliquez aussi sur un écran (et chaque partie d'écran), un titre de panneau ou une zone du cockpit.</div>
 <section class="view on" id="v-home">
   <div class="ov">
     <div class="ckpt"><svg id="ckSvg" viewBox="0 0 1200 760" role="img" aria-label="Vue d'ensemble du cockpit CBJET-45"></svg></div>
@@ -377,10 +377,11 @@ body.free #freeBanner{display:block}
  <p class="lead">Un poste de pilotage interactif pour réviser les flux, les check-lists et les annonces avant les séances au simulateur.</p>
  <ol><li><b>Vue cockpit</b> : cliquez sur une zone (plafonnier, auvent, planche, pupitre, mini-manches) pour l'ouvrir.</li>
  <li><b>Fiche fonction</b> : chaque commande ou écran cliqué est expliqué dans la colonne de droite (fonction, positions, usage en procédure, PF/PM).</li>
- <li><b>Mode libre</b> (en haut) : chaque clic explique l'objet touché sans rien actionner.</li><li><b>Leçons</b> : 7 leçons guidées, de la mise sous tension au parking ; la commande à actionner clignote en magenta.</li><li><b>Vol développé</b> : choisissez PF ou PM, l'ordinateur joue l'autre pilote (voix et actions) ; vous faites vos actions et vos annonces à voix haute.</li><li><b>Session à deux</b> : chacun sur son ordinateur, avec un code de session.</li><li><b>Équipage PF / PM</b> : 4 jeux pour comprendre qui fait quoi dans le poste.</li></ol><div id="welAcct"></div>
+ <li><b>Mode libre</b> (en haut) : chaque clic actionne la commande et l'explique dans une bulle.</li><li><b>Leçons</b> : 7 leçons guidées, de la mise sous tension au parking ; la commande à actionner clignote en magenta.</li><li><b>Vol développé</b> : choisissez PF ou PM, l'ordinateur joue l'autre pilote (voix et actions) ; vous faites vos actions et vos annonces à voix haute.</li><li><b>Session à deux</b> : chacun sur son ordinateur, avec un code de session.</li><li><b>Équipage PF / PM</b> : 4 jeux pour comprendre qui fait quoi dans le poste.</li></ol><div id="welAcct"></div>
  <p class="note">Outil de révision personnel et non officiel, construit d'après le mémento stagiaire. Le modèle de vol et certains systèmes sont simplifiés : la référence reste le mémento et votre instructeur. Fonctionne mieux sur ordinateur ou tablette récente ; votre progression reste dans votre navigateur.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="ibtn pri" id="wGo">Commencer par la leçon 1</button><button class="ibtn" id="wFree">Explorer librement</button></div>
 </div></div>
+<link rel="stylesheet" href="skin.css">
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script src="sim.js"></script>

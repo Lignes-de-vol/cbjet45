@@ -38,7 +38,7 @@ NET.leave=function(silent){
   try{ NET.calls.forEach(c=>c.close()); }catch(e){} NET.calls=[];
   if(NET.stream){ NET.stream.getTracks().forEach(t=>t.stop()); NET.stream=null; }
   try{ if(NET.conn) NET.conn.close(); }catch(e){} try{ if(NET.peer) NET.peer.destroy(); }catch(e){}
-  Object.assign(NET,{host:false,guest:false,conn:null,peer:null,peerRole:'',code:silent?NET.code:''});
+  Object.assign(NET,{host:false,guest:false,conn:null,peer:null,peerRole:'',micOn:false,peerMic:false,code:silent?NET.code:''});
   if(!silent){ netStatus(''); if(VD.on) VD.seatsUpdate(); }
 };
 
@@ -54,7 +54,7 @@ const _vdStart=VD.start; VD.start=function(ph,opt){ if(NET.guest){ NET.send({t:'
 NET.onData=function(m){
   if(!m||!m.t) return;
   if(NET.host){
-    if(m.t=='role'){ if(m.r==VD.role){ NET.send({t:'roleBusy',r:m.r}); } NET.peerRole=m.r; if(VD.on) VD.seatsUpdate(); netStatus('Connecté'); toast('Votre binôme est '+m.r); }
+    if(m.t=='role'){ if(m.r==VD.role){ NET.send({t:'roleBusy',r:m.r}); } NET.peerRole=m.r; if(VD.on) VD.seatsUpdate(); netStatus('Connecté'); toast('Votre binôme est '+m.r); NET.renderBar(); }
     else if(m.t=='ctl'){ doCtl(m.d); VD.onUser(m.d.id); }
     else if(m.t=='thr'){ S.thr=[m.v[0],m.v[1]]; VD.onUser('thr'); }
     else if(m.t=='stick'){ NET.rStick={x:m.x,y:m.y,t:performance.now()}; }
@@ -65,7 +65,9 @@ NET.onData=function(m){
     else if(m.t=='vdstart'){ VD.start(m.ph); }
     else if(m.t=='vd'){ if(m.k=='said'){ const s=VD.cur(); if(s&&s.s&&VD.seats[s.r]=='partner'){ VD.saidF=true; VD.dirty=true; } } else if(m.k=='hint'){ VD.hints++; } else vdCmd(m.k); }
     else if(m.t=='pause'){ togglePause(); }
-  } else {
+  }
+  if(m.t=='mic'){ NET.peerMic=!!m.on; NET.renderBar(); toast(m.on?'Votre binôme a activé son micro':'Votre binôme a coupé son micro'); return; }
+  if(NET.host){} else {
     if(m.t=='hello'){ NET.peerRole=m.role; if(m.role==VD.role){ VD.role=m.role=='PF'?'PM':'PF'; NET.send({t:'role',r:VD.role}); toast('L\'hôte est déjà '+m.role+' : vous êtes '+VD.role); } }
     else if(m.t=='roleBusy'){ VD.role=m.r=='PF'?'PM':'PF'; NET.send({t:'role',r:VD.role}); toast(m.r+' déjà pris : vous êtes '+VD.role); }
     else if(m.t=='snap'){ NET.applySnap(m); }
@@ -110,7 +112,8 @@ NET.applySnap=function(m){
   Object.assign(VD,{on:d.on,finished:d.finished,ph:d.ph,i:d.i,latch:d.latch,saidF:d.saidF,waiting:d.waiting,warn:d.warn,rev:d.rev,doneMsg:d.doneMsg,seats});
   VD.log=d.log.map(l=>Object.assign({},l,{me:l.me=='me'?'partner':l.me=='partner'?'me':l.me}));
   if(d.on && d.i!=wasI){ VD.hiShow=false; const s=VD.cur();
-    if(s && seats[s.r]=='me' && VD.lvl=='deb'){ const ids=[...new Set(s.acts.flatMap(a=>a.ids).concat(s.clItem?['kVALID']:[]))]; highlight(ids); if(ids[0]) focusCtl(ids[0]); } else highlight([]); }
+    if(s && seats[s.r]=='me' && VD.lvl=='deb'){ const ids=[...new Set(s.acts.flatMap(a=>a.ids).concat(s.clItem?['kVALID']:[]))]; highlight(ids); if(ids[0]) sessFocus(ids[0]); } else highlight([]); }
+  if(d.on && !wasOn && !ZONES.includes(curView)) showView('home');
   if(!d.on && wasOn) highlight([]);
   VD.dirty=true;
 };
@@ -137,18 +140,46 @@ preset=function(k){ if(NET.guest){ NET.send({t:'preset',k}); return; } preset0(k
 const _tp=togglePause; togglePause=function(){ if(NET.guest){ NET.send({t:'pause'}); return; } _tp(); };
 const _ms=VD.markSaid; VD.markSaid=function(){ if(NET.guest){ const s=VD.cur(); if(s&&s.s&&VD.seats[s.r]=='me'){ VD.saidF=true; VD.dirty=true; NET.send({t:'vd',k:'said'}); } return; } _ms(); };
 
-// ---------- Voix (micro) ----------
-NET.mic=async function(){
-  if(!NET.conn){ toast('Connectez-vous d\'abord'); return; }
-  try{ NET.stream=NET.stream||await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
-  catch(e){ toast('Micro refusé ou indisponible'); return; }
-  const call=NET.peer.call(NET.conn.peer,NET.stream); NET.hook(call); renderNet();
+// ---------- Voix (micro, façon Teams) ----------
+NET.micOn=false; NET.peerMic=false;
+NET.toggleMic=async function(){
+  if(!NET.conn){ toast('Connectez-vous d\'abord à une session'); return; }
+  if(!NET.stream){
+    try{ NET.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }
+    catch(e){ toast('Micro refusé ou indisponible : autorisez le micro dans le navigateur'); return; }
+    NET.micOn=true; NET.meter(NET.stream,'me');
+    const call=NET.peer.call(NET.conn.peer,NET.stream); NET.hook(call);
+  } else { NET.micOn=!NET.micOn; NET.stream.getAudioTracks().forEach(tr=>tr.enabled=NET.micOn); }
+  NET.send({t:'mic',on:NET.micOn}); NET.renderBar(); if(curView=='net') renderNet();
 };
-NET.onCall=function(call){ call.answer(NET.stream||undefined); NET.hook(call); toast('Votre binôme a activé le micro'); };
-NET.hook=function(call){ NET.calls.push(call); call.on('stream',rs=>{ let a=$('#netAudio'); if(!a){ a=document.createElement('audio'); a.id='netAudio'; a.autoplay=true; document.body.appendChild(a); } a.srcObject=rs; a.play().catch(()=>{}); }); };
-NET.muted=false;
-NET.mute=function(){ if(!NET.stream) return; NET.muted=!NET.muted; NET.stream.getAudioTracks().forEach(t=>t.enabled=!NET.muted); renderNet(); };
-
+NET.onCall=function(call){ call.answer(NET.stream||undefined); NET.hook(call); };
+NET.hook=function(call){ NET.calls.push(call);
+  call.on('stream',rs=>{ let a=document.createElement('audio'); a.autoplay=true; a.srcObject=rs; document.body.appendChild(a); a.play().catch(()=>toast('Cliquez une fois dans la page pour entendre votre binôme')); NET.meter(rs,'peer'); });
+  call.on('close',()=>{}); };
+// niveau sonore (indicateur « parle »)
+NET.lv={me:0,peer:0};
+NET.meter=function(stream,who){ try{ const AC=window.AudioContext||window.webkitAudioContext; NET.ac=NET.ac||new AC(); const src=NET.ac.createMediaStreamSource(stream), an=NET.ac.createAnalyser(); an.fftSize=512; src.connect(an);
+  const buf=new Uint8Array(an.fftSize); const loop=()=>{ if(!NET.conn){ return; } an.getByteTimeDomainData(buf); let m=0; for(const v of buf) m=Math.max(m,Math.abs(v-128)); NET.lv[who]=m/128; NET.paintLv(); requestAnimationFrame(loop); }; loop(); }catch(e){} };
+NET.paintLv=function(){ const me=$('#nbMe'), pe=$('#nbPeer');
+  if(me) me.classList.toggle('talk',NET.micOn&&NET.lv.me>.06);
+  if(pe) pe.classList.toggle('talk',NET.peerMic&&NET.lv.peer>.06); };
+document.addEventListener('keydown',e=>{ if(e.ctrlKey&&e.shiftKey&&(e.key=='M'||e.key=='m')){ e.preventDefault(); NET.toggleMic(); } });
+// barre de session flottante
+NET.renderBar=function(){
+  let b=$('#netBar'); const con=NET.conn&&NET.conn.open;
+  if(!con){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement('div'); b.id='netBar'; document.body.appendChild(b);
+    b.addEventListener('click',e=>{ const k=e.target.closest('[data-nb]'); if(!k) return; const a=k.dataset.nb;
+      if(a=='mic') NET.toggleMic(); if(a=='leave'){ NET.leave(); renderNet(); } if(a=='home'){ showView('home'); $('#mid').scrollTop=0; } }); }
+  const other=NET.peerRole||'…';
+  b.innerHTML=`<span class="nbDot"></span><b>Session ${NET.code}</b>
+   <span class="nbP" id="nbMe" title="Vous">${VD.role} · vous ${NET.micOn?'🎙':'🔇'}</span>
+   <span class="nbP" id="nbPeer" title="Votre binôme">${other} · binôme ${NET.peerMic?'🎙':'🔇'}</span>
+   <button data-nb="mic" class="nbMic ${NET.micOn?'on':''}" title="Activer / couper le micro (Ctrl+Maj+M)">${NET.micOn?'🎙 Micro activé':(NET.stream?'🔇 Micro coupé':'🎙 Activer le micro')}</button>
+   <button data-nb="home" title="Cockpit entier (Échap)">Cockpit</button>
+   <button data-nb="leave" class="nbLeave" title="Quitter la session">Quitter</button>`;
+};
+const _ns=netStatus; netStatus=function(t,e){ _ns(t,e); NET.renderBar(); };
 // ---------- Page ----------
 function renderNet(){
   const B=$('#v-net'); if(!B) return;
@@ -162,7 +193,7 @@ function renderNet(){
   if(con) st+=`<div class="card"><h3>Équipage</h3><p>Vous : <b>${mineRole}</b> (${mineRole=='PF'?'place droite':'place gauche'}) · Binôme : <b>${NET.peerRole||'…'}</b></p>
      <p class="note" style="font-size:14px">${NET.host?'Vous êtes l\'hôte : la simulation tourne sur votre ordinateur. Lancez une phase dans <b>Vol développé</b> ou une situation dans <b>Instructeur</b> ; votre binôme voit et manipule le même cockpit.':'Le cockpit est celui de l\'hôte : vos actions lui sont envoyées. Vous pouvez aussi lancer une phase dans <b>Vol développé</b>.'}</p>
      <button class="ibtn pri" data-go="vd">Aller au vol développé</button>
-     <button class="ibtn" id="nMic">${NET.stream?(NET.muted?'🔇 Micro coupé':'🎙 Micro actif'):'🎙 Activer le micro'}</button>${NET.stream?'<button class="ibtn" id="nMute">'+(NET.muted?'Rétablir':'Couper')+'</button>':''}
+     <button class="ibtn ${NET.micOn?'pri':''}" id="nMic">${NET.micOn?'🎙 Micro activé · cliquer pour couper':(NET.stream?'🔇 Micro coupé · cliquer pour activer':'🎙 Activer le micro')}</button> <span class="note">Raccourci : Ctrl+Maj+M · micro du binôme : ${NET.peerMic?'activé':'coupé'}</span>
      <button class="ibtn warn" id="nLeave">Quitter la session</button></div>`;
   B.innerHTML=st+(con?'':`<div class="card" style="border-top-color:#c026a8"><h3>1. Votre rôle</h3>
      <div class="seg2" id="nRole"><button data-v="PF" class="${mineRole=='PF'?'on':''}">PF · place droite</button><button data-v="PM" class="${mineRole=='PM'?'on':''}">PM · place gauche</button></div>
@@ -172,7 +203,7 @@ function renderNet(){
    `<div class="card"><h3>Bon à savoir</h3><ul style="font-size:14px;line-height:1.5">
      <li>Chaque binôme a son propre code : Nicolas et Jayson d'un côté, Julien et Arnaud de l'autre, sans interférence.</li>
      <li>Connexion directe d'ordinateur à ordinateur (WebRTC). Il faut Internet, et l'appli ouverte depuis le site (https) ou le fichier.</li>
-     <li>Pour la voix : bouton micro ici, ou un appel téléphonique / Teams à côté.</li>
+     <li>Voix : bouton <b>Activer le micro</b> (barre en bas de l'écran), puis micro activé / coupé comme dans Teams (Ctrl+Maj+M). Le navigateur demande l'autorisation du micro la première fois. Un casque évite l'écho.</li>
      <li>Sur certains réseaux d'entreprise très fermés, la connexion directe peut échouer : essayez avec un partage de connexion du téléphone.</li></ul></div>`;
   const q=id=>B.querySelector(id);
   if(q('#nRole')) q('#nRole').querySelectorAll('button').forEach(b=>b.onclick=()=>{ VD.role=b.dataset.v; try{localStorage.setItem('cbjVD',JSON.stringify({role:VD.role,lvl:VD.lvl,voice:VD.voice,assist:VD.assist}));}catch(e){} renderNet(); });
@@ -180,8 +211,7 @@ function renderNet(){
   if(q('#nJoin')) q('#nJoin').onclick=()=>{ audioInit(); NET.join(q('#nCode').value); };
   if(q('#nCode')) q('#nCode').onkeydown=e=>{ e.stopPropagation(); if(e.key=='Enter') NET.join(q('#nCode').value); };
   if(q('#nCopy')) q('#nCopy').onclick=()=>{ try{ navigator.clipboard.writeText(NET.code); toast('Code copié'); }catch(e){} };
-  if(q('#nMic')) q('#nMic').onclick=()=>NET.mic();
-  if(q('#nMute')) q('#nMute').onclick=()=>NET.mute();
+  if(q('#nMic')) q('#nMic').onclick=()=>NET.toggleMic();
   if(q('#nLeave')) q('#nLeave').onclick=()=>{ NET.leave(); renderNet(); };
   if(q('#nLeave2')) q('#nLeave2').onclick=()=>{ NET.leave(); renderNet(); };
 }

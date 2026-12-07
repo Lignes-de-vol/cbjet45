@@ -1,0 +1,195 @@
+/* ===================== HABILLAGE « MATÉRIEL AVIONIQUE » ===================== */
+:root{--face1:#4a5158;--face2:#3e444a;--face3:#363b41;--legend:#f3f5f7;--legend2:#c9d0d6;--bezel:#15171a}
+/* Baie (fond sombre du poste) */
+.bay{background:radial-gradient(140% 90% at 50% -10%,#2d3238 0%,#1b1e22 55%,#121417 100%);border-radius:18px;padding:16px;border:1px solid #0a0b0d;
+  box-shadow:inset 0 1px 0 #ffffff0d,inset 0 10px 30px #00000080,0 14px 34px #0f1b2d3d}
+.bay .gs{background:linear-gradient(#24282d,#1a1d21);border-radius:12px;padding:10px;box-shadow:inset 0 2px 10px #000a;margin-bottom:12px}
+
+/* Face de panneau : métal peint, 4 vis Dzus, liseré clair en haut */
+.pnl{color:var(--legend);border:1px solid #0d0f11;border-radius:5px;padding:9px 12px 12px;position:relative;
+  background:
+   radial-gradient(circle at 8px 8px,#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),
+   radial-gradient(circle at calc(100% - 8px) 8px,#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),
+   radial-gradient(circle at 8px calc(100% - 8px),#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),
+   radial-gradient(circle at calc(100% - 8px) calc(100% - 8px),#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),
+   repeating-linear-gradient(90deg,#ffffff03 0 1px,transparent 1px 3px),
+   linear-gradient(180deg,var(--face1) 0%,var(--face2) 48%,var(--face3) 100%);
+  box-shadow:inset 0 1px 0 #ffffff26,inset 0 -1px 0 #00000059,inset 1px 0 0 #ffffff0d,0 1px 0 #000,0 4px 10px #0009}
+.pnl>.pt{display:flex;align-items:center;gap:8px;font:700 11.5px/1 "Barlow Condensed",sans-serif;letter-spacing:.14em;color:#fff;margin:0 10px 8px;
+  text-shadow:0 0 3px #ffffff40,0 -1px 0 #000}
+.pnl>.pt::before,.pnl>.pt::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#c8ced480 40%,#c8ced480 60%,transparent)}
+.pnl .sub{font:600 10px "Barlow Condensed",sans-serif;letter-spacing:.1em;color:var(--legend2);margin:4px 0 2px}
+.ctl .lbl,.rk>.lbl{font:600 10.5px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.04em;color:var(--legend);text-shadow:0 0 2px #ffffff33,0 -1px 0 #0008}
+.tgl,.rl,.tg3 .tgb em{color:var(--legend2)!important;text-shadow:0 -1px 0 #0009}
+.ctl{transition:filter .12s}
+.ctl:hover{filter:brightness(1.12)}
+body.free .ctl:hover{outline:2px dashed #7fd3ff;outline-offset:2px}
+
+/* Interrupteur à levier (toggle) : écrou chromé + levier en bout arrondi */
+.tgb{width:26px;height:26px;margin:12px 0 11px;border-radius:50%;border:1px solid #07080a;position:relative;
+  background:radial-gradient(circle,#0e1012 0 5px,#3b4046 5.5px 6.5px,transparent 7px),
+   conic-gradient(from 15deg,#f1f3f5,#8c939a 16%,#e5e8eb 33%,#737a81 50%,#eef0f2 66%,#858c93 83%,#f1f3f5);
+  box-shadow:0 2px 3px #000c,inset 0 0 0 2px #00000026}
+.tgb i{position:absolute;left:8.5px;width:7px;top:-9px;height:21px;border-radius:3px;z-index:1;
+  background:linear-gradient(90deg,#7d848b,#f7f8f9 40%,#c4c9ce 60%,#6e757c);box-shadow:2px 3px 3px #000a;transition:top .12s,height .12s}
+.tgb i::after{content:"";position:absolute;left:-3px;top:-5px;width:13px;height:10px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%,#fff,#d5d9dd 35%,#7b828a 80%);box-shadow:0 1px 2px #000b}
+.tg[data-p="0"] .tgb i{top:12px;height:21px}
+.tg[data-p="0"] .tgb i::after{top:auto;bottom:-5px}
+.tg3[data-p="1"] .tgb i,.tg.spring .tgb i{top:8px;height:8px}
+.tg3[data-p="1"] .tgb i::after,.tg.spring .tgb i::after{top:-2px}
+.tg.spring.flick .tgb i{top:-9px;height:21px}.tg.spring.flick .tgb i::after{top:-5px}
+
+/* Rotacteur : bouton moleté noir, index blanc */
+.rot .knob,.sw .knob{width:30px;height:30px;border-radius:50%;border:1px solid #050607;
+  background:radial-gradient(circle at 50% 42%,#3c4147 0 43%,#24282c 47%,transparent 49%),
+   repeating-conic-gradient(#0b0c0e 0 7deg,#2f3439 7deg 14deg);
+  box-shadow:0 3px 5px #000d,0 0 0 3px #2a2e33,0 0 0 4px #121417}
+.rot .knob i,.sw .knob i{left:calc(50% - 1.5px);top:2px;width:3px;height:12px;background:#fff;box-shadow:0 0 3px #fff8;transform-origin:1.5px 13px}
+.rot .knob.sm{width:22px;height:22px}.rot .knob.sm i{height:8px;transform-origin:1.5px 9px;top:2px}
+.rl{font:600 8.5px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em}
+
+/* Codeur (FCP, DCP…) : bouton moleté avec flèches discrètes */
+.kn .kb{gap:3px}
+.kn .kb b{width:16px;height:26px;line-height:26px;background:linear-gradient(#3a4046,#262a2f);border:1px solid #0b0c0e;color:#aeb7bf;border-radius:4px;font-size:11px;box-shadow:inset 0 1px 0 #ffffff1a}
+.kn .kb b:hover{color:#fff}
+.kn .kb .dial{width:34px;height:34px;border:1px solid #050607;
+  background:radial-gradient(circle at 50% 40%,#4a5056 0 30%,#2a2e33 45%,transparent 50%),repeating-conic-gradient(#0b0c0e 0 6deg,#30353a 6deg 12deg);
+  box-shadow:0 3px 5px #000d,0 0 0 3px #23272b}
+.kn .val{font:700 11.5px "B612 Mono",monospace;color:#39e0ff;background:#050607;border:1px solid #000;box-shadow:inset 0 0 6px #000,0 1px 0 #ffffff14;border-radius:3px;padding:1px 6px;margin-top:3px;text-shadow:0 0 5px #39e0ff88}
+
+/* Bouton-poussoir à voyants : cadre noir, verre à reflet, légendes éteintes « dead front » */
+.pb .box{position:relative;width:46px;height:38px;border-radius:3px;border:2px solid #07080a;
+  background:linear-gradient(165deg,#24272b 0%,#0f1113 55%,#08090a 100%);
+  box-shadow:0 0 0 2px #2b3035,0 0 0 3px #0b0c0e,0 3px 4px #000c,inset 0 1px 0 #ffffff1c,inset 0 0 8px #000;
+  font:700 8.5px/1 "B612 Mono",monospace;transition:transform .06s}
+.pb .box::after{content:"";position:absolute;left:2px;right:2px;top:1px;height:42%;border-radius:2px;background:linear-gradient(#ffffff1f,#ffffff00);pointer-events:none}
+.pb .box span{color:#373b40;text-shadow:0 1px 0 #00000080}
+.pb .box .a{color:#ffbe2e;text-shadow:0 0 3px #ffae00,0 0 10px #ff9d00aa}
+.pb .box .g{color:#5dff94;text-shadow:0 0 3px #3dff7a,0 0 10px #3dff7a88}
+.pb .box .w{color:#ffffff;text-shadow:0 0 3px #fff,0 0 9px #ffffffaa}
+.pb .box .c{color:#5de3ff;text-shadow:0 0 3px #36d7ff,0 0 10px #36d7ffaa}
+.pb .box .r{color:#ff5a5a;text-shadow:0 0 3px #ff3b3b,0 0 12px #ff3b3bcc}
+.pb .box:has(.a){background:radial-gradient(ellipse at 50% 70%,#3a2a0a,#0f1113 75%)}
+.pb .box:has(.r){background:radial-gradient(ellipse at 50% 60%,#4a0f0f,#0f1113 75%)}
+.pb .box:has(.g){background:radial-gradient(ellipse at 50% 70%,#0e3519,#0f1113 75%)}
+.pb .box:has(.c){background:radial-gradient(ellipse at 50% 70%,#0b2c38,#0f1113 75%)}
+.pb:active .box{transform:translateY(1px) scale(.98)}
+.big .box{width:60px;height:42px}
+.pbr .box{width:34px;height:34px;border-radius:50%}
+.pbr .box::after{border-radius:50%;left:5px;right:5px}
+
+/* Bouton momentané à capuchon (gravé) */
+.mb .btn{background:linear-gradient(180deg,#6a7178 0%,#50575e 45%,#444a50 100%);border:1px solid #0c0e10;border-radius:4px;height:30px;
+  font:700 9.5px/28px "B612 Mono",monospace;color:#f5f7f9;text-shadow:0 -1px 0 #000a,0 0 4px #ffffff40;
+  box-shadow:inset 0 1px 0 #ffffff40,inset 0 -2px 0 #00000040,0 2px 0 #0b0d0f,0 4px 5px #0009;transition:transform .05s,box-shadow .05s}
+.mb:active .btn{transform:translateY(2px);box-shadow:inset 0 1px 0 #ffffff26,0 0 0 #0b0d0f,0 1px 2px #0009}
+.mb.round .btn{width:28px;height:28px;border-radius:50%;
+  background:radial-gradient(circle at 42% 35%,#5f666d,#2a2e33 62%,#16181b 100%);box-shadow:0 0 0 3px #2f3439,0 0 0 4px #0c0d0f,0 3px 5px #000c}
+.mb.round.big .btn{width:44px;height:44px}
+.mb.round:active .btn{transform:translateY(1px) scale(.95)}
+
+/* Basculeur */
+.rkb{border:1px solid #050607;border-radius:5px;background:#0d0f11;box-shadow:0 0 0 3px #2a2f34,0 0 0 4px #0b0c0e,0 3px 5px #000c}
+.rkb .ctl.rkh{background:linear-gradient(#5d646b,#3a3f45)}
+.rkb .ctl.rkh:last-child{background:linear-gradient(#3a3f45,#5d646b)}
+
+/* Voyants ronds (SQUIB / FAULT / FIRE) */
+.lts i{width:12px!important;height:12px!important;background:radial-gradient(circle at 40% 35%,#3a3e43,#0f1113 70%)!important;border:1px solid #000!important;box-shadow:0 0 0 2px #2b3035,0 0 0 3px #0b0c0e}
+.fgrp{border:1px solid #6a727a66;background:#00000014;border-radius:4px}
+
+/* Placards, horloge, immatriculation */
+.plac{background:linear-gradient(#f4f5f2,#e4e6e1)!important;color:#121212!important;border:1px solid #9a9d98;box-shadow:inset 0 1px 0 #fff,0 2px 3px #0008}
+.tail{background:linear-gradient(#f3f4f1,#d9dcd6)!important;border:1px solid #888;box-shadow:inset 0 1px 0 #fff,0 2px 4px #0009;letter-spacing:.06em}
+.clock{background:radial-gradient(circle,#1c0f05,#060403 70%)!important;border:5px solid #1a1c1f!important;box-shadow:0 0 0 3px #3c4248,0 4px 8px #000c,inset 0 0 14px #000;color:#ff9a3d!important;text-shadow:0 0 6px #ff7a1a}
+.cvr{background:linear-gradient(#fafaf6,#e2e3dc)!important;box-shadow:inset 0 2px 4px #0005,0 0 0 3px #22262a}
+
+/* Écrans d'unités (RTU, MCDU) */
+#rtuScr,#mcduScr{background:#020303!important;border:4px solid #0c0d0f!important;box-shadow:inset 0 0 12px #000,0 0 0 2px #3a4046,0 0 0 3px #0b0c0e;border-radius:4px}
+#mcduScr{text-shadow:0 0 4px #ffffff55}
+.mcdu{background:linear-gradient(#454b52,#383d43)!important;border:1px solid #0b0c0e!important;box-shadow:inset 0 1px 0 #ffffff1f}
+.mk button,.mk2 button,.lsk button{background:linear-gradient(180deg,#646b72,#454b51)!important;border:1px solid #0b0c0e!important;color:#fff!important;
+  box-shadow:inset 0 1px 0 #ffffff33,0 2px 0 #0b0d0f,0 3px 4px #0008;text-shadow:0 -1px 0 #000a}
+.mk button:active,.mk2 button:active,.lsk button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #ffffff1a}
+.mk2 button{border-radius:50%!important;aspect-ratio:1;min-height:0!important;padding:0!important;font-size:11px!important}
+
+/* ===== Pupitre des manettes ===== */
+.lever{gap:16px;padding:8px 6px}
+.thr{position:relative}
+.thr input{-webkit-appearance:none;appearance:none;width:56px;height:200px;background:transparent;cursor:grab}
+.thr input:active{cursor:grabbing}
+.thr input::-webkit-slider-runnable-track{width:10px;border-radius:5px;background:linear-gradient(90deg,#000,#1b1e21 50%,#000);box-shadow:inset 0 0 4px #000,0 0 0 2px #2b3035,0 0 0 3px #0b0c0e}
+.thr input::-moz-range-track{width:10px;border-radius:5px;background:#0c0d0f;box-shadow:0 0 0 2px #2b3035}
+.thr input::-webkit-slider-thumb{-webkit-appearance:none;width:54px;height:30px;border-radius:7px 7px 9px 9px;margin-left:-22px;
+  background:linear-gradient(180deg,#3d4248 0%,#1c1f22 45%,#0d0e10 100%);border:1px solid #000;
+  box-shadow:inset 0 1px 0 #ffffff40,0 4px 6px #000e,0 0 0 1px #50575e}
+.thr input::-moz-range-thumb{width:54px;height:30px;border-radius:7px;background:linear-gradient(#3d4248,#0d0e10);border:1px solid #000;box-shadow:0 4px 6px #000e}
+.thr::before{content:"TO\A\A\A CLB\A\A\A\A\A\A\A\A\A IDLE";white-space:pre;position:absolute;left:-26px;top:26px;font:600 8.5px/9px "Barlow Condensed",sans-serif;color:var(--legend2);letter-spacing:.05em}
+.thr .v{font:700 11px "B612 Mono",monospace;background:#050607;border-radius:3px;padding:1px 5px;box-shadow:inset 0 0 5px #000;text-shadow:0 0 5px #39e0ff88}
+
+/* ===== Levier de volets : crans gravés + poignée ===== */
+.flapl{position:relative;gap:2px;padding-right:6px}
+.flapl button{background:transparent!important;border:0!important;border-left:3px solid #0b0c0e!important;border-radius:0!important;color:var(--legend2)!important;
+  font:600 11px "Barlow Condensed",sans-serif!important;letter-spacing:.06em;text-align:left;padding:6px 0 6px 34px!important;min-width:76px!important;position:relative;
+  box-shadow:inset 3px 0 0 #2b3035}
+.flapl button::after{content:"";position:absolute;left:3px;top:50%;width:10px;height:1px;background:#8d959c}
+.flapl button.on{color:#fff!important}
+.flapl button.on::before{content:"";position:absolute;left:-12px;top:50%;width:40px;height:22px;margin-top:-11px;border-radius:4px;z-index:1;
+  background:linear-gradient(180deg,#f2f3f4 0%,#c3c8cd 40%,#8c939a 100%);box-shadow:0 4px 6px #000d,inset 0 1px 0 #fff;
+  -webkit-mask:linear-gradient(#000,#000);}
+.flapl button.on::after{width:0}
+
+/* ===== Levier de train : poignée en forme de roue ===== */
+.gearl button{background:transparent!important;border:0!important;color:var(--legend2)!important;font:600 11px "Barlow Condensed",sans-serif!important;letter-spacing:.08em;min-height:44px!important;position:relative;text-align:left;padding-left:52px!important;min-width:88px!important}
+.gearl{position:relative;padding:0 8px}
+.gearl::before{content:"";position:absolute;left:30px;top:50px;bottom:12px;width:8px;margin-left:-4px;border-radius:4px;background:#050607;box-shadow:0 0 0 2px #2b3035,0 0 0 3px #0b0c0e}
+.gearl button.on::before{content:"";position:absolute;left:30px;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;z-index:1;
+  background:radial-gradient(circle,#fafafa 0 7px,#8a9198 8px 9px,#e9ebed 10px 13px,transparent 14px),
+   repeating-conic-gradient(#20242a 0 10deg,#383d43 10deg 20deg);
+  box-shadow:0 4px 7px #000e,0 0 0 2px #0b0c0e}
+.gearl button.on{color:#fff!important}
+.gearl .gl span{background:#050607!important;box-shadow:inset 0 0 4px #000,0 0 0 1px #2b3035;border-radius:3px}
+.gearl .gl span.g{text-shadow:0 0 5px #3dff7a}.gearl .gl span.r{text-shadow:0 0 6px #ff3b3b}
+
+/* ===== Mini-manche (vue de dessus) ===== */
+.stick{width:150px!important;height:150px!important;border-radius:16px!important;
+  background:radial-gradient(circle,#1b1e22 0 34%,#2b3036 35% 37%,#1b1e22 38% 58%,#2b3036 59% 61%,transparent 62%),linear-gradient(#3a4047,#2a2f35)!important;
+  border:1px solid #07080a!important;box-shadow:inset 0 2px 8px #000c,0 3px 6px #000a}
+.stick:before,.stick:after{background:#ffffff14!important}
+.stick i{width:46px!important;height:60px!important;margin:-30px -23px!important;border-radius:22px 22px 18px 18px!important;
+  background:radial-gradient(circle at 50% 22%,#c62828 0 5px,transparent 6px),radial-gradient(ellipse at 40% 35%,#5a6168,#1d2024 70%)!important;
+  border:1px solid #000!important;box-shadow:0 6px 10px #000d,inset 0 1px 0 #ffffff33}
+
+/* Clavier dans les cadres sombres */
+.bay kbd,.gBox[style*="2b3036"] kbd{background:#1a1d21;border-color:#4a5158;color:#fff}
+
+/* Barre de zoom des zones */
+.zbar{display:inline-flex;gap:4px;align-items:center;margin:0 0 12px 8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px}
+.zbar button{border:0;background:#f1f4f8;border-radius:7px;min-width:34px;height:32px;font-weight:800;cursor:pointer;color:#0f1b2d}
+.zbar button:hover{background:#e3e9f2}
+.zbar span{font:700 12.5px Manrope;min-width:46px;text-align:center;color:#334}
+.popst{background:#eef6ff;border:1px solid #cfe0f7;border-radius:8px;padding:5px 9px;font-size:13px;margin:2px 0 8px;color:#1f3a6b}
+
+/* ===== Vue d'ensemble du poste ===== */
+.ckpt{background:#0f1215!important;border-color:#0a0b0d!important;padding:0!important;overflow:hidden;box-shadow:0 14px 34px #0f1b2d40!important}
+.ckwrap{position:relative}
+.ckLive{position:absolute;pointer-events:none;border-radius:2px;image-rendering:auto}
+#ckSvg .zl{opacity:.0;transition:opacity .15s}
+#ckSvg .z:hover .zl,#ckSvg .z:focus .zl,#ckSvg.lbls .zl{opacity:1}
+#ckSvg .z .hl{fill:#4aa3ff!important}
+#ckSvg .z:hover .hl{opacity:.14!important}
+#ckSvg .zs:hover .hl{opacity:.22!important}
+#ckSvg .z.hot .hl{animation:zhot 1.1s infinite}
+@keyframes zhot{0%,100%{opacity:.05}50%{opacity:.35;fill:#ff5cf0}}
+.cktip{position:absolute;left:12px;bottom:10px;background:#0f1b2dcc;color:#fff;border-radius:10px;padding:6px 11px;font:600 12.5px Manrope;pointer-events:none}
+
+/* ===== Barre de session à deux ===== */
+#netBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:20;display:flex;gap:8px;align-items:center;background:#0f1b2df2;color:#fff;border:1px solid #2c3d55;border-radius:16px;padding:7px 9px 7px 14px;box-shadow:0 10px 30px #0008;font:600 13px Manrope;flex-wrap:wrap;max-width:96vw}
+#netBar .nbDot{width:9px;height:9px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84}
+#netBar .nbP{background:#ffffff14;border-radius:10px;padding:5px 9px;border:2px solid transparent;transition:border-color .1s}
+#netBar .nbP.talk{border-color:#3ddc84;box-shadow:0 0 10px #3ddc8466}
+#netBar button{border:0;border-radius:10px;padding:8px 12px;font:700 13px Manrope;cursor:pointer;background:#ffffff1f;color:#fff;min-height:36px}
+#netBar button:hover{background:#ffffff33}
+#netBar .nbMic{background:#c62828}
+#netBar .nbMic.on{background:#2e7d4f}
+#netBar .nbLeave{background:#ffffff14;color:#ffb4b4}

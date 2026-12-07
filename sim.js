@@ -285,7 +285,7 @@ function tick(){
     if(S.mwOn) mwBeep(dt);
   }
   acc10+=dt;
-  draw(acc10>.1 || S.paused); if(acc10>.1){ acc10=0; if(window.VD) VD.render(); if(window.NET&&NET.tick) NET.tick(); }
+  draw(acc10>.1 || S.paused); if(acc10>.1){ acc10=0; if(window.VD) VD.render(); if(window.mirrorHome) mirrorHome(); if(window.NET&&NET.tick) NET.tick(); }
   requestAnimationFrame(tick);
 }
 function readKeys(){

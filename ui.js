@@ -6,7 +6,7 @@ const pad = (n,l=3) => String(Math.round(n)).padStart(l,'0');
 // Rotacteur : repères disposés autour du bouton (angle 0 = vers le haut, sens horaire)
 function ROT(id,l,p,i,ang,o={}){
   reg(id,'sw',l,p,i??p[0]); ANG[id]=ang||p.map((_,k)=>p.length==1?0:-70+140*k/(p.length-1));
-  const W=o.w||72, H=o.h||56, R=o.r||22, cx=o.cx||W/2, cy=o.cy||H-20;
+  const R=(o.r||22)+(o.small?5:7), W=(o.w||72)+12, H=(o.h||56)+8, cx=(o.cx?o.cx+6:W/2), cy=(o.cy?o.cy+6:H-22);
   const labs=p.map((t,k)=>{ const a=ANG[id][k]*D2R; return `<span class="rl" style="left:${(cx+R*Math.sin(a)).toFixed(1)}px;top:${(cy-R*Math.cos(a)).toFixed(1)}px">${(o.hide||[]).includes(t)?'':t}</span>`; }).join('');
   return `<div class="ctl sw rot" data-id="${id}" tabindex="0" style="width:${W}px"><div class="lbl">${l}</div><div class="rotw" style="height:${H}px">${labs}<div class="knob${o.small?' sm':''}" style="left:${cx}px;top:${cy}px"><i></i></div></div></div>`;
 }
@@ -156,8 +156,8 @@ let explore=false, selId=null;
 function ctlAct(el,z,ev){
   const id=el.dataset.id; if(!CT[id] && !['MCDU','stick'].includes(id)) return;
   showGuide(id);
-  if(explore){ showPop(el,id); return; }
   audioInit();
+  if(explore) setTimeout(()=>showPop(el,id,ev),0);
   const r=el.getBoundingClientRect();
   const d={id,z:z||'',v:(ev.target.dataset&&ev.target.dataset.v)||'',fx:ev.clientX?(ev.clientX-r.left)/r.width:.9,fy:ev.clientY?(ev.clientY-r.top)/r.height:.3,shiftKey:!!ev.shiftKey};
   if(el.classList.contains('spring')){ el.classList.add('flick'); setTimeout(()=>el.classList.remove('flick'),350); }
@@ -184,7 +184,7 @@ document.addEventListener('click',ev=>{
   if(el.dataset.id=='MCDU') return;
   ctlAct(el, ev.target.dataset.z, ev);
 });
-document.addEventListener('wheel',ev=>{ const el=ev.target.closest('.kn'); if(!el||explore) return; ev.preventDefault(); route({id:el.dataset.id,z:ev.deltaY<0?'+':'-',shiftKey:ev.shiftKey}); showGuide(el.dataset.id); },{passive:false});
+document.addEventListener('wheel',ev=>{ const el=ev.target.closest('.kn'); if(!el) return; ev.preventDefault(); route({id:el.dataset.id,z:ev.deltaY<0?'+':'-',shiftKey:ev.shiftKey}); showGuide(el.dataset.id); },{passive:false});
 document.addEventListener('contextmenu',ev=>{ const el=ev.target.closest('.sw,.tg'); if(!el) return; ev.preventDefault(); });
 function leverSet(id,v){
   if(id=='gear'){ S.gearLever=v; if(v=='UP'&&S.ac.gnd) toast('Train : verrou sol (avion au sol)'); return; }
@@ -335,7 +335,11 @@ const VIEWS={
  ios:["Séance","Poste instructeur","Placez l'avion à n'importe quelle étape du vol pour vous entraîner seul, et injectez des pannes."],
  help:["Séance","Aide","Comment manipuler les commandes et ce qui est simulé."]};
 // enveloppe sombre + retour pour les zones
-for(const v of ['ovh','main','ped','fly']){ const s=$('#v-'+v); s.innerHTML=`<button class="back" data-go="home">← Vue cockpit</button><div class="bay">${s.innerHTML}</div>`; }
+let ZM={}; try{ ZM=JSON.parse(localStorage.getItem('cbjZoom')||'{}'); }catch(e){}
+for(const v of ['ovh','main','ped','fly']){ const s=$('#v-'+v); s.innerHTML=`<button class="back" data-go="home">← Vue cockpit</button><div class="zbar" data-zv="${v}" aria-label="Zoom"><button data-zm="-" title="Réduire">−</button><span>100 %</span><button data-zm="+" title="Agrandir">+</button><button data-zm="1" title="Taille normale">1:1</button></div><div class="bay">${s.innerHTML}</div>`; applyZoom(v); }
+function applyZoom(v){ const z=ZM[v]||1, b=$('#v-'+v+' .bay'); if(b) b.style.zoom=z; const sp=$('#v-'+v+' .zbar span'); if(sp) sp.textContent=Math.round(z*100)+' %'; }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-zm]'); if(!b) return; const v=b.parentElement.dataset.zv, k=b.dataset.zm;
+  let z=ZM[v]||1; z = k=='1'?1 : clamp(Math.round((z+(k=='+'?.1:-.1))*10)/10,.6,1.6); ZM[v]=z; try{localStorage.setItem('cbjZoom',JSON.stringify(ZM));}catch(e){} applyZoom(v); });
 $('#nav').addEventListener('click',e=>{ const b=e.target.closest('.nv'); if(b){ showView(b.dataset.v); $('#mid').scrollTop=0; } });
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(b){ showView(b.dataset.go); $('#mid').scrollTop=0; } });
 function showView(v){ curView=v; $$('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v==v)); $$('.view').forEach(x=>x.classList.toggle('on',x.id=='v-'+v));
@@ -345,27 +349,138 @@ function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 
 // --- vue d'ensemble du cockpit (SVG) ---
 (function overview(){
-  const W='#4a5057', D='#2e3338', K='#0b0d0f';
-  const lab=(x,y,t)=>{ const w=t.length*10.6+34; return `<g class="zl"><rect x="${x-w/2}" y="${y-18}" width="${w}" height="36" rx="18" fill="#fff" stroke="#2f6fdb" stroke-width="2.5"/><text x="${x}" y="${y+6}" text-anchor="middle" font-family="Manrope,sans-serif" font-weight="800" font-size="18" fill="#0f1b2d">${t}</text></g>`; };
-  const dots=(x0,y0,w,h,nx,ny,r=4)=>{ let s=''; for(let i=0;i<nx;i++) for(let j=0;j<ny;j++) s+=`<circle cx="${x0+(i+.5)*w/nx}" cy="${y0+(j+.5)*h/ny}" r="${r}" fill="#1e2226" stroke="#7d858d"/>`; return s; };
-  const scr=(x,y,w,h,g,t)=>`<g class="z" data-g="${g}" tabindex="0" role="button" aria-label="${t}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${K}" stroke="#555" stroke-width="3"/>${g=='PFD'?`<rect x="${x+w*.25}" y="${y+h*.18}" width="${w*.5}" height="${h*.32}" fill="#2c7fd6"/><rect x="${x+w*.25}" y="${y+h*.5}" width="${w*.5}" height="${h*.3}" fill="#7a4d23"/>`:g=='ND'?`<path d="M${x+w*.15} ${y+h*.75} A${w*.4} ${w*.4} 0 0 1 ${x+w*.85} ${y+h*.75}" stroke="#fff" fill="none" stroke-width="2"/><path d="M${x+w*.5} ${y+h*.8} l-8 -14 M${x+w*.5} ${y+h*.8} l8 -14" stroke="#ffe600" stroke-width="2"/>`:`<circle cx="${x+w*.18}" cy="${y+h*.3}" r="${h*.14}" stroke="#fff" fill="none" stroke-width="2"/><circle cx="${x+w*.42}" cy="${y+h*.3}" r="${h*.14}" stroke="#fff" fill="none" stroke-width="2"/><rect x="${x+w*.6}" y="${y+h*.15}" width="${w*.3}" height="5" fill="#ffb000"/><rect x="${x+w*.6}" y="${y+h*.27}" width="${w*.25}" height="5" fill="#ffb000"/><rect x="${x+w*.06}" y="${y+h*.65}" width="${w*.5}" height="4" fill="#3dff7a"/><rect x="${x+w*.06}" y="${y+h*.77}" width="${w*.4}" height="4" fill="#3dff7a"/>`}<rect class="hl" x="${x}" y="${y}" width="${w}" height="${h}"/></g>`;
-  let s=`<defs><linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#535a62"/><stop offset="1" stop-color="#40464d"/></linearGradient></defs>`;
-  // pare-brise
-  s+=`<path d="M60 250 L230 30 L370 20 M970 250 L1140 250 M1140 250 L970 30 L830 20" stroke="#c9d2dd" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M60 250 L230 30 L370 20 L370 250Z M1140 250 L970 30 L830 20 L830 250Z" fill="#dce8f5" opacity=".6"/>`;
-  // plafonnier
-  s+=`<g class="z" data-zv="ovh" tabindex="0" role="button" aria-label="Plafonnier"><rect x="390" y="14" width="420" height="200" rx="10" fill="url(#gp)" stroke="${D}" stroke-width="3"/>`;
-  for(let c=0;c<3;c++) for(let r=0;r<5;r++){ s+=`<rect x="${400+c*137}" y="${24+r*37}" width="127" height="31" rx="3" fill="${W}" stroke="${D}"/>`+dots(400+c*137,24+r*37,127,31,4,1,5); }
-  s+=`<rect class="hl" x="390" y="14" width="420" height="200" rx="10"/>${lab(600,118,'Plafonnier')}</g>`;
-  // auvent
-  s+=`<g class="z" data-zv="main" tabindex="0" role="button" aria-label="Auvent et FCP"><path d="M170 238 L1030 238 L1060 290 L140 290Z" fill="url(#gp)" stroke="${D}" stroke-width="3"/><rect x="430" y="248" width="340" height="34" rx="4" fill="${W}" stroke="${D}"/>${dots(430,248,340,34,11,1,6)}<rect x="250" y="250" width="110" height="30" rx="3" fill="${W}"/><rect x="262" y="256" width="24" height="18" fill="#3a2a00" stroke="#ffb000"/><rect x="292" y="256" width="24" height="18" fill="#3a0000" stroke="#ff3b3b"/><rect x="840" y="250" width="110" height="30" rx="3" fill="${W}"/><path class="hl" d="M170 238 L1030 238 L1060 290 L140 290Z"/>${lab(600,226,'Auvent · FCP')}</g>`;
-  // planche
-  s+=`<g class="z" data-zv="main" tabindex="0" role="button" aria-label="Planche de bord"><path d="M120 300 L1080 300 L1110 470 L90 470Z" fill="url(#gp)" stroke="${D}" stroke-width="3"/><rect x="128" y="320" width="60" height="120" rx="3" fill="${W}"/>${dots(128,320,60,120,1,3,9)}<rect x="1012" y="320" width="60" height="120" rx="3" fill="${W}"/><rect x="1032" y="340" width="20" height="60" rx="3" fill="#ddd"/><rect class="hl" x="120" y="300" width="960" height="170"/>${lab(600,456,'Planche de bord')}</g>`;
-  s+=scr(205,318,132,122,'PFD','PFD CDB')+scr(345,318,132,122,'ND','ND CDB')+scr(500,312,200,122,'EICAS','EICAS')+scr(723,318,132,122,'ND','ND OPL')+scr(863,318,132,122,'PFD','PFD OPL');
-  // pupitre
-  s+=`<g class="z" data-zv="ped" tabindex="0" role="button" aria-label="Pupitre central"><path d="M470 480 L730 480 L750 750 L450 750Z" fill="url(#gp)" stroke="${D}" stroke-width="3"/><rect x="480" y="490" width="110" height="80" rx="3" fill="${W}"/>${dots(480,490,110,80,4,3,5)}<rect x="610" y="490" width="110" height="120" rx="3" fill="${W}"/><rect x="622" y="498" width="86" height="50" fill="${K}"/><text x="630" y="514" font-family="B612 Mono,monospace" font-size="9" fill="#fff">TAKEOFF 1/2</text><text x="630" y="528" font-family="B612 Mono,monospace" font-size="9" fill="#3dff7a">V1 128</text>${dots(612,552,106,54,6,3,3)}<rect x="505" y="590" width="20" height="90" rx="4" fill="${K}"/><rect x="545" y="590" width="20" height="90" rx="4" fill="${K}"/><rect x="498" y="600" width="34" height="20" rx="4" fill="#222"/><rect x="538" y="612" width="34" height="20" rx="4" fill="#222"/><rect x="640" y="630" width="70" height="100" rx="3" fill="${W}"/>${dots(640,630,70,100,3,4,4)}<rect class="hl" x="450" y="480" width="300" height="270"/>${lab(600,705,'Pupitre central')}</g>`;
-  // consoles latérales / mini-manches
-  for(const x of [150,890]){ s+=`<g class="z" data-zv="fly" tabindex="0" role="button" aria-label="Pilotage"><path d="M${x} 500 L${x+160} 500 L${x+160} 740 L${x} 740Z" fill="url(#gp)" stroke="${D}" stroke-width="3"/><rect x="${x+45}" y="555" width="70" height="80" rx="8" fill="${W}" stroke="${D}" stroke-width="2"/><rect x="${x+62}" y="545" width="36" height="66" rx="14" fill="#22262a"/><circle cx="${x+88}" cy="565" r="5" fill="#111"/><rect class="hl" x="${x}" y="500" width="160" height="240"/>${lab(x+80,690,'Pilotage')}</g>`; }
+  // Vue d'ensemble dessinée d'après le poster CBJET-45 (MAT-FC) : plafonnier, auvent, planche, pupitre, consoles.
+  const F1='#4a5158',F2='#3a4046',F3='#2b3035',EDGE='#0d0f11',K='#030405';
+  let s=`<defs>
+   <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d93cf"/><stop offset=".62" stop-color="#a9cbec"/><stop offset=".8" stop-color="#dde8f2"/><stop offset=".81" stop-color="#9aa58f"/><stop offset="1" stop-color="#6f7a66"/></linearGradient>
+   <linearGradient id="gFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${F1}"/><stop offset="1" stop-color="${F2}"/></linearGradient>
+   <linearGradient id="gDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3238"/><stop offset="1" stop-color="#1c1f23"/></linearGradient>
+   <linearGradient id="gGlare" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f45"/><stop offset=".25" stop-color="#202327"/><stop offset="1" stop-color="#15171a"/></linearGradient>
+   <linearGradient id="gCons" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#30353b"/><stop offset="1" stop-color="#181b1e"/></linearGradient>
+   <radialGradient id="gKnob" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#5a6168"/><stop offset="1" stop-color="#0c0d0f"/></radialGradient>
+   <linearGradient id="gMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d848b"/><stop offset=".45" stop-color="#f4f5f6"/><stop offset="1" stop-color="#6e757c"/></linearGradient>
+   <linearGradient id="gHandle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#444a50"/><stop offset="1" stop-color="#0b0c0e"/></linearGradient>
+   <filter id="fSh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".55"/></filter>
+   <filter id="fGlow"><feGaussianBlur stdDeviation="1.6"/></filter>
+  </defs>`;
+  const T=(x,y,t,sz=7,c='#e6eaee',a='middle',w=600)=>`<text x="${x}" y="${y}" text-anchor="${a}" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="${w}" font-size="${sz}" fill="${c}" letter-spacing=".06em">${t}</text>`;
+  const screw=(x,y)=>`<circle cx="${x}" cy="${y}" r="1.8" fill="#9aa1a8" stroke="#111" stroke-width=".6"/>`;
+  const panel=(x,y,w,h,t)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#gFace)" stroke="${EDGE}" stroke-width="1"/><line x1="${x+1}" y1="${y+1}" x2="${x+w-1}" y2="${y+1}" stroke="#ffffff30"/>`+screw(x+4,y+4)+screw(x+w-4,y+4)+screw(x+4,y+h-4)+screw(x+w-4,y+h-4)+(t?T(x+w/2,y+10,t,7,'#fff','middle',700):'');
+  const tog=(x,y,up=1)=>`<circle cx="${x}" cy="${y}" r="3.6" fill="#c9cdd1" stroke="#111" stroke-width=".7"/><line x1="${x}" y1="${y}" x2="${x}" y2="${y+(up?-7:7)}" stroke="url(#gMetal)" stroke-width="2.6" stroke-linecap="round"/><circle cx="${x}" cy="${y+(up?-7:7)}" r="1.9" fill="#f2f3f4"/>`;
+  const knob=(x,y,r=5,a=-40)=>`<circle cx="${x}" cy="${y}" r="${r+1.6}" fill="#22262a"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#gKnob)" stroke="#000" stroke-width=".6"/><line x1="${x}" y1="${y}" x2="${x+r*.85*Math.sin(a*D2R)}" y2="${y-r*.85*Math.cos(a*D2R)}" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>`;
+  const pbx=(x,y,w=13,h=10,lit='',tx='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="#0b0c0e" stroke="#2f3439" stroke-width="1.2"/>${lit?`<rect x="${x+2}" y="${y+h/2}" width="${w-4}" height="2.4" fill="${lit}" filter="url(#fGlow)"/><rect x="${x+2.5}" y="${y+h/2+.3}" width="${w-5}" height="1.6" fill="${lit}"/>`:''}${tx?T(x+w/2,y+h/2+2,tx,4.2,'#9aa1a8'):''}`;
+  const mbx=(x,y,w=13,h=8,tx='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.4" fill="#5a6168" stroke="#0b0c0e" stroke-width=".8"/><line x1="${x+1}" y1="${y+1}" x2="${x+w-1}" y2="${y+1}" stroke="#ffffff40" stroke-width=".8"/>${tx?T(x+w/2,y+h/2+1.6,tx,4.4,'#fff'):''}`;
+  const z=(zv,label,shape,lx,ly)=>`<g class="z" data-zv="${zv}" tabindex="0" role="button" aria-label="${label}">${shape}<path class="hl" d="${shape.match(/data-hl="([^"]+)"/)[1]}"/><g class="zl" transform="translate(${lx} ${ly})"><rect x="${-label.length*4.6-18}" y="-15" width="${label.length*9.2+36}" height="30" rx="15" fill="#0f1b2dE6" stroke="#ffffff55"/><text y="5" text-anchor="middle" font-family="Manrope,sans-serif" font-weight="800" font-size="14" fill="#fff">${label}</text></g></g>`;
+
+  // ----- Fond intérieur + vitres -----
+  s+=`<rect x="0" y="0" width="1600" height="1000" rx="18" fill="#15181c"/>`;
+  s+=`<path d="M30 330 L230 50 L560 22 L560 300 L130 330Z" fill="url(#gSky)"/><path d="M1570 330 L1370 50 L1040 22 L1040 300 L1470 330Z" fill="url(#gSky)"/>`;
+  s+=`<path d="M0 0 H1600 V22 L1040 22 L1370 50 L1570 330 H1600 V0Z M0 0 V330 H30 L230 50 L560 22 H0Z" fill="#1d2126"/>`;
+  s+=`<path d="M30 330 L230 50 L560 22 M1570 330 L1370 50 L1040 22" fill="none" stroke="#2c3137" stroke-width="16" stroke-linejoin="round"/><path d="M300 42 L210 320 M1300 42 L1390 320" stroke="#2c3137" stroke-width="14"/>`;
+  s+=`<path d="M60 312 L245 62 L330 55" stroke="#ffffff30" stroke-width="3" fill="none"/>`;
+
+  // ----- Plafonnier (3 colonnes de panneaux, d'après le poster) -----
+  let o=`<g data-hl="M560 14 H1040 V292 H560Z"><rect x="556" y="10" width="488" height="286" rx="8" fill="#101214" filter="url(#fSh)"/>`;
+  const ovCols=[
+    [['TRANSFER',3,'k'],['HYDRAULIC',4,'k'],['APU · COM',3,'p'],['PRESS',4,'p'],['DC PWR · BATTERY',3,'t'],['AC PWR',4,'t'],['PASS SIGNS · ANN LT',4,'k']],
+    [['ENG FIRE',6,'p'],['FUEL',3,'t'],['ENG START',3,'k'],['APR · CONTROL',4,'t'],['EXTERNAL',10,'t']],
+    [['COCKPIT VOICE RECORDER',2,'k'],['RAM AIR · PAX OXY',2,'p'],['BLEED AIR',7,'p'],['CONDITIONING',4,'t'],['ANTI ICE',8,'t'],['LIGHTING',4,'k']]];
+  ovCols.forEach((col,ci)=>{ const x=564+ci*160, w=152; let y=16; const tot=col.reduce((a,p)=>a+(p[1]>5?1.6:1),0), u=(272-col.length*3)/tot;
+    col.forEach(([t,n,kind])=>{ const h=u*(n>5?1.6:1); o+=panel(x,y,w,h,t);
+      const rows=n>5?2:1, per=Math.ceil(n/rows);
+      for(let r=0;r<rows;r++) for(let k=0;k<per&&r*per+k<n;k++){ const cx=x+w*(k+.5)/per, cy=y+14+(h-14)*(r+.62)/rows;
+        o+= kind=='t'?tog(cx,cy,(k+ci+r)%3!=0) : kind=='k'?knob(cx,cy,4.4,-50+k*35) : pbx(cx-7,cy-5,14,10,(t=='BLEED AIR'&&k%2)?'#e8eef3':(t.startsWith('APU')&&k==0)?'#3dff7a':''); }
+      y+=h+3; }); });
+  o+=`</g>`;
+  s+=z('ovh','Plafonnier',o,800,160);
+
+  // ----- Auvent (glareshield) + FCP -----
+  let g=`<g data-hl="M150 300 H1450 L1500 362 H100Z"><path d="M150 300 H1450 L1500 362 H100Z" fill="url(#gGlare)" stroke="#000"/><path d="M152 301 H1448" stroke="#ffffff22"/>`;
+  g+=panel(560,310,480,44,'')+T(800,319,'FLIGHT CONTROL PANEL',6.5,'#fff','middle',700);
+  [600,640,680].forEach((x,i)=>{ g+=knob(x,337,7,-30+i*20)+T(x,350,['CRS 1','SPEED','HDG'][i],5.5); });
+  ['HDG','APP','IAS','ALT','FD STBY','NAV','BC','VS','FD1','FD2'].forEach((t,i)=>{ const x=715+(i%5)*24, y=i<5?323:337; g+= (t=='FD1'||t=='FD2')?pbx(x,y,21,11,'#3dff7a'):mbx(x,y,21,11,t); });
+  g+=pbx(840,323,20,11,'','AP')+mbx(840,337,20,11,'XFR')+`<rect x="868" y="322" width="10" height="26" rx="2" fill="#0b0c0e" stroke="#3a4046"/><rect x="869.5" y="330" width="7" height="10" rx="1" fill="#5a6168"/>`;
+  [920,960].forEach((x,i)=>{ g+=knob(x,337,7,10+i*30)+T(x,350,['ALT','CRS 2'][i],5.5); });
+  for(const [x,side] of [[300,'L'],[1130,'R']]){ g+=panel(x,314,170,34,'');
+    g+=`<circle cx="${x+(side=='L'?20:150)}" cy="331" r="8" fill="url(#gKnob)" stroke="#000"/>`+T(x+(side=='L'?20:150),346,'CHRONO',5);
+    [[40,'#ffb000','CAUTION'],[66,'#ff3b3b','WARNING']].forEach(([dx,c,t])=>{ const xx=side=='L'?x+dx:x+170-dx-22; g+=`<rect x="${xx}" y="320" width="22" height="20" rx="1.5" fill="#110a05" stroke="#2f3439" stroke-width="1.4"/>`+T(xx+11,328,'MASTER',4.4,'#6a6f75')+T(xx+11,335,t,4.4,'#6a6f75'); });
+    [96,120,144].forEach((dx,i)=>{ const xx=side=='L'?x+dx-2:x+170-dx-20; g+=pbx(xx,322,18,14,'',['STALL','GPWS','G/S'][i]); }); }
+  g+=`</g>`;
+
+  // ----- Planche de bord -----
+  let m=`<g data-hl="M90 366 H1510 L1540 606 H60Z"><path d="M90 366 H1510 L1540 606 H60Z" fill="#3b4147" stroke="#000"/><path d="M92 368 H1508" stroke="#ffffff1a" stroke-width="2"/>`;
+  // panneaux latéraux
+  for(const x of [104,1386]){ m+=panel(x,380,112,212,'');
+    m+=`<rect x="${x+8}" y="388" width="96" height="40" rx="2" fill="#ecece6" stroke="#888"/>`; for(let i=0;i<5;i++) m+=`<line x1="${x+14}" y1="${396+i*7}" x2="${x+98}" y2="${396+i*7}" stroke="#555" stroke-width="1.2" stroke-dasharray="${8+i} 4"/>`;
+    m+=`<circle cx="${x+56}" cy="462" r="22" fill="#050403" stroke="#2b2f34" stroke-width="5"/>`+T(x+56,466,'12:00',9,'#ff9a3d','middle',700);
+    m+=tog(x+22,520)+knob(x+56,518,7,-40)+knob(x+88,518,7,40)+T(x+22,540,'STEERING',5)+T(x+56,540,'LOUD SPK',5)+T(x+88,540,'EFIS',5);
+    m+=pbx(x+12,556,24,14,'','FLAPS')+pbx(x+44,556,24,14,'','F/O')+pbx(x+76,556,24,14,'','SYS 2'); }
+  // unités d'affichage PFD/ND (écran double) et EICAS : la vidéo est superposée en HTML
+  const du=(x,w)=>`<rect x="${x}" y="378" width="${w}" height="218" rx="6" fill="#1b1e22" stroke="#000" stroke-width="2" filter="url(#fSh)"/><rect x="${x+10}" y="388" width="${w-20}" height="182" rx="2" fill="${K}"/>`+[0,1,2,3,4].map(i=>`<circle cx="${x+30+i*((w-60)/4)}" cy="583" r="3" fill="#2c3136"/>`).join('');
+  m+=du(232,362)+du(1006,362)+du(686,228);
+  // instruments de secours
+  m+=`<rect x="606" y="380" width="70" height="214" rx="4" fill="#24282d" stroke="#000"/>`;
+  [[641,420,'ATT'],[641,482,'ALT'],[641,544,'IAS']].forEach(([x,y,t],i)=>{ m+=`<circle cx="${x}" cy="${y}" r="24" fill="#0a0b0c" stroke="#3a3f45" stroke-width="3"/>`+(i==0?`<clipPath id="cpA"><circle cx="${x}" cy="${y}" r="21"/></clipPath><g clip-path="url(#cpA)"><rect x="${x-22}" y="${y-22}" width="44" height="22" fill="#2f77c7"/><rect x="${x-22}" y="${y}" width="44" height="22" fill="#7a4d23"/><line x1="${x-22}" y1="${y}" x2="${x+22}" y2="${y}" stroke="#fff"/></g><path d="M${x-12} ${y+1}h8v3 M${x+12} ${y+1}h-8v3" stroke="#ffd400" stroke-width="2" fill="none"/>`:`<line x1="${x}" y1="${y}" x2="${x+(i==1?10:-12)}" y2="${y-15}" stroke="#fff" stroke-width="1.6"/>`+T(x,y+12,t,6,'#9aa1a8')); });
+  // immatriculation + train
+  m+=`<rect x="924" y="380" width="72" height="214" rx="4" fill="#33383e" stroke="#000"/><rect x="930" y="388" width="60" height="16" rx="2" fill="#ecece6" stroke="#777"/>`+T(960,400,'F-GPKN',10,'#111','middle',700);
+  m+=knob(944,428,6,40)+knob(976,428,6,40)+T(944,442,'EICAS',5)+T(976,442,'CARD',5);
+  m+=`<rect x="956" y="456" width="8" height="96" rx="4" fill="#050607" stroke="#2b3035" stroke-width="2"/><circle cx="960" cy="540" r="11" fill="#e8eaec" stroke="#111"/><circle cx="960" cy="540" r="4" fill="#8a9198"/>`+T(960,452,'UP',6)+T(960,566,'DOWN',6);
+  ['NL','L','R'].forEach((t,i)=>{ m+=`<rect x="${934+i*18}" y="574" width="16" height="10" rx="1" fill="#050607"/>`+T(942+i*18,581.5,t,5.5,'#3dff7a','middle',700); });
+  m+=`</g>`;
+  s+=z('main','Auvent & planche',g+m,800,375);
+
+  // ----- Pupitre central -----
+  let p=`<g data-hl="M606 610 H994 L1036 998 H564Z"><path d="M606 610 H994 L1036 998 H564Z" fill="#2a2f34" stroke="#000"/>`;
+  p+=panel(616,618,176,62,'DCP')+panel(808,618,176,62,'DCP');
+  for(const x of [616,808]){ [0,1,2].forEach(i=>{ p+=pbx(x+12+i*22,632,18,12,i<2?'#36d7ff':''); p+=pbx(x+12+i*22,652,18,12,''); }); p+=knob(x+102,652,8,-20)+knob(x+130,640,6)+knob(x+130,664,6)+knob(x+158,652,8,30); }
+  p+=panel(616,686,176,58,'ECP'); ['PRI','STAT','AIR','HYD','ELEC','DC','FUEL','F/CTL','A/ICE','DOOR','ENG','C/B'].forEach((t,i)=>{ p+=mbx(624+(i%6)*27.5,700+Math.floor(i/6)*18,24,13,t); });
+  p+=panel(616,750,176,50,'RADAR')+knob(648,778,8,0)+pbx(672,770,20,13,'','TILT')+pbx(698,770,20,13,'','STAB')+pbx(724,770,20,13,'','GCS')+knob(768,778,8,-50);
+  p+=panel(616,806,176,46,'TCAS')+knob(646,832,8,-25)+tog(700,834)+`<circle cx="750" cy="830" r="11" fill="url(#gKnob)" stroke="#000"/>`+T(750,849,'T/O CONFIG',4.6);
+  // MCDU
+  p+=`<rect x="808" y="686" width="176" height="166" rx="5" fill="#40464c" stroke="#000"/><rect x="830" y="694" width="132" height="76" rx="2" fill="${K}" stroke="#111" stroke-width="3"/>`;
+  for(let i=0;i<6;i++){ p+=`<rect x="814" y="${698+i*11.5}" width="12" height="7" rx="1" fill="#5a6168"/><rect x="966" y="${698+i*11.5}" width="12" height="7" rx="1" fill="#5a6168"/>`; }
+  for(let r=0;r<6;r++) for(let c=0;c<(r<2?6:10);c++){ const w=r<2?24:13; p+= r<2?mbx(816+c*27.5,776+r*13,24,10):`<circle cx="${822+c*16.5}" cy="${806+(r-2)*11.5}" r="4.6" fill="#5a6168" stroke="#0b0c0e" stroke-width=".7"/>`; }
+  // manettes
+  p+=`<rect x="640" y="862" width="140" height="128" rx="4" fill="#1d2024" stroke="#000"/>`;
+  for(const x of [688,730]){ p+=`<rect x="${x-5}" y="872" width="10" height="110" rx="5" fill="#050607"/><rect x="${x-3}" y="890" width="6" height="66" fill="#8a9198"/><rect x="${x-17}" y="944" width="34" height="22" rx="5" fill="url(#gHandle)" stroke="#000"/>`; }
+  for(let i=0;i<6;i++) p+=`<line x1="650" y1="${878+i*18}" x2="664" y2="${878+i*18}" stroke="#777" stroke-width="1"/><line x1="754" y1="${878+i*18}" x2="768" y2="${878+i*18}" stroke="#777" stroke-width="1"/>`;
+  // ECL + volets
+  p+=panel(808,862,176,62,'ECL · FLAPS'); ['ESC','C/L','SKIP','△','▽','VALID'].forEach((t,i)=>{ p+=mbx(818+(i%3)*24,876+Math.floor(i/3)*17,21,13,t); });
+  p+=`<rect x="934" y="874" width="8" height="44" rx="4" fill="#050607"/><rect x="926" y="880" width="24" height="10" rx="2" fill="#d9dde1" stroke="#111"/>`+['0','1','2','3','F'].map((t,i)=>T(958,880+i*9,t,5.5,'#cfd6dc')).join('');
+  // RTU + trims
+  p+=panel(808,930,86,62,'RTU 1')+panel(898,930,86,62,'RTU 2');
+  for(const x of [808,898]){ p+=`<rect x="${x+8}" y="${944}" width="70" height="24" rx="1" fill="${K}"/>`+T(x+43,954,'125.350',7,'#fff','middle',500)+T(x+43,963,'114.45',7,'#fff','middle',500); [0,1,2,3].forEach(i=>p+=`<circle cx="${x+16+i*18}" cy="980" r="5" fill="url(#gKnob)"/>`); }
+  p+=`</g>`;
+  s+=z('ped','Pupitre central',p,800,640);
+
+  // ----- Consoles latérales et mini-manches -----
+  for(const [x,flip] of [[110,0],[1110,1]]){ const sx=x+190;
+    let c=`<g data-hl="M${x+20} 640 H${x+360} L${x+380} 998 H${x}Z"><path d="M${x+20} 640 H${x+360} L${x+380} 998 H${x}Z" fill="url(#gCons)" stroke="#000"/>`;
+    c+=`<rect x="${sx-58}" y="740" width="116" height="116" rx="10" fill="#2f343a" stroke="#000"/><rect x="${sx-46}" y="752" width="92" height="92" rx="8" fill="#16191c" stroke="#3a4046"/><rect x="${sx-34}" y="764" width="68" height="68" rx="6" fill="#1d2024" stroke="#3a4046"/>`;
+    c+=`<path d="M${sx-17} 820 C${sx-20} 790 ${sx-16} 768 ${sx} 764 C${sx+16} 768 ${sx+20} 790 ${sx+17} 820 Q${sx} 832 ${sx-17} 820Z" fill="url(#gHandle)" stroke="#000" filter="url(#fSh)"/><circle cx="${sx+(flip?-6:6)}" cy="778" r="4" fill="#c62828"/><ellipse cx="${sx}" cy="796" rx="6" ry="3" fill="#ffffff14"/>`;
+    c+=`<rect x="${x+60}" y="900" width="${flip?90:120}" height="60" rx="4" fill="#2a2f34" stroke="#000"/>`+[0,1,2].map(i=>`<circle cx="${x+84+i*24}" cy="930" r="6" fill="url(#gKnob)"/>`).join('');
+    c+=`</g>`;
+    s+=z('fly','Pilotage',c,sx,890); }
+
+  for(const [x,y,w,h,gk,t] of [[244,390,169,178,'PFD','PFD CDB'],[413,390,169,178,'ND','ND CDB'],[698,390,204,178,'EICAS','EICAS'],[1018,390,169,178,'ND','ND OPL'],[1187,390,169,178,'PFD','PFD OPL']])
+    s+=`<g class="z zs" data-g="${gk}" tabindex="0" role="button" aria-label="${t}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent"/><rect class="hl" x="${x}" y="${y}" width="${w}" height="${h}"/></g>`;
+  $('#ckSvg').setAttribute('viewBox','0 0 1600 1000');
   $('#ckSvg').innerHTML=s;
+  const tip=document.createElement('div'); tip.className='cktip'; tip.textContent='Cliquez sur une zone pour l\'agrandir · Échap pour revenir au cockpit entier'; $('#ckSvg').parentElement.appendChild(tip);
+  // écrans en direct superposés au dessin
+  const wrap=$('#ckSvg').parentElement; wrap.classList.add('ckwrap');
+  const add=(id,x,y,w,h,tag='canvas')=>{ const e=document.createElement(tag=='svg'?'div':'canvas'); e.className='ckLive'; e.id=id; Object.assign(e.style,{left:(x/16)+'%',top:(y/10)+'%',width:(w/16)+'%',height:(h/10)+'%'});
+    if(tag=='canvas'){ e.width=260; e.height=260; } else e.innerHTML='<svg viewBox="0 0 900 460" preserveAspectRatio="none" style="width:100%;height:100%;display:block"></svg>'; wrap.appendChild(e); };
+  add('ckPfdL',244,390,169,178); add('ckNdL',413,390,169,178); add('ckNdR',1018,390,169,178); add('ckPfdR',1187,390,169,178); add('ckEic',698,390,204,178,'svg');
+})();
+let _ckT=0;
+function mirrorHome(){
+  if(curView!='home') return; const now=performance.now();
+  const pf=$('#pfd'), nd=$('#nd');
+  for(const [id,src] of [['ckPfdL',pf],['ckNdL',nd],['ckNdR',nd],['ckPfdR',pf]]){ const c=$('#'+id); if(c&&src){ const x=c.getContext('2d'); x.drawImage(src,0,0,260,260); } }
+  if(now-_ckT>700){ _ckT=now; const e=$('#ckEic svg'), src=$('#eicas'); if(e&&src) e.innerHTML=src.innerHTML; }
+}
+(function(){
   $('#ckSvg').addEventListener('click',e=>{ const z=e.target.closest('.z'); if(z&&z.dataset.zv){ if(explore){ showPop(z,'Z:'+z.dataset.zv,e); return; } showView(z.dataset.zv); $('#mid').scrollTop=0; } });
   $('#ckSvg').addEventListener('keydown',e=>{ if(e.key!='Enter') return; const z=e.target.closest('.z'); if(!z) return; if(z.dataset.zv) showView(z.dataset.zv); else showGuide(z.dataset.g); });
   const n=v=>$$('#v-'+v+' .ctl[data-id]').length;
@@ -383,7 +498,7 @@ function guideHTML(id){
   return `<div class="eyebrow">Fiche fonction</div><div class="gT">${esc(g.t)}</div><div class="gSub"><span class="who">${esc(g.w)}</span>${kind}</div>
   <div class="gBox"><h4>Fonction</h4><p>${esc(g.d)}</p>${pos}</div><div class="gBox"><h4>En procédure</h4><p>${esc(g.u)}</p></div>`;
 }
-function renderFiche(){ $('#fiche').innerHTML = selId&&G[selId] ? guideHTML(selId) : `<div class="eyebrow">Fiche fonction</div><div class="gT">Module guide</div><p class="note" style="font-size:14px">Cliquez sur n'importe quelle commande ou écran : sa fonction, ses positions, son usage dans les procédures et qui l'actionne s'affichent ici. Le <b>Mode libre</b> (en haut) explique sans rien actionner.</p>`; }
+function renderFiche(){ $('#fiche').innerHTML = selId&&G[selId] ? guideHTML(selId) : `<div class="eyebrow">Fiche fonction</div><div class="gT">Module guide</div><p class="note" style="font-size:14px">Cliquez sur n'importe quelle commande ou écran : sa fonction, ses positions, son usage dans les procédures et qui l'actionne s'affichent ici. En <b>Mode libre</b> (en haut), chaque commande fonctionne et s'explique dans une bulle à côté du clic.</p>`; }
 
 // --- page Fonctions ---
 const ZNAME={ovh:'Plafonnier',main:'Auvent & planche',ped:'Pupitre',fly:'Pilotage'};
@@ -419,7 +534,12 @@ function renderLesBar(){
   $('#lbRe').onclick=()=>startLesson(LES.indexOf(L)); $('#lbQ').onclick=()=>{curLes=null;highlight([]);renderSide();};
 }
 function focusCtl(id){ const el=$(`.ctl[data-id="${id}"],[data-id="${id}"],[data-tg="${id}"]`); if(!el){ const g=$(`[data-g="${id}"]`); if(g) g.scrollIntoView({block:'nearest',behavior:'smooth'}); return; } const v=el.closest('.view'); if(v && v.id.slice(2)!=curView) showView(v.id.slice(2)); setTimeout(()=>el.scrollIntoView({block:'center',behavior:'smooth'}),30); }
-function highlight(ids){ $$('.tgt').forEach(e=>e.classList.remove('tgt')); ids.forEach(id=>$$(`[data-id="${id}"],[data-tg="${id}"]`).forEach(e=>e.classList.add('tgt'))); }
+function highlight(ids){ $$('.tgt').forEach(e=>e.classList.remove('tgt')); ids.forEach(id=>$$(`[data-id="${id}"],[data-tg="${id}"]`).forEach(e=>e.classList.add('tgt')));
+  const zs=new Set(); ids.forEach(id=>$$(`[data-id="${id}"],[data-tg="${id}"]`).forEach(e=>{ const v=e.closest('.view'); if(v) zs.add(v.id.slice(2)); }));
+  $$('#ckSvg .z[data-zv]').forEach(g=>g.classList.toggle('hot',zs.has(g.dataset.zv))); }
+const ZONES=['ovh','main','ped','fly'];
+// En session (vol développé, à deux) : on reste sur le cockpit entier ; on n'agrandit une zone que si l'on y est déjà
+function sessFocus(id){ if(ZONES.includes(curView)) focusCtl(id); }
 function startLesson(i){ setMode(false); curLes=LES[i]; lesStep=0; preset(curLes.pre); renderSide(); stepShow(); if(!curLes.steps[0].t.length) showView('ovh'); }
 function stepShow(){ const s=curLes&&curLes.steps[lesStep]; highlight(s?s.t:[]); if(s&&s.t[0]) focusCtl(s.t[0]); }
 function lessonTick(){ if(!curLes||lesStep>=curLes.steps.length) return; let adv=false;
@@ -515,7 +635,7 @@ function welcome(show){ $('#welcome').style.display=show?'grid':'none'; }
 $('#wGo').onclick=()=>{ welcome(false); try{localStorage.setItem('cbjWel','1');}catch(e){} startLesson(0); };
 $('#wFree').onclick=()=>{ welcome(false); try{localStorage.setItem('cbjWel','1');}catch(e){} };
 $('#hWel').onclick=()=>welcome(true);
-document.addEventListener('keydown',e=>{ if(e.key=='Escape'){ welcome(false); hidePop(); } });
+document.addEventListener('keydown',e=>{ if(e.key=='Escape'){ const popOpen=$('#pop')&&$('#pop').style.display=='block'; welcome(false); hidePop(); if(!popOpen && ZONES.includes(curView) && !(e.target.closest&&e.target.closest('input,textarea'))){ showView('home'); $('#mid').scrollTop=0; } } });
 try{ if(!localStorage.getItem('cbjWel')) welcome(true); }catch(e){ welcome(true); }
 
 // ---------- Bulle d'explication (mode libre) ----------
@@ -523,7 +643,8 @@ const ZTXT={ovh:'Plafonnier',main:'Auvent & planche',ped:'Pupitre central',fly:'
 function showPop(el,k,ev){
   const p=$('#pop'); let html;
   if(k.startsWith('Z:')){ const v=k.slice(2); html=`<div class="eyebrow">Zone du poste</div><div class="gT">${ZTXT[v]}</div><p>${esc(VIEWS[v][2])}</p><button class="ibtn pri" data-go="${v}">Ouvrir la zone</button>`; }
-  else { if(!G[k]) return; html=guideHTML(k); }
+  else { if(!G[k]) return; html=guideHTML(k);
+    const ct=CT[k]; if(ct&&ct.k!='mb'&&ct.k!='kn'){ const v=ct.k=='pb'?(pb(k)?'enfoncé · '+((PBX[k]&&PBX[k].on)||'ON'):'relâché'):sw(k); html=`<div class="popst">Position actuelle : <b>${esc(String(v))}</b></div>`+html; } }
   p.innerHTML='<button class="x" aria-label="Fermer">×</button>'+html; p.style.display='block';
   p.querySelector('.x').onclick=hidePop; p.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>hidePop()));
   const r=el.getBoundingClientRect(), W=p.offsetWidth, H=p.offsetHeight, vw=innerWidth, vh=innerHeight;
