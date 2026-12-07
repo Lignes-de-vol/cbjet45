@@ -5,7 +5,7 @@ function T(c,x,y,s,col=CW,sz=16,al='center',bl='middle'){ c.fillStyle=col; c.fon
 function Ln(c,x1,y1,x2,y2,col=CW,w=2){ c.strokeStyle=col; c.lineWidth=w; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); }
 
 function draw(slow){
-  drawPFD(); drawND(); if(window.updateZoom) updateZoom(slow);
+  drawPFD(); drawND(); if(window.updateZoom) updateZoom(slow); if(window.eclZoomTick) eclZoomTick();
   if(slow){ drawEICAS(); refreshPanels(); renderMCDU(); lessonTick(); cabTick();
     const d=new Date(S.utc0+S.simT*1000); $('#clock').textContent='UTC '+d.toISOString().slice(11,19);
     if(S.crash && !S.crashShown){ S.crashShown=true; toast('Fin de vol : '+S.crash+' — rechargez une situation (Instructeur)'); }
@@ -172,6 +172,21 @@ function dial(cx,cy,r,val,max,label,dig,bug,tla,band){
   s+=sr(cx+4,cy+4,58,24,'#777','#000')+sv(cx+58,cy+22,dig,CW,18,'end');
   return s;
 }
+// APU : mêmes symboles qu'un moteur (cadran à aiguille + valeur numérique encadrée)
+function miniDial(cx,cy,r,val,max,dig,lim){
+  const ang=v=>215-clamp(v,0,max)/max*250; let s=`<path d="${arcP(cx,cy,r,215,-35)}" stroke="${CW}" fill="none" stroke-width="2"/>`;
+  if(lim) s+=`<path d="${arcP(cx,cy,r,ang(lim),-35)}" stroke="${CR}" fill="none" stroke-width="3"/>`;
+  for(let v=0;v<=max;v+=max/5){ const a=ang(v)*D2R; s+=sl(cx+r*Math.cos(a),cy-r*Math.sin(a),cx+(r-5)*Math.cos(a),cy-(r-5)*Math.sin(a),CW,1.3); }
+  const a=ang(val)*D2R, over=lim&&val>=lim; s+=sl(cx,cy,cx+(r-3)*Math.cos(a),cy-(r-3)*Math.sin(a),over?CR:CW,2.5);
+  s+=sr(cx-22,cy+r*0.55,44,19,'#777','#000')+sv(cx+18,cy+r*0.55+15,dig,over?CR:CW,14,'end');
+  return s;
+}
+function apuDials(X){
+  const a=S.apu; let s=sv(X+50,196,'APU',CW,13,'middle',700);
+  s+=miniDial(X+22,228,21,a.rpm,110,String(Math.round(a.rpm)),106)+miniDial(X+80,228,21,a.egt,1000,String(Math.round(a.egt)),750);
+  s+=sv(X+22,276,'RPM %',CW,10,'middle')+sv(X+80,276,'EGT °C',CW,10,'middle');
+  return s;
+}
 function drawEICAS(){
   const el=$('#eicas'); el.setAttribute('viewBox','0 0 900 460');
   if(!P.dc){ el.innerHTML=sr(0,0,900,460,'none','#000'); return; }
@@ -227,7 +242,7 @@ function pageSVG(p){
     s+=sv(800,92,'RUDDER',CW,12)+sv(885,92,S.rud?(S.rud<0?'NL ':'NR ')+Math.abs(S.rud).toFixed(1):'0.0',CG,13,'end');
     s+=sr(840,104,44,24,CW)+sv(862,121,flapLabel(),Math.abs(S.flapPos-FLAPDEG[sw('flaps')])>.5?CA:CG,15,'middle')+sv(800,121,'FLAPS',CW,12);
     s+=sv(770,160,'C ALT',CW,12)+sv(885,160,String(Math.round(S.cabAlt||0)),CG,13,'end')+sv(770,176,'RATE',CW,12)+sv(885,176,String(Math.round(S.cabRate||0)),CG,13,'end')+sv(770,192,'DIFF P',CW,12)+sv(885,192,(S.dp||0).toFixed(1),CG,13,'end')+sv(770,208,'ELEV',CW,12)+sv(885,208,String(S.elev),CC,13,'end');
-    s+=sv(X,200,'APU',CW,13)+sv(X,222,'RPM',CW,11)+sv(X+60,222,String(Math.round(S.apu.rpm)),CG,13,'end')+sv(X+80,222,'EGT',CW,11)+sv(X+150,222,String(Math.round(S.apu.egt)),CG,13,'end')+sv(X,240,'DOOR '+(S.apu.rpm>0||sw('apuPwr')=='ON'?'OPEN':'CLSD'),CW,11);
+    s+=apuDials(X)+sv(X,296,'DOOR '+(S.apu.rpm>0||sw('apuPwr')=='ON'?'OPEN':'CLSD'),CW,11);
     s+=sv(730,260,'GEAR',CW,12,'middle')+gearBox(713,268)+gearBox(660,290)+gearBox(766,290);
     s+=sv(X,330,'01 01',CG,12)+sv(885,330,'01 01',CG,12,'end')+sv(730,330,'BRAKE °C',CW,11,'middle');
     s+=sv(730,356,'FUEL KG',CW,12,'middle')+sv(X+10,380,String(Math.round(S.fuel[0])),CG,15)+sv(730,380,String(Math.round(S.fuel[0]+S.fuel[1])),CG,15,'middle')+sv(880,380,String(Math.round(S.fuel[1])),CG,15,'end')+sv(X+10,398,'L',CW,11)+sv(880,398,'R',CW,11,'end');

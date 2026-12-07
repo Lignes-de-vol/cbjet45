@@ -324,3 +324,10 @@ body.ckView .view.on{height:100%}
 #topbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 #topbar>*{flex:none}
 #zoomTb button{min-width:30px;height:30px}
+/* check-list électronique agrandie */
+#eclZoom{display:none;background:#0b0d10;border:1px solid #000;border-top:3px solid #36d7ff;border-radius:12px;padding:8px 10px 10px;margin-bottom:10px;box-shadow:0 6px 16px #0f1b2d30}
+#eclZoom.on{display:block}
+#eclZoom .ezh{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+#eclZoom .ezh b{font:800 11.5px Manrope;letter-spacing:.12em;color:#7fe3ff}
+#eclZoom .ezh span{font:600 11px Manrope;color:#8a97a6}
+#eclZsvg{width:100%;display:block;background:#000;border-radius:6px;aspect-ratio:560/144}

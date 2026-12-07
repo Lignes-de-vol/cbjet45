@@ -737,7 +737,7 @@ function importProg(p){ if(!p||typeof p!='object'||!p.les){ toast('Sauvegarde no
 const ZR={PFD:['pfd',0,0,520,520,'PFD'],PFD_FMA:['pfd',0,0,520,120,'PFD — FMA (modes du PA / FD)'],PFD_ALT:['pfd',380,40,140,420,'PFD — altitude et calage'],PFD_SPD:['pfd',0,40,150,400,'PFD — vitesse'],
  ND:['nd',0,0,520,520,'ND'],EICAS:['eicas',0,0,900,460,'EICAS'],PRI:['eicas',0,0,560,316,'EICAS — PRIMARY'],PRI_ENG:['eicas',0,0,300,310,'EICAS — N1, ITT, N2, débit'],PRI_N1:['eicas',0,0,300,150,'EICAS — N1 (bug et position manette)'],
  PRI_MSG:['eicas',300,0,260,250,'EICAS — messages rouges et ambres'],ECL:['eicas',0,316,560,144,'EICAS — check-list électronique'],RIGHT:['eicas',560,0,340,460,'EICAS — page système'],
- STAT_MSG:['eicas',560,0,210,180,'STAT — messages verts et blancs'],STAT_APU:['eicas',560,182,190,64,'STAT — APU (RPM, EGT)'],STAT_FLT:['eicas',750,0,150,55,'STAT — n° de vol et transpondeur'],STAT_TRIM:['eicas',750,55,150,85,'STAT — trims et volets'],
+ STAT_MSG:['eicas',560,0,210,180,'STAT — messages verts et blancs'],STAT_APU:['eicas',565,182,130,126,'STAT — APU (RPM, EGT)'],STAT_FLT:['eicas',750,0,150,55,'STAT — n° de vol et transpondeur'],STAT_TRIM:['eicas',750,55,150,85,'STAT — trims et volets'],
  STAT_PRESS:['eicas',740,140,160,80,'STAT — pressurisation (ELEV)'],STAT_GEAR:['eicas',600,250,260,90,'STAT — train'],STAT_FUEL:['eicas',560,340,340,70,'STAT — carburant']};
 const ZDEF={battery:'EICAS',eELDC:'RIGHT',eSTAT:'RIGHT',apuPwr:'STAT_MSG',apuStart:'STAT_APU',apuGen:'STAT_MSG',apuLcv:'STAT_MSG',b10Iso:'STAT_MSG',packL:'STAT_MSG',packR:'STAT_MSG',noSmk:'STAT_MSG',seatBelt:'STAT_MSG',
  kCL:'ECL',kVALID:'ECL',bFD1:'PFD_FMA',bFD2:'PFD_FMA',hpa:'PFD_ALT',alt:'PFD_ALT',hdg:'PFD',elevInc:'STAT_PRESS',tUp:'STAT_TRIM',tDn:'STAT_TRIM',h3A:'PRI_MSG',fuelPL:'STAT_MSG',fuelPR:'STAT_MSG',
@@ -799,3 +799,11 @@ const _sv=showView; showView=function(v){ _sv(v); const ck=v=='home'||ZONES.incl
 function sizeHome(){ const m=$('#mid'), c=$('.ckpt'); if(!m||!c) return; const w=Math.min(m.clientWidth-28, (m.clientHeight-24)*1.6); c.style.width=Math.max(320,w)+'px'; }
 addEventListener('resize',()=>{ if(curView=='home') sizeHome(); });
 showView(curView);
+
+// ---------- Check-list électronique agrandie (dès qu'une C/L est ouverte) ----------
+(function(){ const card=document.createElement('div'); card.id='eclZoom'; card.innerHTML='<div class="ezh"><b>CHECK-LIST ÉLECTRONIQUE</b><span>VALID : valider · SKIP : sauter · △▽ : naviguer · C/L : menu</span></div><svg id="eclZsvg" viewBox="0 316 560 144" preserveAspectRatio="xMidYMid meet"></svg>';
+  const sc=$('#right .scrCard'); sc.parentElement.insertBefore(card,sc.nextSibling); })();
+let _eclT=0;
+function eclZoomTick(){ const c=$('#eclZoom'); if(!c) return; const on=S.ecl.mode!='off'&&P.dc;
+  c.classList.toggle('on',on); if(!on) return; const now=performance.now(); if(now-_eclT<150) return; _eclT=now;
+  const src=$('#eicas'); if(src) $('#eclZsvg').innerHTML=src.innerHTML; }
