@@ -1,0 +1,187 @@
+// ===== SESSION À DEUX (PeerJS / WebRTC, pair à pair) =====
+// L'hôte fait tourner la simulation et envoie l'état ; l'invité envoie ses actions.
+// Chaque binôme a son propre code : plusieurs sessions tournent en parallèle sans se voir.
+var NET={host:false,guest:false,conn:null,peer:null,code:'',peerRole:'',status:'',dirtyThr:false,lastThr:0,rStick:null,lastSnap:0,stream:null,calls:[],err:''};
+const PEER_PREFIX='cbjet45mcc-', PEERJS_URL='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+function loadPeer(){ return new Promise((ok,ko)=>{ if(window.Peer) return ok(); const s=document.createElement('script'); s.src=PEERJS_URL; s.onload=()=>ok(); s.onerror=()=>ko(new Error('Impossible de charger PeerJS (connexion Internet ?)')); document.head.appendChild(s); }); }
+function newCode(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c=''; for(let i=0;i<6;i++) c+=A[Math.floor(Math.random()*A.length)]; return c; }
+function netStatus(t,err){ NET.status=t; NET.err=err||''; if(curView=='net') renderNet(); const n=$('#nNet'); if(n) n.textContent=NET.conn?(NET.host?'hôte':'invité')+' ●':''; }
+
+NET.create=async function(){
+  try{ await loadPeer(); }catch(e){ netStatus('',e.message); return; }
+  NET.leave(true); NET.code=newCode(); NET.host=true; netStatus('Création de la session…');
+  const p=new Peer(PEER_PREFIX+NET.code,{debug:0}); NET.peer=p;
+  p.on('open',()=>netStatus('En attente de votre binôme…'));
+  p.on('error',e=>{ if(e.type=='unavailable-id'){ NET.create(); return; } netStatus('', 'Erreur réseau : '+(e.type||e.message)); });
+  p.on('connection',c=>{ if(NET.conn&&NET.conn.open){ c.on('open',()=>{ c.send({t:'full'}); setTimeout(()=>c.close(),300); }); return; } NET.bind(c); });
+  p.on('call',NET.onCall);
+};
+NET.join=async function(code){
+  code=(code||'').toUpperCase().replace(/[^A-Z0-9]/g,''); if(code.length!=6){ netStatus('','Le code fait 6 caractères.'); return; }
+  try{ await loadPeer(); }catch(e){ netStatus('',e.message); return; }
+  NET.leave(true); NET.code=code; NET.guest=true; netStatus('Connexion à la session '+code+'…');
+  const p=new Peer({debug:0}); NET.peer=p;
+  p.on('open',()=>{ const c=p.connect(PEER_PREFIX+code,{reliable:true}); NET.bind(c); setTimeout(()=>{ if(!NET.conn||!NET.conn.open){ netStatus('','Session introuvable : vérifiez le code et que l\'hôte a bien la page ouverte.'); } },9000); });
+  p.on('error',e=>netStatus('', e.type=='peer-unavailable'?'Session '+code+' introuvable.':'Erreur réseau : '+(e.type||e.message)));
+  p.on('call',NET.onCall);
+};
+NET.bind=function(c){
+  c.on('open',()=>{ NET.conn=c; netStatus('Connecté'); toast('Binôme connecté ✓');
+    if(NET.guest){ c.send({t:'role',r:VD.role}); curLes=null; highlight([]); renderLesBar(); }
+    else { c.send({t:'hello',role:VD.role}); NET.push(true); } });
+  c.on('data',NET.onData);
+  c.on('close',()=>{ const was=NET.guest; NET.conn=null; netStatus('Binôme déconnecté'); toast('Session : binôme déconnecté');
+    if(was){ NET.guest=false; } else { NET.peerRole=''; if(VD.on) VD.seatsUpdate(); } });
+};
+NET.send=function(m){ if(NET.conn&&NET.conn.open) try{ NET.conn.send(m); }catch(e){} };
+NET.leave=function(silent){
+  try{ NET.calls.forEach(c=>c.close()); }catch(e){} NET.calls=[];
+  if(NET.stream){ NET.stream.getTracks().forEach(t=>t.stop()); NET.stream=null; }
+  try{ if(NET.conn) NET.conn.close(); }catch(e){} try{ if(NET.peer) NET.peer.destroy(); }catch(e){}
+  Object.assign(NET,{host:false,guest:false,conn:null,peer:null,peerRole:'',code:silent?NET.code:''});
+  if(!silent){ netStatus(''); if(VD.on) VD.seatsUpdate(); }
+};
+
+// ---------- Sièges ----------
+VD.seatsUpdate=function(){
+  const r=VD.role, o=r=='PF'?'PM':'PF';
+  VD.seats={[r]:'me',[o]:(NET.conn&&NET.peerRole==o)?'partner':'bot'};
+  VD.dirty=true;
+};
+const _vdStart=VD.start; VD.start=function(ph,opt){ if(NET.guest){ NET.send({t:'vdstart',ph}); return; } _vdStart(ph,opt); VD.seatsUpdate(); NET.push(true); };
+
+// ---------- Message reçus ----------
+NET.onData=function(m){
+  if(!m||!m.t) return;
+  if(NET.host){
+    if(m.t=='role'){ if(m.r==VD.role){ NET.send({t:'roleBusy',r:m.r}); } NET.peerRole=m.r; if(VD.on) VD.seatsUpdate(); netStatus('Connecté'); toast('Votre binôme est '+m.r); }
+    else if(m.t=='ctl'){ doCtl(m.d); VD.onUser(m.d.id); }
+    else if(m.t=='thr'){ S.thr=[m.v[0],m.v[1]]; VD.onUser('thr'); }
+    else if(m.t=='stick'){ NET.rStick={x:m.x,y:m.y,t:performance.now()}; }
+    else if(m.t=='mcdu'){ mcduKeyPress0(m.k); }
+    else if(m.t=='lsk'){ mcduLsk0(m.l); }
+    else if(m.t=='lever'){ leverSet0(m.id,m.v); }
+    else if(m.t=='preset'){ preset0(m.k); }
+    else if(m.t=='vdstart'){ VD.start(m.ph); }
+    else if(m.t=='vd'){ if(m.k=='said'){ const s=VD.cur(); if(s&&s.s&&VD.seats[s.r]=='partner'){ VD.saidF=true; VD.dirty=true; } } else if(m.k=='hint'){ VD.hints++; } else vdCmd(m.k); }
+    else if(m.t=='pause'){ togglePause(); }
+  } else {
+    if(m.t=='hello'){ NET.peerRole=m.role; if(m.role==VD.role){ VD.role=m.role=='PF'?'PM':'PF'; NET.send({t:'role',r:VD.role}); toast('L\'hôte est déjà '+m.role+' : vous êtes '+VD.role); } }
+    else if(m.t=='roleBusy'){ VD.role=m.r=='PF'?'PM':'PF'; NET.send({t:'role',r:VD.role}); toast(m.r+' déjà pris : vous êtes '+VD.role); }
+    else if(m.t=='snap'){ NET.applySnap(m); }
+    else if(m.t=='speak'){ speak(m.txt,m.who); }
+    else if(m.t=='full'){ netStatus('','Cette session a déjà deux pilotes.'); }
+  }
+};
+
+// ---------- Synchronisation d'état (hôte → invité) ----------
+const SNAP_SKIP=new Set(['keys','stick','stickDrag','botStick','rate']);
+function packS(){
+  const o={};
+  for(const k in S){ if(SNAP_SKIP.has(k)) continue; const v=S[k];
+    if(v instanceof Set) o[k]={__set:[...v]};
+    else if(k=='ecl') o[k]=Object.assign({},v,{list:v.list?v.list.id:null});
+    else if(typeof v!='function') o[k]=v; }
+  o.stickShow={x:S.stick.x,y:S.stick.y};
+  return o;
+}
+NET.push=function(force){
+  if(!NET.host||!NET.conn) return;
+  const now=performance.now(); if(!force && now-NET.lastSnap<110) return; NET.lastSnap=now;
+  const v=VD;
+  NET.send({t:'snap',S:packS(),E:E.map(e=>Object.assign({},e)),
+    vd:{on:v.on,finished:v.finished,ph:v.ph,i:v.i,latch:v.latch,saidF:v.saidF,waiting:v.waiting,warn:v.warn,rev:v.rev,doneMsg:v.doneMsg,
+        log:v.log,seats:v.seats,hostRole:v.role,paused:S.paused}});
+};
+NET.applySnap=function(m){
+  const keepThr = performance.now()-NET.lastThr<600 ? S.thr.slice() : null;
+  for(const k in m.S){ const v=m.S[k];
+    if(k=='stickShow') continue;
+    if(v&&v.__set) S[k]=new Set(v.__set);
+    else if(k=='ecl') S.ecl=Object.assign({},v,{list:v.list?CL.find(c=>c.id==v.list):null});
+    else S[k]=v; }
+  if(keepThr) S.thr=keepThr;
+  if(!S.stickDrag && !Object.values(S.keys).some(Boolean)){ S.stick.x=m.S.stickShow.x; S.stick.y=m.S.stickShow.y; }
+  m.E.forEach((e,i)=>Object.assign(E[i],e));
+  const d=m.vd, wasPh=VD.ph, wasOn=VD.on, wasI=VD.i;
+  if(d.on && (!wasOn || d.ph!=wasPh || !VD.steps.length)){ VD.steps=expand(VDP[d.ph].steps); }
+  // vu de l'invité : « me » de l'hôte = mon binôme
+  const seats={}; for(const r in d.seats) seats[r] = d.seats[r]=='me'?'partner':d.seats[r]=='partner'?'me':'bot';
+  Object.assign(VD,{on:d.on,finished:d.finished,ph:d.ph,i:d.i,latch:d.latch,saidF:d.saidF,waiting:d.waiting,warn:d.warn,rev:d.rev,doneMsg:d.doneMsg,seats});
+  VD.log=d.log.map(l=>Object.assign({},l,{me:l.me=='me'?'partner':l.me=='partner'?'me':l.me}));
+  if(d.on && d.i!=wasI){ VD.hiShow=false; const s=VD.cur();
+    if(s && seats[s.r]=='me' && VD.lvl=='deb'){ const ids=[...new Set(s.acts.flatMap(a=>a.ids).concat(s.clItem?['kVALID']:[]))]; highlight(ids); if(ids[0]) focusCtl(ids[0]); } else highlight([]); }
+  if(!d.on && wasOn) highlight([]);
+  VD.dirty=true;
+};
+// appelé ~10 fois par seconde par la boucle
+NET.tick=function(){
+  if(NET.host) NET.push();
+  if(NET.guest && NET.conn){
+    if(NET.dirtyThr){ NET.dirtyThr=false; NET.lastThr=performance.now(); NET.send({t:'thr',v:S.thr}); }
+    const st=S.stick, moved=Math.abs(st.x)>.02||Math.abs(st.y)>.02;
+    if(moved||NET._stk){ NET.send({t:'stick',x:st.x,y:st.y}); NET._stk=moved; }
+  }
+};
+NET.mergeInput=function(){
+  const r=NET.rStick; if(!r||S.botStick) return;
+  if(performance.now()-r.t<400 && Math.abs(S.stick.x)<.02 && Math.abs(S.stick.y)<.02 && !S.stickDrag){ S.stick.x=r.x; S.stick.y=r.y; }
+};
+
+// ---------- Interception des actions de l'invité ----------
+const mcduKeyPress0=mcduKeyPress, mcduLsk0=mcduLsk, leverSet0=leverSet, preset0=preset;
+mcduKeyPress=function(k){ if(NET.guest){ NET.send({t:'mcdu',k}); return; } mcduKeyPress0(k); };
+mcduLsk=function(l){ if(NET.guest){ NET.send({t:'lsk',l}); return; } mcduLsk0(l); };
+leverSet=function(id,v){ if(NET.guest){ NET.send({t:'lever',id,v}); return; } leverSet0(id,v); };
+preset=function(k){ if(NET.guest){ NET.send({t:'preset',k}); return; } preset0(k); };
+const _tp=togglePause; togglePause=function(){ if(NET.guest){ NET.send({t:'pause'}); return; } _tp(); };
+const _ms=VD.markSaid; VD.markSaid=function(){ if(NET.guest){ const s=VD.cur(); if(s&&s.s&&VD.seats[s.r]=='me'){ VD.saidF=true; VD.dirty=true; NET.send({t:'vd',k:'said'}); } return; } _ms(); };
+
+// ---------- Voix (micro) ----------
+NET.mic=async function(){
+  if(!NET.conn){ toast('Connectez-vous d\'abord'); return; }
+  try{ NET.stream=NET.stream||await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
+  catch(e){ toast('Micro refusé ou indisponible'); return; }
+  const call=NET.peer.call(NET.conn.peer,NET.stream); NET.hook(call); renderNet();
+};
+NET.onCall=function(call){ call.answer(NET.stream||undefined); NET.hook(call); toast('Votre binôme a activé le micro'); };
+NET.hook=function(call){ NET.calls.push(call); call.on('stream',rs=>{ let a=$('#netAudio'); if(!a){ a=document.createElement('audio'); a.id='netAudio'; a.autoplay=true; document.body.appendChild(a); } a.srcObject=rs; a.play().catch(()=>{}); }); };
+NET.muted=false;
+NET.mute=function(){ if(!NET.stream) return; NET.muted=!NET.muted; NET.stream.getAudioTracks().forEach(t=>t.enabled=!NET.muted); renderNet(); };
+
+// ---------- Page ----------
+function renderNet(){
+  const B=$('#v-net'); if(!B) return;
+  const con=NET.conn&&NET.conn.open, mineRole=VD.role, other=mineRole=='PF'?'PM':'PF';
+  let st='';
+  if(NET.err) st+=`<div class="vwarn">${esc(NET.err)}</div>`;
+  if(NET.host && NET.code) st+=`<div class="card" style="border-top-color:#1f8a5a"><h3>Votre session</h3><div style="font:800 44px Manrope;letter-spacing:.18em;color:#0f1b2d;margin:6px 0">${NET.code}</div>
+     <p>Donnez ce code à votre binôme : il ouvre l'appli, menu <b>Session à deux</b>, <b>Rejoindre</b>. ${esc(NET.status)}</p>
+     <button class="ibtn" id="nCopy">Copier le code</button></div>`;
+  if(NET.guest) st+=`<div class="card" style="border-top-color:#1f8a5a"><h3>Session ${NET.code}</h3><p>${esc(NET.status)}</p></div>`;
+  if(con) st+=`<div class="card"><h3>Équipage</h3><p>Vous : <b>${mineRole}</b> (${mineRole=='PF'?'place droite':'place gauche'}) · Binôme : <b>${NET.peerRole||'…'}</b></p>
+     <p class="note" style="font-size:14px">${NET.host?'Vous êtes l\'hôte : la simulation tourne sur votre ordinateur. Lancez une phase dans <b>Vol développé</b> ou une situation dans <b>Instructeur</b> ; votre binôme voit et manipule le même cockpit.':'Le cockpit est celui de l\'hôte : vos actions lui sont envoyées. Vous pouvez aussi lancer une phase dans <b>Vol développé</b>.'}</p>
+     <button class="ibtn pri" data-go="vd">Aller au vol développé</button>
+     <button class="ibtn" id="nMic">${NET.stream?(NET.muted?'🔇 Micro coupé':'🎙 Micro actif'):'🎙 Activer le micro'}</button>${NET.stream?'<button class="ibtn" id="nMute">'+(NET.muted?'Rétablir':'Couper')+'</button>':''}
+     <button class="ibtn warn" id="nLeave">Quitter la session</button></div>`;
+  B.innerHTML=st+(con?'':`<div class="card" style="border-top-color:#c026a8"><h3>1. Votre rôle</h3>
+     <div class="seg2" id="nRole"><button data-v="PF" class="${mineRole=='PF'?'on':''}">PF · place droite</button><button data-v="PM" class="${mineRole=='PM'?'on':''}">PM · place gauche</button></div>
+     <p class="note" style="font-size:14px">Si votre binôme a déjà pris ce rôle, l'appli vous donne l'autre automatiquement.</p></div>
+   <div class="lgrid"><div class="card"><h3>2a. Créer une session</h3><p>Vous êtes l'hôte : la simulation tourne chez vous. Un code à 6 caractères s'affiche.</p><button class="ibtn pri" id="nCreate">Créer une session</button>${NET.host?' <button class="ibtn" id="nLeave2">Annuler</button>':''}</div>
+   <div class="card"><h3>2b. Rejoindre</h3><p>Entrez le code reçu de votre binôme.</p><input id="nCode" maxlength="7" placeholder="ABC123" style="font:800 22px Manrope;letter-spacing:.15em;width:170px;text-transform:uppercase;padding:6px 10px;border:1px solid var(--line);border-radius:9px"> <button class="ibtn pri" id="nJoin">Rejoindre</button></div></div>`)+
+   `<div class="card"><h3>Bon à savoir</h3><ul style="font-size:14px;line-height:1.5">
+     <li>Chaque binôme a son propre code : Nicolas et Jayson d'un côté, Julien et Arnaud de l'autre, sans interférence.</li>
+     <li>Connexion directe d'ordinateur à ordinateur (WebRTC). Il faut Internet, et l'appli ouverte depuis le site (https) ou le fichier.</li>
+     <li>Pour la voix : bouton micro ici, ou un appel téléphonique / Teams à côté.</li>
+     <li>Sur certains réseaux d'entreprise très fermés, la connexion directe peut échouer : essayez avec un partage de connexion du téléphone.</li></ul></div>`;
+  const q=id=>B.querySelector(id);
+  if(q('#nRole')) q('#nRole').querySelectorAll('button').forEach(b=>b.onclick=()=>{ VD.role=b.dataset.v; try{localStorage.setItem('cbjVD',JSON.stringify({role:VD.role,lvl:VD.lvl,voice:VD.voice,assist:VD.assist}));}catch(e){} renderNet(); });
+  if(q('#nCreate')) q('#nCreate').onclick=()=>{ audioInit(); NET.create(); };
+  if(q('#nJoin')) q('#nJoin').onclick=()=>{ audioInit(); NET.join(q('#nCode').value); };
+  if(q('#nCode')) q('#nCode').onkeydown=e=>{ e.stopPropagation(); if(e.key=='Enter') NET.join(q('#nCode').value); };
+  if(q('#nCopy')) q('#nCopy').onclick=()=>{ try{ navigator.clipboard.writeText(NET.code); toast('Code copié'); }catch(e){} };
+  if(q('#nMic')) q('#nMic').onclick=()=>NET.mic();
+  if(q('#nMute')) q('#nMute').onclick=()=>NET.mute();
+  if(q('#nLeave')) q('#nLeave').onclick=()=>{ NET.leave(); renderNet(); };
+  if(q('#nLeave2')) q('#nLeave2').onclick=()=>{ NET.leave(); renderNet(); };
+}

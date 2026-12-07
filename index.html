@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBJET-45 MCC Sim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Barlow+Condensed:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plateforme de briefing claire et rassurante ; le cockpit reste un vrai cockpit gris.
+   IDEA: le poster CBJET-45 devient la carte de navigation : on clique sur une zone du poste pour y travailler.
+   PICTURE: vue d'ensemble du cockpit en SVG, zones survolables ; puis panneaux gris + écrans EFIS vivants.
+   COLOUR and TYPE: bandeau marine #0e1a2b, fond clair #f4f6f9, cartes blanches à liseré bleu #2f6fdb ; Manrope (interface), Barlow Condensed (gravures), B612 Mono (écrans).
+   LAYOUT: menu à gauche, contenu au centre, écrans + fiche fonction à droite ; empilé sous 1200 px. */
+:root{color-scheme:light;--bg:#f4f6f9;--ink:#0f1b2d;--mut:#5b6778;--line:#e1e6ee;--blue:#2f6fdb;--navy:#0e1a2b;--amb:#ffb000;--grn:#3dff7a;--cy:#36d7ff;--mag:#ff5cf0;--red:#ff3b3b;--dim:#9aa4ad;--pnl:#474d55;--edge:#262a2f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f1b2d">
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:250px minmax(0,1fr) 540px;height:100%}
+@media(max-width:1500px){.app{grid-template-columns:230px minmax(0,1fr) 470px}}
+.app.noscr{grid-template-columns:250px minmax(0,1fr) 0}.app.noscr #right{display:none}
+@media(max-width:1200px){body{overflow:auto}.app{display:block;height:auto}#nav{position:sticky;top:0;z-index:5}#mid,#right{overflow:visible!important;height:auto!important}}
+#nav{background:var(--navy);color:#dfe6f0;display:flex;flex-direction:column;overflow:auto;padding:22px 14px}
+.brand{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 22px}
+.brand b{font:800 26px/1 Manrope;letter-spacing:.06em;color:#fff}
+.brand small{font:600 11px Manrope;letter-spacing:.18em;color:#8fb3ff}
+.nv{display:flex;align-items:center;gap:12px;width:100%;background:transparent;border:1px solid transparent;border-radius:12px;padding:10px 12px;margin:3px 0;cursor:pointer;text-align:left;color:#dfe6f0;min-height:48px}
+.nv:hover{background:#16263c}
+.nv.on{background:#132a47;border-color:#2f6fdb;color:#fff}
+.nv i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;font-style:normal}
+.nv span{flex:1;font-weight:700;font-size:15px}
+.nv em{font:600 12px Manrope;font-style:normal;background:#22344d;border-radius:20px;padding:1px 9px;color:#c9d6e8}
+.nsep{font:700 11px Manrope;letter-spacing:.14em;color:#6f86a6;margin:18px 12px 6px}
+.nfoot{margin-top:auto;padding:16px 8px 0;font-size:12px;color:#7d90ab}
+@media(max-width:1200px){#nav{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;padding:8px;gap:4px;align-items:center}.brand{flex-direction:row;padding:0 10px 0 4px}.brand small,.nsep,.nfoot{display:none}.nv{width:auto;flex:none;min-height:42px}.nv em{display:none}}
+</style>
+<div class="app">
+<nav id="nav">
+  <div class="brand">
+    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="adi"><circle cx="32" cy="32" r="26"/></clipPath></defs><g clip-path="url(#adi)" transform="rotate(-12 32 32)"><rect x="0" y="0" width="64" height="35" fill="#2f6fdb"/><rect x="0" y="35" width="64" height="30" fill="#a8682f"/><line x1="0" y1="35" x2="64" y2="35" stroke="#fff" stroke-width="2"/></g><circle cx="32" cy="32" r="27" fill="none" stroke="#e23d3d" stroke-width="3"/><path d="M14 33h12v4M50 33H38v4" stroke="#ffd400" stroke-width="3.5" fill="none"/><rect x="30" y="31" width="4" height="4" fill="#ffd400"/></svg>
+    <b>CBJET·45</b><small>ÉMULATEUR MCC</small>
+  </div>
+  <button class="nv on" data-v="home"><i style="background:#1f3a5f">⌂</i><span>Vue cockpit</span></button>
+  <div class="nsep">ZONES DU POSTE</div>
+  <button class="nv" data-v="ovh"><i style="background:#29405f">▤</i><span>Plafonnier</span><em id="nOvh"></em></button>
+  <button class="nv" data-v="main"><i style="background:#29405f">▭</i><span>Auvent &amp; planche</span><em id="nMain"></em></button>
+  <button class="nv" data-v="ped"><i style="background:#29405f">▥</i><span>Pupitre central</span><em id="nPed"></em></button>
+  <button class="nv" data-v="fly"><i style="background:#29405f">✈</i><span>Pilotage</span></button>
+  <div class="nsep">APPRENDRE</div>
+  <button class="nv" data-v="lessons"><i style="background:#3d3a1f">✓</i><span>Leçons</span><em id="nLes"></em></button>
+  <button class="nv" data-v="vd"><i style="background:#5a1f52">▶</i><span>Vol développé</span><em>PF / PM</em></button>
+  <button class="nv" data-v="net"><i style="background:#1f4a5a">⇆</i><span>Session à deux</span><em id="nNet"></em></button>
+  <button class="nv" data-v="crew"><i style="background:#3b2a4d">⇄</i><span>Équipage PF / PM</span><em>4 jeux</em></button>
+  <button class="nv" data-v="guide"><i style="background:#1f3d33">?</i><span>Fonctions</span><em id="nFn"></em></button>
+  <div class="nsep">SÉANCE</div>
+  <button class="nv" data-v="ios"><i style="background:#4a2328">⚙</i><span>Instructeur</span></button>
+  <button class="nv" data-v="save"><i style="background:#1f3d33">⤓</i><span>Ma sauvegarde</span></button>
+  <button class="nv" data-v="help"><i style="background:#29405f">i</i><span>Aide</span></button>
+  <div id="acct"></div>
+  <div class="nfoot">Outil de révision personnel, d'après le mémento stagiaire. Non officiel.</div>
+</nav>
+
+<style>
+#mid{overflow:auto;height:100%;padding:26px clamp(16px,2.4vw,40px) 120px;position:relative}
+.top{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.top .tt{flex:1;min-width:260px}
+.eyebrow{font:800 12px Manrope;letter-spacing:.16em;color:var(--blue);text-transform:uppercase}
+h1{font:800 clamp(28px,3vw,40px)/1.08 Manrope;margin:4px 0 6px;letter-spacing:-.01em;text-wrap:balance}
+.lead{color:var(--mut);margin:0}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hb{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 13px;cursor:pointer;font-weight:600;min-height:40px;white-space:nowrap}
+.hb:hover{border-color:#b9c6d8}
+.hb.on{background:#e8f0ff;border-color:var(--blue);color:#1b4ea8}
+#clock{font:13px "B612 Mono",monospace;color:var(--mut);white-space:nowrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.card{background:#fff;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:14px;padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 2px #0f1b2d0d}
+.card h3{font:800 15px Manrope;letter-spacing:.04em;text-transform:uppercase;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-block;font:700 11.5px Manrope;letter-spacing:.06em;border-radius:20px;padding:2px 10px;text-transform:uppercase}
+.p-r{background:#fde8e8;color:#c22}.p-o{background:#fff1dc;color:#b06000}.p-g{background:#e3f6ea;color:#1d7a3e}.p-b{background:#e6efff;color:#1b4ea8}
+.view{display:none}.view.on{display:block}
+.note{font-size:13px;color:var(--mut)}
+kbd{font:12px "B612 Mono",monospace;background:#f1f4f8;border:1px solid #d6dde7;border-radius:5px;padding:0 5px}
+</style>
+<main id="mid">
+  <div class="top">
+    <div class="tt"><div class="eyebrow" id="vEye">Vue d'ensemble</div><h1 id="vTitle">Le poste de pilotage</h1><p class="lead" id="vLead">Cliquez sur une zone du cockpit pour y travailler.</p></div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Mode"><button id="mAct" class="on" title="Les clics actionnent les commandes">Manipuler</button><button id="mFree" title="Les clics expliquent sans rien actionner">Mode libre · à quoi ça sert ?</button></div>
+      <button class="hb" id="bScr" title="Masquer / afficher la colonne des écrans">Écrans ⇆</button>
+      <button class="hb" id="bPause">Pause</button>
+      <button class="hb" id="bSpeed">×1</button>
+      <span id="clock">UTC --:--:--</span>
+    </div>
+  </div>
+
+<style>
+.ov{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.ckpt{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 1px 2px #0f1b2d0d}
+#ckSvg{display:block;width:100%;height:auto}
+#ckSvg .z{cursor:pointer}
+#ckSvg .z .hl{fill:#2f6fdb;opacity:0;transition:opacity .15s}
+#ckSvg .z:hover .hl,#ckSvg .z:focus .hl{opacity:.16}
+#ckSvg .z:hover .zl,#ckSvg .z:focus .zl{opacity:1}
+#ckSvg .zl{opacity:.92}
+#ckSvg .z:focus{outline:none}
+.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.zc{background:#fff;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:14px;padding:14px 16px;cursor:pointer;text-align:left;min-height:120px}
+.zc:hover{border-color:#b9c6d8;border-top-color:var(--blue)}
+.zc b{display:block;font:800 17px Manrope;margin-bottom:4px}
+.zc span{color:var(--mut);font-size:13.5px;display:block}
+.zc em{font-style:normal;font:700 12px Manrope;color:var(--blue);display:block;margin-top:8px}
+</style>
+<div id="freeBanner">Mode libre : cliquez sur n'importe quel interrupteur, écran (et chaque partie d'écran), titre de panneau ou zone du cockpit pour savoir à quoi il sert. Rien n'est actionné.</div>
+<section class="view on" id="v-home">
+  <div class="ov">
+    <div class="ckpt"><svg id="ckSvg" viewBox="0 0 1200 760" role="img" aria-label="Vue d'ensemble du cockpit CBJET-45"></svg></div>
+    <div class="zones" id="zoneCards"></div>
+  </div>
+</section>
+
+<style>
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:8px}
+.pnl{background:linear-gradient(#4d535b,#444a51);border:1px solid var(--edge);border-radius:6px;padding:5px 7px 7px;box-shadow:inset 0 1px 0 #626a73,0 2px 4px #0f1b2d22;position:relative;color:#fff}
+.pnl>.pt{font:700 12px/1 "Barlow Condensed",sans-serif;color:#fff;text-align:center;margin:1px 0 4px;letter-spacing:.02em}
+.pnl .sub{font:600 10px "Barlow Condensed",sans-serif;color:#dfe5ea;text-align:center;width:100%}
+.ctls{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;align-items:flex-end}
+.col{display:flex;flex-direction:column;gap:8px}
+.ctl{display:inline-flex;flex-direction:column;align-items:center;width:60px;padding:2px 0;cursor:pointer;position:relative;border-radius:6px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.ctl.w{width:74px}.ctl.ww{width:96px}
+.ctl .lbl{font:600 10.5px/1.05 "Barlow Condensed",sans-serif;color:#fff;text-align:center;min-height:22px;display:flex;align-items:flex-end;justify-content:center}
+.sw .knob{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#7b828a,#24282c 70%);border:2px solid #1a1d20;position:relative;margin:2px 0}
+.sw .knob i{position:absolute;left:11px;top:1px;width:4px;height:13px;border-radius:2px;background:#f2f2f2;transform-origin:2px 13px;transition:transform .15s}
+.sw .pos{font:10px/1.2 "B612 Mono",monospace;color:#dfe7ee;white-space:nowrap}
+.sw .ar{position:absolute;top:26px;font:12px "B612 Mono",monospace;color:#9aa4ad;opacity:.6}
+.sw .ar.l{left:2px}.sw .ar.r{right:2px}
+.pb .box{width:44px;height:36px;background:#17191c;border:2px solid #0b0c0e;border-radius:3px;display:grid;grid-template-rows:1fr 1fr;font:700 8.5px/1 "B612 Mono",monospace;text-align:center;align-items:center;margin:2px 0;box-shadow:inset 0 0 0 1px #33373c}
+.pb .box span{color:#3a3c40;white-space:nowrap;overflow:hidden}
+.pb .box .a{color:var(--amb);text-shadow:0 0 6px #ffb00099}
+.pb .box .g{color:var(--grn);text-shadow:0 0 6px #3dff7a88}
+.pb .box .w{color:#fff;text-shadow:0 0 5px #fff8}
+.pb .box .c{color:var(--cy);text-shadow:0 0 5px #36d7ff88}
+.pb .box .r{color:var(--red);text-shadow:0 0 8px #ff3b3bbb}
+.mb .btn{min-width:44px;height:30px;padding:0 4px;background:linear-gradient(#5b626a,#3a3f45);border:1px solid #1b1e21;border-radius:4px;font:700 9.5px/30px "B612 Mono",monospace;color:#fff;margin:2px 0;text-align:center;white-space:nowrap}
+.mb:active .btn{transform:translateY(1px);background:#33383e}
+.kn .kb{display:flex;align-items:center;gap:2px;margin:2px 0}
+.kn .kb b{width:18px;height:30px;line-height:30px;text-align:center;background:#2b3035;border-radius:4px;font:12px "B612 Mono",monospace;color:#cfd7de}
+.kn .kb .dial{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#8a9199,#2a2e33 70%);border:2px solid #15181b}
+.kn .val{font:11px "B612 Mono",monospace;color:var(--cy);background:#0c0e10;border-radius:3px;padding:0 4px;margin-top:1px;white-space:nowrap}
+
+.rot .rotw{position:relative;width:100%}
+.rl{position:absolute;transform:translate(-50%,-50%);font:600 8.5px/1 "Barlow Condensed",sans-serif;color:#eef1f4;white-space:nowrap;pointer-events:none}
+.rot .knob{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;margin:0;border-radius:50%;background:radial-gradient(circle at 40% 35%,#7b828a,#24282c 70%);border:2px solid #1a1d20}
+.rot .knob i{position:absolute;left:calc(50% - 2px);top:1px;width:4px;height:12px;border-radius:2px;background:#f2f2f2;transform-origin:2px 12px;transition:transform .15s}
+.rot .knob.sm{width:20px;height:20px}.rot .knob.sm i{height:8px;transform-origin:2px 8px}
+.tg{width:46px}.tgrp{display:flex;flex-wrap:wrap;justify-content:center;width:96px}.tgl{font:600 9px/1.1 "Barlow Condensed",sans-serif;color:#e8ecef;min-height:10px;white-space:nowrap}
+.tgb{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#6c737b,#202327 72%);border:2px solid #15181b;position:relative;margin:10px 0 9px}
+.tgb i{position:absolute;left:7px;width:9px;height:17px;border-radius:5px 5px 3px 3px;background:linear-gradient(90deg,#9aa0a6,#f4f4f4 45%,#a8adb2);top:-9px;transition:top .12s,height .12s;box-shadow:0 1px 2px #0008}
+.tg[data-p="0"] .tgb i{top:15px;border-radius:3px 3px 5px 5px}
+.tg3[data-p="1"] .tgb i{top:6px;height:9px;border-radius:50%}
+.tg3 .tgb em{position:absolute;left:30px;top:6px;font:600 9px "Barlow Condensed",sans-serif;font-style:normal;color:#e8ecef}
+.tg3{width:66px}
+.tg.spring .tgb i{top:6px;height:9px;border-radius:50%}.tg.spring.flick .tgb i{top:-9px;height:17px;border-radius:5px}
+.pbr .box{width:34px;height:34px;border-radius:50%;grid-template-rows:1fr}.pbr .box .t{display:none}
+.mb.round .btn{min-width:0;width:28px;height:28px;padding:0;border-radius:50%;background:radial-gradient(circle at 40% 35%,#5d646b,#24282c 75%);box-shadow:inset 0 0 0 3px #3b4148}
+.mb.round.big .btn{width:44px;height:44px}
+.rk{display:inline-flex;flex-direction:column;align-items:center;width:56px;margin:0 2px}
+.rk>.lbl{font:600 10.5px/1.05 "Barlow Condensed",sans-serif;color:#fff;min-height:12px}
+.rkb{width:24px;height:42px;border:2px solid #111;border-radius:4px;background:#2f343a;display:flex;flex-direction:column;margin:2px 0;overflow:hidden}
+.rkb .ctl.rkh{width:100%;height:50%;padding:0;border-radius:0;border-bottom:1px solid #111;background:linear-gradient(#4a5158,#2c3136)}
+.rkb .ctl.rkh:last-child{background:linear-gradient(#2c3136,#4a5158);border:0}
+.rkb .ctl.rkh:active{filter:brightness(1.6)}
+.lts{display:flex;gap:6px;justify-content:center;width:100%}.lts span{display:flex;flex-direction:column;align-items:center;font:600 8.5px "Barlow Condensed",sans-serif;color:#e8ecef}.lts i{width:13px;height:13px;border-radius:50%;background:#1a1c1f;border:2px solid #0b0c0e;margin-top:2px}
+.fgrp{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:2px;border:1px solid #5b626a;border-radius:4px;padding:3px;margin:2px;max-width:150px}
+.cvr{width:70px;height:46px;background:#f2f2f2;border-radius:4px;position:relative;margin:2px 6px}.cvr span{position:absolute;left:30px;top:8px;font:700 11px Barlow Condensed,sans-serif;color:#111}.cvr:after{content:"";position:absolute;left:34px;bottom:6px;width:2px;height:26px;background:#111;transform-origin:bottom;transform:rotate(-40deg)}
+.fcpb{display:grid;grid-template-columns:repeat(6,auto);gap:2px;align-items:end}.fcpb .ctl{width:50px}
+.dcpb{display:grid;grid-template-columns:repeat(3,auto);gap:2px}.dcpb .ctl{width:52px}
+.ctl.botfx{outline:3px solid #36a3ff;outline-offset:2px;animation:botfx 1.4s ease-out}
+@keyframes botfx{0%{outline-color:#36a3ff;box-shadow:0 0 18px #36a3ff}100%{outline-color:#36a3ff00;box-shadow:none}}
+.ctl.tgt{outline:3px solid var(--mag);outline-offset:1px;animation:pulse 1s infinite}
+@keyframes pulse{50%{outline-color:#ff5cf033}}
+.ctl.sel{outline:2px solid var(--cy)}
+.ctl:focus-visible{outline:2px solid #fff}
+.lever{display:flex;gap:12px;align-items:flex-end;justify-content:center;padding:6px}
+.thr{display:flex;flex-direction:column;align-items:center;gap:4px}
+.thr input{writing-mode:vertical-lr;direction:rtl;width:44px;height:180px;accent-color:#bbb}
+.thr .v{font:11px "B612 Mono",monospace;color:var(--cy)}
+.flapl{display:flex;flex-direction:column-reverse;gap:3px}
+.flapl button,.gearl button{background:#2a2f35;border:1px solid #1a1d20;border-radius:4px;font:700 11px "B612 Mono",monospace;padding:6px 8px;cursor:pointer;min-width:56px;min-height:30px;color:#fff}
+.flapl button.on,.gearl button.on{background:#e8ecef;color:#111}
+.gearl{display:flex;flex-direction:column;gap:6px;align-items:center}
+.gearl .gl{display:flex;gap:6px}
+.gearl .gl span{font:700 10px "B612 Mono",monospace;padding:2px 5px;border-radius:3px;background:#0b0c0e;color:#333}
+.gearl .gl span.g{color:var(--grn)}.gearl .gl span.r{color:var(--red)}
+.stick{width:130px;height:130px;border-radius:12px;background:#2a2f35;border:1px solid #1a1d20;position:relative;touch-action:none;cursor:grab}
+.stick i{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#777,#222);border:2px solid #111}
+.stick:before,.stick:after{content:"";position:absolute;background:#3d444b}
+.stick:before{left:50%;top:8px;bottom:8px;width:1px}.stick:after{top:50%;left:8px;right:8px;height:1px}
+.bay{background:#2b3036;border-radius:14px;padding:10px;box-shadow:inset 0 2px 8px #0006}
+.back{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;font-weight:700;margin-bottom:12px;min-height:40px}
+</style>
+  <section class="view" id="v-ovh"></section>
+  <section class="view" id="v-main"></section>
+  <section class="view" id="v-ped"></section>
+  <section class="view" id="v-fly"></section>
+
+<style>
+.gT{font:800 22px/1.15 Manrope;margin:2px 0 4px}
+.gSub{color:var(--mut);font-size:13.5px;margin-bottom:10px}
+.gBox{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin:8px 0}
+.gBox h4{margin:0 0 4px;font:800 12px Manrope;letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
+.gBox p{margin:0 0 6px}
+.who{display:inline-block;font:700 11.5px Manrope;padding:1px 8px;border-radius:20px;background:#e6efff;color:#1b4ea8;margin-right:6px}
+.pos-list{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.pos-list span{font:12px "B612 Mono",monospace;background:#eef2f7;border-radius:5px;padding:2px 7px}
+.les{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;padding:12px 14px;margin:8px 0;cursor:pointer}
+.les:hover{border-color:#b9c6d8;border-left-color:var(--blue)}
+.les b{display:block;font:800 16px Manrope}
+.les span{color:var(--mut);font-size:13.5px}
+.les.done{border-left-color:#2e9a55}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:4px 14px}
+.step{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.step i{font-style:normal;font:700 12px "B612 Mono",monospace;color:var(--mut);width:22px;flex:none;padding-top:2px}
+.step.cur{color:var(--ink);font-weight:600}.step.cur i{color:#c026a8}
+.step.ok{color:#7c8898}.step.ok i{color:#2e9a55}
+.step.todo{color:#8a95a5}
+.ibtn{background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 12px;margin:3px 4px 3px 0;cursor:pointer;min-height:40px;font-weight:600}
+.ibtn:hover{border-color:#b9c6d8}
+.ibtn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.ibtn.warn{border-color:#f0b4b4;color:#b42020}
+#gq{width:100%;font:16px Manrope;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:12px}
+.fgrid button{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;text-align:left;cursor:pointer;font-weight:700;font-size:14px}
+.fgrid button small{display:block;font-weight:500;color:var(--mut);font-size:12px}
+</style>
+  <section class="view" id="v-lessons"></section>
+  <section class="view" id="v-guide"></section>
+  <section class="view" id="v-ios"></section>
+  <section class="view" id="v-help"></section>
+  <section class="view" id="v-crew"></section>
+  <section class="view" id="v-save"></section>
+  <section class="view" id="v-vd"></section>
+  <section class="view" id="v-net"></section>
+
+
+</main>
+
+<style>
+.crew-seat{cursor:pointer}.crew-seat:hover rect.s{stroke:#2f6fdb;stroke-width:4}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.gc{background:#fff;border:1px solid var(--line);border-top:4px solid #7c3aed;border-radius:14px;padding:14px 16px;cursor:pointer;text-align:left;min-height:118px}
+.gc:hover{border-color:#c9b7f5;border-top-color:#7c3aed}
+.gc b{display:block;font:800 17px Manrope}.gc span{display:block;color:var(--mut);font-size:13.5px;margin-top:3px}.gc em{display:block;font-style:normal;font:700 12px Manrope;color:#7c3aed;margin-top:8px}
+.play{background:#fff;border:1px solid var(--line);border-top:4px solid #7c3aed;border-radius:14px;padding:18px 20px;margin-bottom:16px}
+.qcard{font:700 clamp(19px,2vw,24px)/1.3 Manrope;margin:10px 0 16px;min-height:62px}
+.ans{display:flex;gap:10px;flex-wrap:wrap}
+.ans button{flex:1;min-width:120px;min-height:64px;border-radius:14px;border:2px solid var(--line);background:#f8fafc;font:800 17px Manrope;cursor:pointer;padding:8px}
+.ans button small{display:block;font:600 12px Manrope;color:var(--mut)}
+.ans button:hover{border-color:#7c3aed}
+.ans button.ok{background:#e3f6ea;border-color:#2e9a55}.ans button.ko{background:#fde8e8;border-color:#d33}
+.fb{border-radius:12px;padding:10px 14px;margin-top:12px;font-size:14.5px}
+.fb.ok{background:#e3f6ea;color:#1d5e33}.fb.ko{background:#fde8e8;color:#8a1c1c}
+.sc{display:flex;gap:14px;flex-wrap:wrap;font:700 13px Manrope;color:var(--mut)}.sc b{color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{border:2px solid var(--line);background:#f8fafc;border-radius:12px;padding:9px 12px;cursor:pointer;font-weight:600;text-align:left;min-height:44px}
+.chip:hover{border-color:#7c3aed}
+.chip.ok{background:#e3f6ea;border-color:#2e9a55}.chip.ko{background:#fde8e8;border-color:#d33}
+.seqd{counter-reset:s;display:flex;flex-direction:column;gap:6px;margin:8px 0;min-height:40px;padding:8px;border:2px dashed var(--line);border-radius:12px}
+.seqd div{counter-increment:s;background:#efe9fd;border-radius:10px;padding:8px 12px;font-weight:600}
+.seqd div::before{content:counter(s)". ";color:#7c3aed;font-weight:800}
+.roleBox{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.rule{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.rule b{display:block;color:#7c3aed;font:800 12px Manrope;letter-spacing:.08em;text-transform:uppercase}
+#acct{margin-top:14px}
+#acct .who2{font-size:12.5px;color:#c9d6e8;padding:6px 12px}
+.lgn{position:fixed;inset:0;background:#0e1a2bcc;display:none;place-items:center;z-index:25;padding:16px}
+.lgn .wc{background:#fff;border-top:5px solid #2f6fdb;border-radius:16px;max-width:420px;width:100%;padding:22px 24px}
+.lgn input{width:100%;font:16px Manrope;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:5px 0}
+</style>
+<style>
+#right{overflow:auto;height:100%;padding:18px 16px 30px;background:#eaeef4;border-left:1px solid var(--line)}
+.scrCard{background:#1c2127;border-radius:14px;padding:10px;margin-bottom:14px}
+.scrRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.scr{background:#000;border:5px solid #2a2e33;border-radius:6px;position:relative;cursor:help}
+canvas{display:block;width:100%;height:auto}
+#eicas{width:100%;height:auto;display:block}
+.scap{font:600 11.5px Manrope;color:#9fb0c4;text-align:center;margin:3px 0 2px}
+#fiche{background:#fff;border:1px solid var(--line);border-top:4px solid var(--blue);border-radius:14px;padding:14px 16px}
+.mcdu{background:#3d434a;border-radius:8px;padding:8px;border:1px solid #1d2024}
+.mscr{display:grid;grid-template-columns:34px 1fr 34px;gap:4px;align-items:stretch}
+.lsk{display:flex;flex-direction:column;justify-content:space-around;gap:3px;padding:16px 0 30px}
+.lsk button{height:22px;background:#23272c;border:1px solid #111;border-radius:3px;cursor:pointer;color:#ccc;font-size:10px}
+#mcduScr{background:#000;border:3px solid #191b1e;font:12.5px/19px "B612 Mono",monospace;color:#fff;padding:4px 6px;white-space:pre;min-height:270px;overflow:hidden}
+.mk{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:6px}
+.mk button,.mk2 button{background:linear-gradient(#5a6168,#393e44);border:1px solid #16191c;border-radius:4px;font:700 9.5px/1.05 "B612 Mono",monospace;color:#fff;padding:5px 2px;cursor:pointer;min-height:30px}
+.mk2{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:4px}
+.c-c{color:var(--cy)}.c-g{color:var(--grn)}.c-m{color:var(--mag)}.c-a{color:var(--amb)}.c-s{font-size:11px}
+</style>
+<style>
+#vdCard{display:none;position:sticky;top:0;z-index:5;background:#fff;border:1px solid var(--line);border-top:4px solid #c026a8;border-radius:14px;padding:11px 14px;margin-bottom:12px;box-shadow:0 6px 18px #0f1b2d1f;font-size:14px}
+#vdCard .lh{display:flex;gap:8px;align-items:center;font:800 11.5px Manrope;letter-spacing:.06em;text-transform:uppercase;color:#c026a8}
+#vdCard .lh progress{flex:1;min-width:40px;height:6px;accent-color:#c026a8}
+#vdCard .lh button{border:0;background:#f3e6f1;color:#8a1a78;border-radius:8px;padding:3px 9px;cursor:pointer;font-weight:800;min-height:28px}
+#vdCard .ibtn{min-height:34px;padding:5px 10px;font-size:13.5px}
+.vlog{margin:6px 0;max-height:120px;overflow:auto}
+.vl{font-size:12.5px;color:var(--mut);padding:2px 0;border-bottom:1px dashed #eef1f5}
+.vl.me{color:#1d6b3a}.vl b{display:inline-block;min-width:34px;color:#334}
+.vme{background:#f6fbf7;border:1px solid #cfe8d6;border-radius:12px;padding:9px 11px;margin:6px 0}
+.vrole{font:800 11px Manrope;letter-spacing:.08em;text-transform:uppercase;color:#1d6b3a;margin-bottom:4px}
+.vcall{background:#e3f6e8;border:2px solid #2e9a55;color:#0f4d26;border-radius:10px;padding:10px 12px;font:800 18px Manrope;letter-spacing:.02em;margin:4px 0}
+.vcall.hid{background:#f3f5f8;border:2px dashed #b9c6d8;color:#8592a6;font-weight:700;font-size:15px}
+.vacts{list-style:none;padding:0;margin:6px 0}.vacts li{padding:2px 0;color:#334}.vacts li.ok{color:#2e9a55;font-weight:700}
+.vbot{background:#eef4ff;border:1px solid #c9d8f5;border-radius:12px;padding:9px 11px;margin:6px 0;color:#1f3a6b}
+.vwait{background:#fff8e6;border:1px solid #f0dca6;border-radius:12px;padding:9px 11px;margin:6px 0;color:#6b4e00}
+.vwarn{background:#fdecec;border:1px solid #f0b4b4;color:#8a1a1a;border-radius:10px;padding:6px 9px;margin:4px 0;font-size:13px}
+.vbtns{margin-top:6px}
+.vset{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0}
+.seg2{display:flex;gap:4px;margin-top:5px}.seg2 button{flex:1;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px;cursor:pointer;font-weight:700;min-height:40px}
+.seg2 button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.chk{display:flex;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+@media(max-width:1200px){#vdCard{position:fixed;left:8px;right:8px;bottom:8px;top:auto;margin:0;max-height:45vh;overflow:auto;z-index:9}}
+#lesCard{display:none;position:sticky;top:0;z-index:4;background:#fff;border:1px solid var(--line);border-top:4px solid #c026a8;border-radius:14px;padding:11px 14px;margin-bottom:12px;box-shadow:0 6px 18px #0f1b2d1f}
+#lesCard .lh{display:flex;gap:8px;align-items:center;font:800 11.5px Manrope;letter-spacing:.08em;text-transform:uppercase;color:#c026a8}
+#lesCard .lh progress{flex:1;min-width:50px;height:6px;accent-color:#c026a8}
+#lesCard .lh button{border:0;background:#f3e6f1;color:#8a1a78;border-radius:8px;padding:3px 9px;cursor:pointer;font-weight:800;min-height:28px}
+#lesCard p{margin:6px 0 6px;font-size:14.5px}
+#lesCard .ibtn{min-height:34px;padding:5px 10px;font-size:13.5px}
+#lesCard.min p,#lesCard.min .lb,#lesCard.min .zoomv{display:none}
+.zoomv{margin:4px 0 8px;background:#111;border-radius:10px;padding:6px}
+.zlab{font:700 12.5px Manrope;color:#ffb3ef;margin:0 2px 5px}
+.zfr{position:absolute;border:3px solid #ff5cf0;border-radius:4px;pointer-events:none;box-shadow:0 0 0 2px #0008;animation:pulse 1.2s infinite}
+.zbtn{position:absolute;right:4px;top:4px;width:30px;height:30px;border-radius:7px;border:1px solid #555;background:#1c2127cc;color:#fff;cursor:pointer;font-size:16px;z-index:2}
+#zModal{position:fixed;inset:0;background:#0e1a2bd9;display:none;place-items:center;z-index:40;padding:14px}
+#zModal .zmw{position:relative;width:min(1100px,96vw)}
+#zModal .x{position:absolute;right:-6px;top:-14px;width:40px;height:40px;border-radius:10px;border:0;background:#fff;font-size:22px;cursor:pointer;z-index:2}
+@media(max-width:1200px){#lesCard{position:fixed;left:8px;right:8px;bottom:8px;top:auto;margin:0;max-height:40vh;overflow:auto;z-index:9}}
+.seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:7px 12px;cursor:pointer;font-weight:700;min-height:36px;color:var(--mut)}
+.seg button.on{background:var(--navy);color:#fff}
+#mFree.on{background:#1d7a3e}
+body.free .ctl,body.free .pt,body.free .scr{cursor:help}
+body.free .bay .ctl:hover{outline:2px dashed #7fe0a0;outline-offset:1px}
+body.free .pt:hover{text-decoration:underline dotted}
+.pt{cursor:help}
+#freeBanner{display:none;background:#e3f6ea;border:1px solid #bfe6cc;color:#1d5e33;border-radius:12px;padding:9px 14px;margin:-6px 0 14px;font-weight:600}
+body.free #freeBanner{display:block}
+#pop{position:fixed;z-index:30;display:none;width:min(380px,92vw);background:#fff;border:1px solid var(--line);border-top:4px solid #1d7a3e;border-radius:14px;padding:14px 16px;box-shadow:0 14px 40px #0f1b2d40;max-height:70vh;overflow:auto}
+#pop .x{position:absolute;right:8px;top:6px;border:0;background:#f1f4f8;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:18px}
+#pop .gT{font-size:19px;padding-right:30px}
+</style>
+<div id="pop" role="dialog" aria-live="polite"></div>
+<aside id="right">
+  <div id="lesCard"></div><div id="vdCard"></div>
+  <div class="scrCard">
+    <div class="scrRow">
+      <div><div class="scr" data-g="PFD"><canvas id="pfd" width="520" height="520"></canvas></div><div class="scap">PFD (CDB)</div></div>
+      <div><div class="scr" data-g="ND"><canvas id="nd" width="520" height="520"></canvas></div><div class="scap">ND (CDB)</div></div>
+    </div>
+    <div class="scr" data-g="EICAS"><svg id="eicas" viewBox="0 0 900 460"></svg></div>
+    <div class="scap">EICAS : PRIMARY + check-list à gauche, page système à droite</div>
+  </div>
+  <div id="fiche"></div>
+</aside>
+</div>
+<style>
+#welcome{position:fixed;inset:0;background:#0e1a2bcc;display:none;place-items:center;z-index:20;padding:16px}
+#welcome .wc{background:#fff;border-top:5px solid #2f6fdb;border-radius:16px;max-width:620px;width:100%;padding:24px 26px;max-height:92vh;overflow:auto;box-shadow:0 20px 60px #0008}
+#welcome ol{padding-left:20px;margin:10px 0}#welcome li{margin:6px 0}
+</style>
+<div id="welcome" role="dialog" aria-modal="true" aria-labelledby="wT"><div class="wc">
+ <div class="eyebrow">Bienvenue</div><h1 id="wT" style="font-size:30px">Émulateur CBJET-45 pour la MCC</h1>
+ <p class="lead">Un poste de pilotage interactif pour réviser les flux, les check-lists et les annonces avant les séances au simulateur.</p>
+ <ol><li><b>Vue cockpit</b> : cliquez sur une zone (plafonnier, auvent, planche, pupitre, mini-manches) pour l'ouvrir.</li>
+ <li><b>Fiche fonction</b> : chaque commande ou écran cliqué est expliqué dans la colonne de droite (fonction, positions, usage en procédure, PF/PM).</li>
+ <li><b>Mode libre</b> (en haut) : chaque clic explique l'objet touché sans rien actionner.</li><li><b>Leçons</b> : 7 leçons guidées, de la mise sous tension au parking ; la commande à actionner clignote en magenta.</li><li><b>Vol développé</b> : choisissez PF ou PM, l'ordinateur joue l'autre pilote (voix et actions) ; vous faites vos actions et vos annonces à voix haute.</li><li><b>Session à deux</b> : chacun sur son ordinateur, avec un code de session.</li><li><b>Équipage PF / PM</b> : 4 jeux pour comprendre qui fait quoi dans le poste.</li></ol><div id="welAcct"></div>
+ <p class="note">Outil de révision personnel et non officiel, construit d'après le mémento stagiaire. Le modèle de vol et certains systèmes sont simplifiés : la référence reste le mémento et votre instructeur. Fonctionne mieux sur ordinateur ou tablette récente ; votre progression reste dans votre navigateur.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="ibtn pri" id="wGo">Commencer par la leçon 1</button><button class="ibtn" id="wFree">Explorer librement</button></div>
+</div></div>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="sim.js"></script>
+<script src="ui.js"></script>
+<script src="disp.js"></script>
+<script src="crew.js"></script>
+<script src="cloud.js"></script>
+<script src="fms.js"></script>
+<script src="vd.js"></script>
+<script src="net.js"></script>
+<script>if("serviceWorker" in navigator && location.protocol=="https:") navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
