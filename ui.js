@@ -1,5 +1,5 @@
 // ===== Construction des panneaux (fidèles au poster CBJET-45), interactions =====
-const KN = {}, ACT = {}, PBX = {}, ANG = {};   // knobs, actions momentanées, pushbuttons, angles des rotacteurs
+const KN = {}, ACT = {}, PBX = {}, ANG = {}; const ZONES=['ovh','main','ped','fly'];   // knobs, actions momentanées, pushbuttons, angles des rotacteurs
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const pad = (n,l=3) => String(Math.round(n)).padStart(l,'0');
 
@@ -24,12 +24,17 @@ function KB(id,l,o){ reg(id,'kn',l); KN[id]=o; return `<div class="ctl kn w" dat
 function RK(a,b,l,ta,tb,fa,fb){ reg(a,'mb',l+' '+ta); reg(b,'mb',l+' '+tb); ACT[a]=fa; ACT[b]=fb;
   return `<div class="rk"><div class="lbl">${l}</div><div class="tgl">${ta}</div><div class="rkb"><div class="ctl mb rkh" data-id="${a}" tabindex="0"></div><div class="ctl mb rkh" data-id="${b}" tabindex="0"></div></div><div class="tgl">${tb}</div></div>`; }
 const LT = (...n) => `<div class="lts">${n.map(t=>`<span><i></i>${t}</span>`).join('')}</div>`;
-const PN = (t,inner,st='') => `<div class="pnl" style="${st}"><div class="pt" data-p="${t.replace(/&amp;/g,'&')}">${t}</div><div class="ctls">${inner}</div></div>`;
+const PN = (t,inner,st='') => `<div class="pnl" style="${st};${PST[t]||''}"><div class="pt" data-p="${t.replace(/&amp;/g,'&')}">${t}</div><div class="ctls">${inner}</div></div>`;
+const PST={ // plafonnier : colonnes de hauteur égale, comme sur le poster
+ 'TRANSFER':'height:118px','HYDRAULIC':'height:150px','APU':'height:180px','COM':'height:180px','PRESS':'height:124px','DC PWR':'height:116px','BATTERY':'height:116px','AC PWR':'height:108px','PASS SIGNS':'height:120px','ANN LT':'height:120px',
+ 'ENG FIRE':'height:330px','FUEL':'height:110px','ENG START':'height:130px','APR':'height:118px','CONTROL':'height:118px','EXTERNAL':'height:244px',
+ 'COCKPIT VOICE RECORDER':'height:118px','RAM AIR':'height:104px','PAX OXY':'height:104px','BLEED AIR':'height:228px','CONDITIONING':'height:118px','ANTI ICE':'height:220px','LIGHTING':'height:136px',
+ 'AUVENT CDB':'width:400px;flex:none','FLIGHT CONTROL PANEL (FCP)':'flex:1'};
 const SUB = t => `<div class="sub">${t}</div>`, BR='<div style="flex-basis:100%"></div>';
 const A3=[45,90,135], AH=[-45,0,45], AK=[-130,0,130];
 
 // ---------- Plafonnier ----------
-$('#v-ovh').innerHTML = `<style>.ovh{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}@media(max-width:900px){.ovh{grid-template-columns:minmax(0,1fr)}}</style>
+$('#v-ovh').innerHTML = `<style>.ovh{display:grid;grid-template-columns:repeat(3,390px);gap:8px;align-items:start}</style>
 <div class="ovh">
 <div class="col">
  ${PN('TRANSFER',ROT('xAtt','ATT/HDG',['1','STD','2'],'STD',AH)+ROT('xEicas','EICAS',['CAPT','STD','F/O'],'STD',[-90,0,90],{small:1,w:82,r:24})+ROT('xAir','AIR DATA',['1','STD','2'],'STD',AH))}
@@ -71,13 +76,12 @@ $('#v-ovh').innerHTML = `<style>.ovh{display:grid;grid-template-columns:repeat(3
 </div></div>`;
 
 // ---------- Auvent & planche ----------
-$('#v-main').innerHTML = `<style>.gs{background:#2f3439;border-radius:10px;padding:8px;margin-bottom:10px}.mpl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}@media(max-width:900px){.mpl{grid-template-columns:minmax(0,1fr)}}
+$('#v-main').innerHTML = `<style>.gs{background:#2f3439;border-radius:10px;padding:8px;margin-bottom:10px}.mpl{display:flex;gap:10px;align-items:stretch}.mpl>.col{width:300px;flex:none}.mpl>.col.cR{width:200px}.mpl>.col.cR>.pnl:last-child{flex:1}.mpl>.col.cL>.pnl:last-child{flex:1}
 .plac{font:11px/1.45 "B612 Mono",monospace;color:#111;background:#f2f2f2;border-radius:3px;padding:6px 8px;white-space:pre}
 .big .box{width:58px;height:40px}.tail{font:700 22px "B612 Mono",monospace;background:#e9ecef;color:#111;border-radius:4px;padding:2px 10px;display:inline-block}
 .clock{font:700 20px "B612 Mono",monospace;color:#ff8a3d;background:#110b06;border:4px solid #222;border-radius:50%;width:92px;height:92px;display:grid;place-items:center}</style>
-<div class="gs"><div class="row" style="justify-content:center">
+<div class="gs"><div class="row" style="flex-wrap:nowrap;align-items:stretch;margin:0">
  ${PN('AUVENT CDB',MB('chrono','CHRONO','CHRONO',chronoBtn,'round')+'<span class="big">'+PB('mc','',{top:'MASTER',on:'CAUTION'})+PB('mw','',{top:'MASTER',on:'WARNING'})+'</span>'+PB('stallL','',{top:'STALL',on:''})+PB('gpwsL','',{top:'GPWS',on:''})+PB('gsL','',{top:'G/S',on:''}))}
-</div>
  ${PN('FLIGHT CONTROL PANEL (FCP)',
   KB('crs1','CRS 1',{v:()=>pad(S.fcp.crs1),d:(s,b)=>S.fcp.crs1=wrap360(S.fcp.crs1+s*(b?10:1)),p:()=>S.fcp.crs1=Math.round(brgTo({x:0,y:0}))})+
   KB('spd','SPEED',{v:()=>S.fcp.mach?'M.'+String(S.fcp.machV||74):pad(S.fcp.spd),d:(s,b)=>{ if(S.fcp.mach) S.fcp.machV=clamp((S.fcp.machV||74)+s,50,85); else S.fcp.spd=clamp(S.fcp.spd+s*(b?10:1),100,340); },p:()=>{S.fcp.mach=!S.fcp.mach; if(S.fcp.mach) S.fcp.machV=Math.round(S.ac.mach*100)||74;}})+
@@ -87,16 +91,16 @@ $('#v-main').innerHTML = `<style>.gs{background:#2f3439;border-radius:10px;paddi
   RK('wDn','wUp','','DOWN','UP',()=>wheel(-1),()=>wheel(1))+
   KB('alt','ALT',{v:()=>String(S.fcp.alt),d:(s,b)=>S.fcp.alt=clamp(S.fcp.alt+s*(b?1000:100),0,41000)})+
   KB('crs2','CRS 2',{v:()=>pad(S.fcp.crs2),d:(s,b)=>S.fcp.crs2=wrap360(S.fcp.crs2+s*(b?10:1)),p:()=>S.fcp.crs2=Math.round(brgTo({x:0,y:0}))}))}
-</div>
+</div></div>
 <div class="mpl">
- <div class="col">
+ <div class="col cL">
   ${PN('SPEED LIMITS (IAS)','<div class="plac">VFE  1   230 KT   VLO EXT 250 KT\n    1+F  220 KT   VLO RET 220 KT\n     2   210 KT   VLE     280 KT\n     3   180 KT   VMO     340 KT\n   FULL  170 KT   MMO     0.85</div><div style="flex-basis:100%;height:6px"></div><div class="clock" id="clockCdb">00:00</div>')}
   ${PN('PANNEAU GAUCHE',TG('steering','STEERING','ON','OFF')+ROT('loudSpk','LOUD SPEAKER',['OFF','MID','MAX'],'MID',AK,{hide:['OFF','MID','MAX']})+ROT('efis','EFIS',['OFF','MID','MAX'],'MAX',AK,{hide:['OFF','MID','MAX']})+BR+PB('flapOvrd','GPWS',{top:'FLAPS',on:'OVRD'})+PB('vorFo','VOR/ILS',{on:'F/O'})+PB('vorSys2','SWITCHING',{on:'SYS 2'}))}
  </div>
- <div class="col">
-  ${PN('INSTRUMENTS DE SECOURS','<div class="plac">ATT / ALT / IAS de secours\nCOMPAS : STANDBY COMPASS\nWITH ALL RADIOS ON</div>')}
- </div>
- <div class="col">
+ <div class="du"><div class="duS"><canvas id="zPfd" width="300" height="300"></canvas><canvas id="zNd" width="300" height="300"></canvas></div><div class="duB"><i></i><i></i><i></i><i></i><i></i></div><div class="duL">PFD · ND CDB</div></div>
+ <div class="sbiC"><div class="sbi"><svg viewBox="0 0 60 60"><defs><clipPath id="sbA"><circle cx="30" cy="30" r="25"/></clipPath></defs><g clip-path="url(#sbA)"><rect x="0" y="0" width="60" height="30" fill="#2f77c7"/><rect x="0" y="30" width="60" height="30" fill="#7a4d23"/><line x1="0" y1="30" x2="60" y2="30" stroke="#fff"/></g><path d="M14 31h10v4M46 31H36v4" stroke="#ffd400" stroke-width="2.5" fill="none"/></svg><span>ATT</span></div><div class="sbi"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="#060708"/><line x1="30.0" y1="9.0" x2="30.0" y2="5.0" stroke="#ddd" stroke-width="1.2"/><line x1="42.33807803999173" y1="13.006712199251321" x2="44.688188142847295" y2="9.769895475299194" stroke="#ddd" stroke-width="1.2"/><line x1="49.968048670635866" y1="23.49792092580249" x2="53.77148651266175" y2="22.259429673574395" stroke="#ddd" stroke-width="1.2"/><line x1="49.9783789009104" y1="36.47026865683784" x2="53.783784405845715" y2="37.70270078194981" stroke="#ddd" stroke-width="1.2"/><line x1="42.3651268013237" y1="46.97361597265551" x2="44.72038904919488" y2="50.20668568173275" stroke="#ddd" stroke-width="1.2"/><line x1="30.033445711246223" y1="50.999973366278326" x2="30.03981632291217" y2="54.99996829318849" stroke="#ddd" stroke-width="1.2"/><line x1="17.68900201742943" y1="47.01291652460398" x2="15.344050020749323" y2="50.25347205309998" stroke="#ddd" stroke-width="1.2"/><line x1="10.0423322094911" y1="36.53387299874153" x2="6.240871677965593" y2="37.77842023659706" stroke="#ddd" stroke-width="1.2"/><line x1="10.011341544870596" y1="23.561558172648922" x2="6.203978029607853" y2="22.33518830077253" stroke="#ddd" stroke-width="1.2"/><line x1="17.607855802043915" y1="13.04609890977704" x2="15.247447383385614" y2="9.816784416401237" stroke="#ddd" stroke-width="1.2"/><line x1="30" y1="30" x2="47.7087426333773" y2="23.1152026649432" stroke="#fff" stroke-width="2"/><circle cx="30" cy="30" r="2.5" fill="#888"/></svg><span>ALT</span></div><div class="sbi"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" fill="#060708"/><line x1="30.0" y1="9.0" x2="30.0" y2="5.0" stroke="#ddd" stroke-width="1.2"/><line x1="42.33807803999173" y1="13.006712199251321" x2="44.688188142847295" y2="9.769895475299194" stroke="#ddd" stroke-width="1.2"/><line x1="49.968048670635866" y1="23.49792092580249" x2="53.77148651266175" y2="22.259429673574395" stroke="#ddd" stroke-width="1.2"/><line x1="49.9783789009104" y1="36.47026865683784" x2="53.783784405845715" y2="37.70270078194981" stroke="#ddd" stroke-width="1.2"/><line x1="42.3651268013237" y1="46.97361597265551" x2="44.72038904919488" y2="50.20668568173275" stroke="#ddd" stroke-width="1.2"/><line x1="30.033445711246223" y1="50.999973366278326" x2="30.03981632291217" y2="54.99996829318849" stroke="#ddd" stroke-width="1.2"/><line x1="17.68900201742943" y1="47.01291652460398" x2="15.344050020749323" y2="50.25347205309998" stroke="#ddd" stroke-width="1.2"/><line x1="10.0423322094911" y1="36.53387299874153" x2="6.240871677965593" y2="37.77842023659706" stroke="#ddd" stroke-width="1.2"/><line x1="10.011341544870596" y1="23.561558172648922" x2="6.203978029607853" y2="22.33518830077253" stroke="#ddd" stroke-width="1.2"/><line x1="17.607855802043915" y1="13.04609890977704" x2="15.247447383385614" y2="9.816784416401237" stroke="#ddd" stroke-width="1.2"/><line x1="30" y1="30" x2="16.370234272909066" y2="16.762572522403858" stroke="#fff" stroke-width="2"/><circle cx="30" cy="30" r="2.5" fill="#888"/></svg><span>IAS</span></div><div class="plac" style="font-size:8px;white-space:normal;text-align:center">STANDBY COMPASS<br>WITH ALL RADIOS ON</div></div>
+ <div class="du duE"><div class="duS"><div id="zEic"><svg viewBox="0 0 900 460" preserveAspectRatio="none"></svg></div></div><div class="duB"><i></i><i></i><i></i><i></i><i></i></div><div class="duL">EICAS</div></div>
+ <div class="col cR">
   ${PN('IMMATRICULATION','<span class="tail">F-GPKN</span>')}
   ${PN('TRAIN',ROT('eicasKn','EICAS',['OFF','MID','MAX'],'MAX',AK,{hide:['OFF','MID','MAX']})+ROT('cardKn','CARD',['OFF','MID','MAX'],'MAX',AK,{hide:['OFF','MID','MAX']})+BR+`<div class="ctl ww gearl" data-id="gear" tabindex="0"><div class="lbl">GEAR</div><div class="gl"><span data-g="0">NL</span><span data-g="1">L</span><span data-g="2">R</span></div><button data-v="UP">UP</button><button data-v="DOWN">DOWN</button></div>`+PB('hornMute','',{top:'HORN',on:'MUTED'})+PB('emerLdg','',{top:'EMER',on:'LDG'}))}
  </div>
@@ -106,7 +110,7 @@ reg('flaps','lever','FLAPS',['0','1','2','3','FULL'],'0');
 reg('thr','lever','THRUST'); reg('stick','lever','SIDESTICK');
 
 // ---------- Pupitre central ----------
-$('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:8px;align-items:start}
+$('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:440px 470px;gap:8px;align-items:start}.ped>.pLow{grid-column:1/3;display:grid;grid-template-columns:300px 360px 1fr;gap:8px;align-items:stretch}
 #rtuScr{font:12px/17px "B612 Mono",monospace;background:#000;color:#fff;padding:4px 8px;border-radius:3px;white-space:pre;width:100%;margin-bottom:4px}</style>
 <div class="ped">
 <div class="col">
@@ -118,7 +122,7 @@ $('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:repeat(a
  ${PN('RADAR',ROT('gain','GAIN',['-3','-2','-1','0','+1','+2','+3'],'0',[-105,-70,-35,0,35,70,105],{w:96,r:30})+PB('rdTiltPb','',{on:'TILT'})+PB('rdStab','',{on:'STAB',i:true})+PB('gcs','',{on:'GCS',i:true})+ROT('rdMode','',['OFF','TEST','MAP','WX'],'OFF',[-55,-18,18,55],{w:96,r:30})+KB('tilt','TILT',{v:()=>(S.tilt>=0?'UP ':'DN ')+Math.abs(S.tilt).toFixed(1),d:(s,b)=>S.tilt=clamp(Math.round((S.tilt+s*(b?2:.5))*2)/2,-15,15)}))}
  ${PN('TCAS · FREINS · TESTS',ROT('tcas','TCAS',['STBY','AUTO','TA'],'STBY',[-60,-25,10],{w:86})+MB('tcasTest','PTT','PTT',()=>toast('« TCAS SYSTEM TEST OK »'),'round')+TG3('askid','A-SKID','ARM','OFF','TEST','ARM')+MB('toConfig','T/O CONFIG TEST','TEST',toCfgTest,'round big')+MB('aural','AURAL TEST','TEST',()=>{sound('mw');sound('mc');toast('Test des alarmes sonores')},'round'))}
 </div>
-<div class="col" style="order:2">
+<div class="pLow" style="order:2">
  ${PN('MANETTES',`<div class="lever">
    ${TG('splr','SPOILERS','RETRACTED','EXTENDED','RETRACTED')}
    <div class="thr" data-tg="thr"><div class="v" id="tlaL">IDLE</div><input type="range" id="thrL" min="0" max="100" value="0" aria-label="Manette gauche"><div class="lbl">L</div></div>
@@ -142,7 +146,7 @@ $('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:repeat(a
 </div></div>`;
 
 // ---------- Pilotage ----------
-$('#v-fly').innerHTML = `<div class="row">
+$('#v-fly').innerHTML = `<div class="row" style="flex-wrap:nowrap;align-items:stretch">
  ${PN('MINI-MANCHE',`<div class="ctl" data-id="stick" style="width:150px"><div class="lbl">Glisser · ou flèches / ZQSD</div><div class="stick" id="stick"><i></i></div></div>`)}
  ${PN('POUSSÉE',`<div class="lever"><div class="thr" data-tg="thr"><div class="v" id="tlaL2">IDLE</div><input type="range" id="thrL2" min="0" max="100" value="0"><div class="lbl">L</div></div><div class="thr" data-tg="thr"><div class="v" id="tlaR2">IDLE</div><input type="range" id="thrR2" min="0" max="100" value="0"><div class="lbl">R</div></div></div>`+MB('toga','TOGA','TOGA',togaBtn))}
  ${PN('SOL',MB('brk','FREINS','MAINTENIR',()=>{})+`<div class="ctl ww flapl" data-id="flaps"><div class="lbl">FLAPS</div>${['0','1','2','3','FULL'].map(v=>`<button data-v="${v}">${v}</button>`).join('')}</div><div class="ctl ww gearl" data-id="gear"><div class="lbl">GEAR</div><div class="gl"><span data-g="0">NL</span><span data-g="1">L</span><span data-g="2">R</span></div><button data-v="UP">UP</button><button data-v="DOWN">DOWN</button></div>`)}
@@ -335,14 +339,44 @@ const VIEWS={
  ios:["Séance","Poste instructeur","Placez l'avion à n'importe quelle étape du vol pour vous entraîner seul, et injectez des pannes."],
  help:["Séance","Aide","Comment manipuler les commandes et ce qui est simulé."]};
 // enveloppe sombre + retour pour les zones
-let ZM={}; try{ ZM=JSON.parse(localStorage.getItem('cbjZoom')||'{}'); }catch(e){}
-for(const v of ['ovh','main','ped','fly']){ const s=$('#v-'+v); s.innerHTML=`<button class="back" data-go="home">← Vue cockpit</button><div class="zbar" data-zv="${v}" aria-label="Zoom"><button data-zm="-" title="Réduire">−</button><span>100 %</span><button data-zm="+" title="Agrandir">+</button><button data-zm="1" title="Taille normale">1:1</button></div><div class="bay">${s.innerHTML}</div>`; applyZoom(v); }
-function applyZoom(v){ const z=ZM[v]||1, b=$('#v-'+v+' .bay'); if(b) b.style.zoom=z; const sp=$('#v-'+v+' .zbar span'); if(sp) sp.textContent=Math.round(z*100)+' %'; }
-document.addEventListener('click',e=>{ const b=e.target.closest('[data-zm]'); if(!b) return; const v=b.parentElement.dataset.zv, k=b.dataset.zm;
-  let z=ZM[v]||1; z = k=='1'?1 : clamp(Math.round((z+(k=='+'?.1:-.1))*10)/10,.6,1.6); ZM[v]=z; try{localStorage.setItem('cbjZoom',JSON.stringify(ZM));}catch(e){} applyZoom(v); });
+// ---------- Zones à taille réelle : maquette fixe mise à l'échelle, zoom intelligent ----------
+const DZW={ovh:1186,main:1385,ped:918,fly:900};   // largeur de la maquette (proportions du poster)
+const ZS={ovh:null,main:null,ped:null,fly:null}; // null = zone entière ajustée à l'écran ; sinon zoom fixé
+for(const v of ZONES){ const s=$('#v-'+v); s.innerHTML=`<div class="zhead"><button class="back" data-go="home">← Cockpit entier</button><div class="zbar" data-zv="${v}" aria-label="Zoom"><button data-zm="fit" title="Voir toute la zone">⤢ Zone entière</button><button data-zm="-" title="Réduire">−</button><span>100 %</span><button data-zm="+" title="Agrandir">+</button></div><span class="zhint">Cliquez un panneau pour le zoomer · glissez le fond pour vous déplacer · Échap pour revenir</span></div><div class="bay" data-zv="${v}"><div class="dz" style="width:${DZW[v]}px">${s.innerHTML}</div></div>`; }
+const DZH={};
+function zFit(v){ const b=$('#v-'+v+' .bay'); if(!b) return 1; const dz=b.querySelector('.dz');
+  if(!DZH[v]&&dz.offsetParent){ const z0=dz.style.zoom; dz.style.zoom=1; DZH[v]=dz.offsetHeight; dz.style.zoom=z0; }
+  const fw=(b.clientWidth-34)/DZW[v], fh=DZH[v]? (innerHeight-150)/DZH[v] : fw;
+  return Math.min(1.25,fw,Math.max(fh,.45)); }
+function applyZoom(v){ const b=$('#v-'+v+' .bay'); if(!b||!b.offsetParent) return; const f=zFit(v), z=ZS[v]==null?f:Math.max(ZS[v],f*.999);
+  b.querySelector('.dz').style.zoom=z; b.classList.toggle('zoomed',ZS[v]!=null&&z>f*1.01);
+  const sp=$('#v-'+v+' .zbar span'); if(sp) sp.textContent=Math.round(z*100)+' %'; }
+function setZoom(v,z,keep){ const b=$('#v-'+v+' .bay'); const f=zFit(v); const old=ZS[v]==null?f:ZS[v];
+  const cx=(b.scrollLeft+b.clientWidth/2)/old, cy=(b.scrollTop+b.clientHeight/2)/old;
+  ZS[v]= (z==null||z<=f*1.01)?null:Math.min(2.2,z); applyZoom(v);
+  const nz=ZS[v]==null?f:ZS[v]; if(keep!==false){ b.scrollLeft=cx*nz-b.clientWidth/2; b.scrollTop=cy*nz-b.clientHeight/2; } }
+// zoom sur un panneau : il remplit la largeur disponible, centré
+function zoomPanel(p,instant){ const bay=p.closest('.bay'); if(!bay) return; const v=bay.dataset.zv, f=zFit(v);
+  const cur=ZS[v]==null?f:ZS[v], w=p.getBoundingClientRect().width/cur;
+  const z=Math.min(1.4,Math.max(f*1.15,(bay.clientWidth-60)/w, 1)); ZS[v]=z; applyZoom(v);
+  const r=p.getBoundingClientRect(), br=bay.getBoundingClientRect();
+  bay.scrollTo({left:bay.scrollLeft+(r.left-br.left)-(br.width-r.width)/2, top:bay.scrollTop+(r.top-br.top)-Math.max(10,(br.height-r.height)/2), behavior:instant?'auto':'smooth'});
+  $$('.pnl.zf').forEach(e=>e.classList.remove('zf')); p.classList.add('zf'); setTimeout(()=>p.classList.remove('zf'),900); }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-zm]'); if(!b) return; const v=b.parentElement.dataset.zv, k=b.dataset.zm, f=zFit(v), cur=ZS[v]==null?f:ZS[v];
+  if(k=='fit') setZoom(v,null); else setZoom(v,cur*(k=='+'?1.2:1/1.2)); });
+// clic sur le fond d'un panneau ou sur son titre = zoom sur ce panneau
+document.addEventListener('click',e=>{ if(e.target.closest('.ctl,button,input,a,[data-g],.mcdu,#pop')) return; const p=e.target.closest('.bay .pnl'); if(!p) return;
+  const v=p.closest('.bay').dataset.zv; if(ZS[v]!=null && p.classList.contains('zf2')) return; zoomPanel(p); });
+// glisser le fond pour se déplacer quand on est zoomé
+(function(){ let d=null; document.addEventListener('pointerdown',e=>{ const b=e.target.closest('.bay.zoomed'); if(!b||e.target.closest('.ctl,button,input,.mcdu,.stick,[data-g]')) return; d={b,x:e.clientX,y:e.clientY,l:b.scrollLeft,t:b.scrollTop,m:false}; });
+  document.addEventListener('pointermove',e=>{ if(!d) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(Math.abs(dx)+Math.abs(dy)>4){ d.m=true; d.b.classList.add('drag'); } if(d.m){ d.b.scrollLeft=d.l-dx; d.b.scrollTop=d.t-dy; } });
+  document.addEventListener('pointerup',()=>{ if(d&&d.m){ d.b.classList.remove('drag'); const b=d.b; b.addEventListener('click',ev=>ev.stopPropagation(),{capture:true,once:true}); } d=null; }); })();
+// Ctrl + molette = zoom (comme sur une carte)
+document.addEventListener('wheel',e=>{ const b=e.target.closest('.bay'); if(!b||!e.ctrlKey) return; e.preventDefault(); const v=b.dataset.zv, f=zFit(v), cur=ZS[v]==null?f:ZS[v]; setZoom(v,cur*(e.deltaY<0?1.12:1/1.12)); },{passive:false});
+addEventListener('resize',()=>{ if(ZONES.includes(curView)) applyZoom(curView); });
 $('#nav').addEventListener('click',e=>{ const b=e.target.closest('.nv'); if(b){ showView(b.dataset.v); $('#mid').scrollTop=0; } });
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(b){ showView(b.dataset.go); $('#mid').scrollTop=0; } });
-function showView(v){ curView=v; $$('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v==v)); $$('.view').forEach(x=>x.classList.toggle('on',x.id=='v-'+v));
+function showView(v){ curView=v; setTimeout(()=>{ if(ZONES.includes(v)) applyZoom(v); },0); $$('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v==v)); $$('.view').forEach(x=>x.classList.toggle('on',x.id=='v-'+v));
   const [e,t,l]=VIEWS[v]; $('#vEye').textContent=e; $('#vTitle').textContent=t; $('#vLead').textContent=l;
   if(v=='lessons') renderLessons(); if(v=='guide') renderGuidePage(); if(v=='ios') renderIOS(); if(v=='crew'&&window.renderCrew) renderCrew(); if(v=='save') renderSave(); if(v=='vd'&&window.renderVD) renderVD(); if(v=='net'&&window.renderNet) renderNet(); }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -475,10 +509,10 @@ function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 })();
 let _ckT=0;
 function mirrorHome(){
-  if(curView!='home') return; const now=performance.now();
+  if(curView!='home'&&curView!='main') return; const now=performance.now();
   const pf=$('#pfd'), nd=$('#nd');
-  for(const [id,src] of [['ckPfdL',pf],['ckNdL',nd],['ckNdR',nd],['ckPfdR',pf]]){ const c=$('#'+id); if(c&&src){ const x=c.getContext('2d'); x.drawImage(src,0,0,260,260); } }
-  if(now-_ckT>700){ _ckT=now; const e=$('#ckEic svg'), src=$('#eicas'); if(e&&src) e.innerHTML=src.innerHTML; }
+  for(const [id,src] of (curView=='home'?[['ckPfdL',pf],['ckNdL',nd],['ckNdR',nd],['ckPfdR',pf]]:[['zPfd',pf],['zNd',nd]])){ const c=$('#'+id); if(c&&src){ const x=c.getContext('2d'); x.drawImage(src,0,0,c.width,c.height); } }
+  if(now-_ckT>700){ _ckT=now; const e=$(curView=='home'?'#ckEic svg':'#zEic svg'), src=$('#eicas'); if(e&&src) e.innerHTML=src.innerHTML; }
 }
 (function(){
   $('#ckSvg').addEventListener('click',e=>{ const z=e.target.closest('.z'); if(z&&z.dataset.zv){ if(explore){ showPop(z,'Z:'+z.dataset.zv,e); return; } showView(z.dataset.zv); $('#mid').scrollTop=0; } });
@@ -533,11 +567,15 @@ function renderLesBar(){
   $('#lbNx')&&($('#lbNx').onclick=()=>startLesson(LES.indexOf(L)+1)); $('#lbList').onclick=()=>showView('lessons');
   $('#lbRe').onclick=()=>startLesson(LES.indexOf(L)); $('#lbQ').onclick=()=>{curLes=null;highlight([]);renderSide();};
 }
-function focusCtl(id){ const el=$(`.ctl[data-id="${id}"],[data-id="${id}"],[data-tg="${id}"]`); if(!el){ const g=$(`[data-g="${id}"]`); if(g) g.scrollIntoView({block:'nearest',behavior:'smooth'}); return; } const v=el.closest('.view'); if(v && v.id.slice(2)!=curView) showView(v.id.slice(2)); setTimeout(()=>el.scrollIntoView({block:'center',behavior:'smooth'}),30); }
+function focusCtl(id){ const el=$(`.ctl[data-id="${id}"],[data-id="${id}"],[data-tg="${id}"]`); if(!el){ const g=$(`[data-g="${id}"]`); if(g) g.scrollIntoView({block:'nearest',behavior:'smooth'}); return; }
+  const v=el.closest('.view'); if(v && v.id.slice(2)!=curView) showView(v.id.slice(2));
+  setTimeout(()=>{ const p=el.closest('.bay .pnl'); if(p){ const bay=p.closest('.bay'), r=el.getBoundingClientRect(), br=bay.getBoundingClientRect(), vz=bay.dataset.zv;
+      const visible=r.left>=br.left&&r.right<=br.right&&r.top>=br.top&&r.bottom<=br.bottom&&ZS[vz]!=null;
+      if(!visible) zoomPanel(p); bay.scrollIntoView({block:'start',behavior:'smooth'}); }
+    else el.scrollIntoView({block:'center',behavior:'smooth'}); },60); }
 function highlight(ids){ $$('.tgt').forEach(e=>e.classList.remove('tgt')); ids.forEach(id=>$$(`[data-id="${id}"],[data-tg="${id}"]`).forEach(e=>e.classList.add('tgt')));
   const zs=new Set(); ids.forEach(id=>$$(`[data-id="${id}"],[data-tg="${id}"]`).forEach(e=>{ const v=e.closest('.view'); if(v) zs.add(v.id.slice(2)); }));
   $$('#ckSvg .z[data-zv]').forEach(g=>g.classList.toggle('hot',zs.has(g.dataset.zv))); }
-const ZONES=['ovh','main','ped','fly'];
 // En session (vol développé, à deux) : on reste sur le cockpit entier ; on n'agrandit une zone que si l'on y est déjà
 function sessFocus(id){ if(ZONES.includes(curView)) focusCtl(id); }
 function startLesson(i){ setMode(false); curLes=LES[i]; lesStep=0; preset(curLes.pre); renderSide(); stepShow(); if(!curLes.steps[0].t.length) showView('ovh'); }
@@ -586,7 +624,7 @@ function toast(t){ let el=$('#toast'); if(!el){ el=document.createElement('div')
   el.textContent=t; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none',3200); }
 function togglePause(){ S.paused=!S.paused; $('#bPause').textContent=S.paused?'Reprendre':'Pause'; $('#bPause').classList.toggle('on',S.paused); }
 $('#bPause').onclick=togglePause;
-$('#bScr').onclick=()=>$('.app').classList.toggle('noscr');
+$('#bScr').onclick=()=>{ $('.app').classList.toggle('noscr'); if(ZONES.includes(curView)) setTimeout(()=>applyZoom(curView),50); };
 $('#bSpeed').onclick=()=>{ S.rate=S.rate==1?2:S.rate==2?4:1; $('#bSpeed').textContent='×'+S.rate; };
 function setMode(free){ explore=free; $('#mFree').classList.toggle('on',free); $('#mAct').classList.toggle('on',!free); document.body.classList.toggle('free',free); hidePop(); }
 $('#mAct').onclick=()=>setMode(false); $('#mFree').onclick=()=>{ setMode(true); toast('Mode libre : cliquez sur ce que vous voulez comprendre'); };
@@ -635,7 +673,7 @@ function welcome(show){ $('#welcome').style.display=show?'grid':'none'; }
 $('#wGo').onclick=()=>{ welcome(false); try{localStorage.setItem('cbjWel','1');}catch(e){} startLesson(0); };
 $('#wFree').onclick=()=>{ welcome(false); try{localStorage.setItem('cbjWel','1');}catch(e){} };
 $('#hWel').onclick=()=>welcome(true);
-document.addEventListener('keydown',e=>{ if(e.key=='Escape'){ const popOpen=$('#pop')&&$('#pop').style.display=='block'; welcome(false); hidePop(); if(!popOpen && ZONES.includes(curView) && !(e.target.closest&&e.target.closest('input,textarea'))){ showView('home'); $('#mid').scrollTop=0; } } });
+document.addEventListener('keydown',e=>{ if(e.key=='Escape'){ const popOpen=$('#pop')&&$('#pop').style.display=='block'; welcome(false); hidePop(); if(!popOpen && ZONES.includes(curView) && !(e.target.closest&&e.target.closest('input,textarea'))){ if(ZS[curView]!=null){ setZoom(curView,null,false); const b=$('#v-'+curView+' .bay'); b.scrollTo(0,0); } else { showView('home'); $('#mid').scrollTop=0; } } } });
 try{ if(!localStorage.getItem('cbjWel')) welcome(true); }catch(e){ welcome(true); }
 
 // ---------- Bulle d'explication (mode libre) ----------

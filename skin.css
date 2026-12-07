@@ -193,3 +193,45 @@ body.free .ctl:hover{outline:2px dashed #7fd3ff;outline-offset:2px}
 #netBar .nbMic{background:#c62828}
 #netBar .nbMic.on{background:#2e7d4f}
 #netBar .nbLeave{background:#ffffff14;color:#ffb4b4}
+
+/* ===== Zones à taille réelle ===== */
+.zhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.zhead .back,.zhead .zbar{margin:0}
+.zhint{font-size:12.5px;color:var(--mut)}
+.bay{overflow:auto;max-height:calc(100vh - 120px);overscroll-behavior:contain;scrollbar-width:thin;position:relative}
+.bay.zoomed{cursor:grab}.bay.drag{cursor:grabbing;user-select:none}
+.dz{transform-origin:0 0;margin:0 auto}
+.dz .pnl{display:flex;flex-direction:column;overflow:hidden}
+.dz .pnl>.ctls{flex:1;align-content:center;align-items:center}
+.dz .row{flex-wrap:nowrap}
+.bay .pnl{cursor:zoom-in}.bay.zoomed .pnl{cursor:inherit}
+.pnl.zf{animation:zf .9s ease-out}
+@keyframes zf{0%{box-shadow:0 0 0 3px #7fd3ff,0 0 24px #7fd3ff}100%{box-shadow:inset 0 1px 0 #ffffff26,0 4px 10px #0009}}
+.zbar button[data-zm="fit"]{padding:0 10px;font-size:12.5px}
+/* unités d'affichage dans la planche */
+.du{width:390px;flex:none;background:linear-gradient(#22262b,#16191c);border:1px solid #000;border-radius:10px;padding:12px 12px 8px;box-shadow:inset 0 1px 0 #ffffff1a,0 6px 14px #000a;display:flex;flex-direction:column;gap:6px}
+.du.duE{width:330px}
+.duS{background:#000;border-radius:3px;display:flex;box-shadow:inset 0 0 10px #000,0 0 0 2px #0a0b0c;overflow:hidden}
+.duS canvas{width:50%;aspect-ratio:1;display:block}
+.duS #zEic{width:100%;aspect-ratio:900/460;align-self:center}.duS #zEic svg{width:100%;height:100%;display:block}
+.du.duE .duS{flex:1;align-items:center}
+.duB{display:flex;justify-content:space-around}.duB i{width:16px;height:9px;border-radius:2px;background:linear-gradient(#5a6168,#353a40);box-shadow:0 1px 2px #000}
+.duL{font:600 9.5px "Barlow Condensed",sans-serif;letter-spacing:.12em;color:#9aa4ad;text-align:center}
+.sbiC{width:118px;flex:none;background:linear-gradient(#2c3136,#1e2125);border:1px solid #000;border-radius:8px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 6px 14px #000a}
+.sbi{display:flex;flex-direction:column;align-items:center}.sbi svg{width:84px;height:84px;border-radius:50%;background:#0a0b0c;box-shadow:0 0 0 4px #3a4046,0 0 0 5px #0b0c0e}
+.sbi span{font:600 9px "Barlow Condensed",sans-serif;color:#9aa4ad;letter-spacing:.1em;margin-top:3px}
+/* plafonnier compact (proportions du poster) */
+#v-ovh .pnl{padding:7px 10px 9px}
+#v-ovh .pnl>.pt{margin:0 8px 4px;font-size:11px}
+#v-ovh .ctl .lbl{min-height:0;margin-bottom:1px}
+#v-ovh .ctl{padding:0}
+#v-ovh .tgb{margin:9px 0 8px}
+#v-ovh .tgl{min-height:9px;line-height:1}
+#v-ovh .ctls{gap:0 4px}
+#v-ovh .fgrp{max-width:none;flex:1 1 0;min-width:0;margin:1px;padding:2px}
+#v-ovh .fgrp .ctl{width:48px}
+#v-ovh .pb .box{margin:1px 0}
+#v-ovh .sub{margin:2px 0 0}
+#v-ovh .rot .rotw{margin-top:-4px}
+.du{justify-content:center}.du .duS{flex:none}
+#v-main .gs .pnl .ctls{flex-wrap:nowrap}

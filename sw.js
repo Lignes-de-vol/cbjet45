@@ -1,5 +1,5 @@
 // Réseau d'abord : chacun reçoit la dernière version mise en ligne ; le cache sert seulement hors connexion.
-const C='cbjet45-v4';
+const C='cbjet45-v5';
 const FILES=['./','index.html','skin.css','config.js','data.js','sim.js','ui.js','disp.js','crew.js','cloud.js','fms.js','vd.js','net.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(C).then(c=>c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate',e=>{ self.clients.claim(); });
