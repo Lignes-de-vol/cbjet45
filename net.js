@@ -44,6 +44,7 @@ NET.leave=function(silent){
 
 // ---------- Sièges ----------
 VD.seatsUpdate=function(){
+  if(VD.demo && !(NET.conn&&NET.conn.open)){ VD.seats={PF:'bot',PM:'bot'}; VD.dirty=true; return; }
   const r=VD.role, o=r=='PF'?'PM':'PF';
   VD.seats={[r]:'me',[o]:(NET.conn&&NET.peerRole==o)?'partner':'bot'};
   VD.dirty=true;
@@ -65,6 +66,7 @@ NET.onData=function(m){
     else if(m.t=='vdstart'){ VD.start(m.ph); }
     else if(m.t=='vd'){ if(m.k=='said'){ const s=VD.cur(); if(s&&s.s&&VD.seats[s.r]=='partner'){ VD.saidF=true; VD.dirty=true; } } else if(m.k=='hint'){ VD.hints++; } else vdCmd(m.k); }
     else if(m.t=='pause'){ togglePause(); }
+    else if(m.t=='rp'){ rpCmd(m.k,m.v); }
   }
   if(m.t=='mic'){ NET.peerMic=!!m.on; NET.renderBar(); toast(m.on?'Votre binôme a activé son micro':'Votre binôme a coupé son micro'); return; }
   if(NET.host){} else {
@@ -93,9 +95,10 @@ NET.push=function(force){
   const v=VD;
   NET.send({t:'snap',S:packS(),E:E.map(e=>Object.assign({},e)),
     vd:{on:v.on,finished:v.finished,ph:v.ph,i:v.i,latch:v.latch,saidF:v.saidF,waiting:v.waiting,warn:v.warn,rev:v.rev,doneMsg:v.doneMsg,
-        log:v.log,seats:v.seats,hostRole:v.role,paused:S.paused}});
+        log:v.log,seats:v.seats,hostRole:v.role,paused:S.paused},rp:window.RP?{on:RP.on,playing:RP.playing,t:RP.t,rate:RP.rate}:null});
 };
 NET.applySnap=function(m){
+  if(m.rp&&window.RP){ const wasP=RP.playing; Object.assign(RP,m.rp); if(curView=='tko'&&wasP!=RP.playing) rpRender(); }
   const keepThr = performance.now()-NET.lastThr<600 ? S.thr.slice() : null;
   for(const k in m.S){ const v=m.S[k];
     if(k=='stickShow') continue;

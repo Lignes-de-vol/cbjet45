@@ -56,6 +56,7 @@ button{font:inherit;color:inherit}
   <div class="nsep">APPRENDRE</div>
   <button class="nv" data-v="lessons"><i style="background:#3d3a1f">✓</i><span>Leçons</span><em id="nLes"></em></button>
   <button class="nv" data-v="vd"><i style="background:#5a1f52">▶</i><span>Vol développé</span><em>PF / PM</em></button>
+  <button class="nv" data-v="tko"><i style="background:#7a4a10">✈</i><span>S'entraîner au décollage</span><em>rejeu</em></button>
   <button class="nv" data-v="net"><i style="background:#1f4a5a">⇆</i><span>Session à deux</span><em id="nNet"></em></button>
   <button class="nv" data-v="crew"><i style="background:#3b2a4d">⇄</i><span>Équipage PF / PM</span><em>4 jeux</em></button>
   <button class="nv" data-v="guide"><i style="background:#1f3d33">?</i><span>Fonctions</span><em id="nFn"></em></button>
@@ -246,6 +247,7 @@ kbd{font:12px "B612 Mono",monospace;background:#f1f4f8;border:1px solid #d6dde7;
   <section class="view" id="v-save"></section>
   <section class="view" id="v-vd"></section>
   <section class="view" id="v-net"></section>
+  <section class="view" id="v-tko"></section>
 
 
 </main>
@@ -393,6 +395,9 @@ body.free #freeBanner{display:block}
 <script src="fms.js"></script>
 <script src="vd.js"></script>
 <script src="net.js"></script>
+<script src="aural.js"></script>
+<script src="tko.js"></script>
+<script src="bz.js"></script>
 <script>if("serviceWorker" in navigator && location.protocol=="https:") navigator.serviceWorker.register("sw.js");</script>
 </body>
 </html>

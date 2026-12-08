@@ -282,6 +282,7 @@ function tick(){
     S.simT+=dt;
     readKeys(); if(window.NET&&NET.host) NET.mergeInput();
     if(window.VD&&VD.on) VD.preTick(dt);
+    if(window.RP&&RP.on) RP.tick(dt);
     const n=Math.ceil(dt/.02), h=dt/n;
     for(let k=0;k<n;k++){ P=elec(); apuTick(h); airTick(); hydTick(h); engTick(h); cfgTick(h); if(S.scripted){ S.fd=fdLogic(); } else flight(h); }
     if(S.scripted && window.VD) VD.envTick(dt);
@@ -291,9 +292,10 @@ function tick(){
     if(S.ac.gnd && (E[0].n1>70||E[1].n1>70) && !toConfigCheck() && S.noToCfgT<=0) S.noToCfgT=4;
     casTick(dt);
     if(S.mwOn) mwBeep(dt);
+    if(window.auralTick) auralTick(dt);
   }
   acc10+=dt;
-  draw(acc10>.1 || S.paused); if(acc10>.1){ acc10=0; if(window.VD) VD.render(); if(window.mirrorHome) mirrorHome(); if(window.NET&&NET.tick) NET.tick(); }
+  draw(acc10>.1 || S.paused); if(acc10>.1){ acc10=0; if(window.VD) VD.render(); if(window.mirrorHome) mirrorHome(); if(window.simLayoutTick) simLayoutTick(); if(window.tkoFrame) tkoFrame(); if(window.NET&&NET.tick) NET.tick(); }
   requestAnimationFrame(tick);
 }
 function readKeys(){

@@ -99,7 +99,7 @@ function drawND(){
   T(c,12,16,sw('rdMode')=='OFF'?'RADAR OFF':'WX  G'+(S.gain>=0?'+':'')+S.gain+'  T'+(S.tilt>=0?'+':'')+S.tilt.toFixed(1)+(pb('gcs')?'  GCS ON':''),CG,13,'left');
   T(c,12,34,'UTC '+utcStr()+'  TAS '+Math.round(a.tas||0)+'  GS '+Math.round(a.gs||0),CW,13,'left');
   T(c,508,16,names[mode],CG,13,'right');
-  const fjr={x:0,y:0}, ng=(window.NDB&&NDB.F.NG)?NDB.F.NG.p:{x:0,y:0};
+  const fjr=(window.VOR1&&VOR1.p)||{x:0,y:0}, vorN=(window.VOR1&&VOR1.n)||'FJR', ng=(window.NDB&&NDB.F.NG)?NDB.F.NG.p:{x:0,y:0};
   const dist=p=>Math.hypot(p.x-a.x,p.y-a.y), brg=p=>wrap360(Math.atan2(p.x-a.x,p.y-a.y)/D2R);
   let ox=260, oy=mode==1?270:410, R=mode==1?175:330, up=a.hdg, plan=mode==3;
   let ctr = plan ? ((ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi]&&!ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi].disc&&ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi])||ROUTE.find(l=>!l.disc)||{p:{x:a.x,y:a.y}}).p : {x:a.x,y:a.y};
@@ -117,7 +117,7 @@ function drawND(){
   T(c,ox+R*.5*Math.cos(-140*D2R)-6,oy+R*.5*Math.sin(-140*D2R),String(d.range/2),CC,12);
   // piste et stations
   const t1=P2(RWY.thr), t2=P2(DER); Ln(c,t1[0],t1[1],t2[0],t2[1],CW,4);
-  const f1=P2(fjr); c.strokeStyle=CC; c.lineWidth=2; c.beginPath(); c.moveTo(f1[0],f1[1]-8); for(let i=1;i<=6;i++){ const g=i*60*D2R; c.lineTo(f1[0]+8*Math.sin(g),f1[1]-8*Math.cos(g)); } c.stroke(); T(c,f1[0]+12,f1[1]-10,'FJR',CC,12,'left');
+  const f1=P2(fjr); c.strokeStyle=CC; c.lineWidth=2; c.beginPath(); c.moveTo(f1[0],f1[1]-8); for(let i=1;i<=6;i++){ const g=i*60*D2R; c.lineTo(f1[0]+8*Math.sin(g),f1[1]-8*Math.cos(g)); } c.stroke(); T(c,f1[0]+12,f1[1]-10,vorN,CC,12,'left');
   const n1=P2(ng); c.strokeStyle=CC; c.beginPath(); c.arc(n1[0],n1[1],6,0,7); c.stroke(); T(c,n1[0]+10,n1[1]-10,'NG',CC,12,'left');
   // base de données (ND MENU)
   if(mode>=2 && window.NDB){ const o=S.fms.nd||{};
@@ -157,8 +157,8 @@ function drawND(){
   if(!plan) { Ln(c,ox,oy-R-12,ox,oy-R+4,'#ffe600',3); T(c,ox,58,'HDG '+pad(a.hdg),CW,14); }
   // blocs d'information
   if(mode==0||mode==1){ const r=wrap360(brg(fjr)+180);
-    T(c,12,62,'VOR1',CG,13,'left'); T(c,12,80,'FJR '+pad(r),CW,13,'left'); T(c,12,98,dist(fjr).toFixed(1)+' NM',CW,13,'left');
-    T(c,508,62,'VOR2',CG,13,'right'); T(c,508,80,'FJR '+pad(r),CW,13,'right'); T(c,508,98,dist(fjr).toFixed(1)+' NM',CW,13,'right'); }
+    T(c,12,62,'VOR1',CG,13,'left'); T(c,12,80,vorN+' '+pad(r),CW,13,'left'); T(c,12,98,dist(fjr).toFixed(1)+' NM',CW,13,'left');
+    T(c,508,62,'VOR2',CG,13,'right'); T(c,508,80,vorN+' '+pad(r),CW,13,'right'); T(c,508,98,dist(fjr).toFixed(1)+' NM',CW,13,'right'); }
   if(mode>=2){ const g=navGuide(); if(g){ T(c,508,62,g.w.n+'  '+pad(g.trk),CW,13,'right'); T(c,508,80,g.d.toFixed(1)+' NM',CW,13,'right'); }
     T(c,508,430,'RNP 1.00  ANP 0.05',CG,12,'right'); }
   if(d.tcas) T(c,12,400,'TCAS · pas de trafic',CC,12,'left'); if(d.terr) T(c,12,418,'TERR',CA,12,'left');

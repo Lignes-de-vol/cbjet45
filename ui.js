@@ -111,7 +111,7 @@ reg('flaps','lever','FLAPS',['0','1','2','3','FULL'],'0');
 reg('thr','lever','THRUST'); reg('stick','lever','SIDESTICK');
 
 // ---------- Pupitre central ----------
-$('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:440px 470px;gap:8px;align-items:start}.ped>.pLow{grid-column:1/3;display:grid;grid-template-columns:300px 360px 1fr;gap:8px;align-items:stretch}
+$('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:440px 330px 470px;gap:8px;align-items:start}.ped>.col:first-child{grid-column:1;grid-row:1}.ped>.col[style*="order:1"]{grid-column:3;grid-row:1}.ped>.pLow{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:8px}
 #rtuScr{font:12px/17px "B612 Mono",monospace;background:#000;color:#fff;padding:4px 8px;border-radius:3px;white-space:pre;width:100%;margin-bottom:4px}</style>
 <div class="ped">
 <div class="col">
@@ -338,12 +338,13 @@ const VIEWS={
  save:["Séance","Ma sauvegarde","Votre progression est gardée automatiquement dans ce navigateur. Pour la garder ailleurs ou la passer sur un autre ordinateur, téléchargez un fichier de sauvegarde."],
  guide:["Apprendre","Toutes les fonctions","Cherchez une commande ou un écran : la fiche s'ouvre à droite et la commande est montrée dans sa zone."],
  vd:["Entraînement","Vol développé PF / PM","Choisissez votre rôle : l'ordinateur joue l'autre pilote, annonce à voix haute et agit en cabine. Vous faites vos actions au bon moment et vos annonces à voix haute."],
+ tko:["Entraînement","S'entraîner au décollage","Rejeu du décollage filmé au simulateur MAT-FC, de l'alignement à 6 000 ft : dites la litanie PF / PM au bon moment, seul ou à deux."],
  net:["Entraînement à deux","Session à deux","Chacun sur son ordinateur : l'un crée la session et donne le code, l'autre le rejoint. Chacun choisit PF ou PM."],
  ios:["Séance","Poste instructeur","Placez l'avion à n'importe quelle étape du vol pour vous entraîner seul, et injectez des pannes."],
  help:["Séance","Aide","Comment manipuler les commandes et ce qui est simulé."]};
 // enveloppe sombre + retour pour les zones
 // ---------- Zones à taille réelle : maquette fixe mise à l'échelle, zoom intelligent ----------
-const DZW={ovh:1186,main:1385,ped:918,fly:900};   // largeur de la maquette (proportions du poster)
+const DZW={ovh:1186,main:1385,ped:1256,fly:900};   // largeur de la maquette (proportions du poster)
 const ZS={ovh:null,main:null,ped:null,fly:null}; // null = zone entière ajustée à l'écran ; sinon zoom fixé
 for(const v of ZONES){ const s=$('#v-'+v); s.innerHTML=`<div class="bay" data-zv="${v}"><div class="dz" style="width:${DZW[v]}px">${s.innerHTML}</div></div>`; }
 const DZH={};
@@ -381,7 +382,7 @@ $('#nav').addEventListener('click',e=>{ const b=e.target.closest('.nv'); if(b){ 
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(b){ showView(b.dataset.go); $('#mid').scrollTop=0; } });
 function showView(v){ curView=v; setTimeout(()=>{ if(ZONES.includes(v)) applyZoom(v); },0); $$('.nv').forEach(x=>x.classList.toggle('on',x.dataset.v==v)); $$('.view').forEach(x=>x.classList.toggle('on',x.id=='v-'+v));
   const [e,t,l]=VIEWS[v]; $('#vEye').textContent=e; $('#vTitle').textContent=t; $('#vLead').textContent=l;
-  if(v=='lessons') renderLessons(); if(v=='guide') renderGuidePage(); if(v=='ios') renderIOS(); if(v=='crew'&&window.renderCrew) renderCrew(); if(v=='save') renderSave(); if(v=='vd'&&window.renderVD) renderVD(); if(v=='net'&&window.renderNet) renderNet(); }
+  if(v=='lessons') renderLessons(); if(v=='guide') renderGuidePage(); if(v=='ios') renderIOS(); if(v=='crew'&&window.renderCrew) renderCrew(); if(v=='save') renderSave(); if(v=='vd'&&window.renderVD) renderVD(); if(v=='tko'&&window.renderTko) renderTko(); if(v=='net'&&window.renderNet) renderNet(); }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 // --- vue d'ensemble du cockpit (SVG) ---
@@ -799,7 +800,9 @@ const _sv=showView; showView=function(v){ _sv(v); const ck=v=='home'||ZONES.incl
   document.body.classList.toggle('ckView',ck); $$('#crumbs button').forEach(b=>b.classList.toggle('on',b.dataset.go==v));
   $('#tbTitle').textContent= ck?'':VIEWS[v][1];
   const zt=$('#zoomTb'); zt.dataset.zv=v; zt.style.display=ZONES.includes(v)?'':'none'; if(v=='home') sizeHome(); };
-function sizeHome(){ const m=$('#mid'), c=$('.ckpt'); if(!m||!c) return; const w=Math.min(m.clientWidth-28, (m.clientHeight-24)*1.6); c.style.width=Math.max(320,w)+'px'; }
+function sizeHome(){ const m=$('#mid'), c=$('.ckpt'), vh=$('#v-home'); if(!m||!c) return;
+  const ck=document.body.classList.contains('ckView')&&vh&&vh.clientHeight>50, W=ck?vh.clientWidth:m.clientWidth, H=ck?vh.clientHeight:m.clientHeight;
+  const w=Math.floor(Math.min(W-28,(H-16)*1.6)); if(c._w!==w){ c._w=w; c.style.width=Math.max(320,w)+'px'; } }
 addEventListener('resize',()=>{ if(curView=='home') sizeHome(); });
 showView(curView);
 
@@ -810,3 +813,52 @@ let _eclT=0;
 function eclZoomTick(){ const c=$('#eclZoom'); if(!c) return; const on=S.ecl.mode!='off'&&P.dc;
   c.classList.toggle('on',on); if(!on) return; const now=performance.now(); if(now-_eclT<150) return; _eclT=now;
   const src=$('#eicas'); if(src) $('#eclZsvg').innerHTML=src.innerHTML; }
+
+// ===================== POSTE SIMULATEUR (disposition du simulateur MAT-FC) =====================
+// bandeau d'écrans en haut ; sélecteur de page + page choisie en bas ; WARNING / CAUTION de chaque côté
+(function simLayout(){
+  const mid=$('#mid');
+  const band=document.createElement('div'); band.id='scrBand';
+  band.innerHTML=`<div class="bs" id="bsPfdL"></div><div class="bs" id="bsNdL"></div><div class="bs bsE" id="bsE"></div>
+    <div class="bs opl" id="bsNdR" title="ND OPL"><canvas width="520" height="520"></canvas></div><div class="bs opl" id="bsPfdR" title="PFD OPL"><canvas width="520" height="520"></canvas></div>`;
+  const sel=document.createElement('div'); sel.id='selector';
+  const wc=s=>`<button class="wcb mw" data-ack="mw" title="Acquitter MASTER WARNING (${s})">WARNING</button><button class="wcb mc" data-ack="mc" title="Acquitter MASTER CAUTION (${s})">CAUTION</button>`;
+  sel.innerHTML=`<button class="sp sp0" data-go="home">Vue d'ensemble</button>
+   <div class="spg"><span></span><button class="sp" data-go="ovh">OVERHEAD</button><span></span>
+     <div class="wcc">${wc('CDB')}</div><button class="sp" data-go="main">GLARESHIELD<br>MAIN</button><div class="wcc">${wc('OPL')}</div>
+     <span></span><button class="sp" data-go="fly">CONSOLE</button><span></span>
+     <span></span><button class="sp" data-go="ped">PEDESTAL</button><span></span></div>
+   <div class="sel2"><div class="eclk">${[['ESC','kESC'],['UP','kUP'],['C/L','kCL'],['DN','kDN'],['SKIP','kSKIP'],['VALID','kVALID']].map(([t,i])=>`<button data-ecl="${i}">${t}</button>`).join('')}</div>
+   <div class="pwr"><label>PWR</label><input type="range" min="0" max="1" step="0.01" data-pw="0" aria-label="Manette 1"><input type="range" min="0" max="1" step="0.01" data-pw="1" aria-label="Manette 2"><button data-pk="1" title="Frein de parc">PARK<br>BRK</button></div></div>
+   <div class="look"><span>Aspect</span><button data-look="real">Réaliste</button><button data-look="school">École</button></div>`;
+  mid.prepend(sel); mid.prepend(band);
+  // acquittement WARNING / CAUTION, touches ECL, manettes, frein de parc (passent par route() : marche aussi en session à deux)
+  sel.addEventListener('click',e=>{ const a=e.target.closest('[data-ack]'), k=e.target.closest('[data-ecl]'), pk=e.target.closest('[data-pk]'), lk=e.target.closest('[data-look]');
+    if(a){ audioInit(); route({id:a.dataset.ack,z:'',v:'',fx:.5,fy:.5}); }
+    if(k){ audioInit(); route({id:k.dataset.ecl,z:'',v:'',fx:.5,fy:.5}); }
+    if(pk){ const p=CT.pbrake.p, cur=sw('pbrake'), tgt=cur=='ON'?'OFF':'ON'; route({id:'pbrake',z:'',v:'',fx:p.indexOf(tgt)>p.indexOf(cur)?.9:.1,fy:.5}); }
+    if(lk){ setLook(lk.dataset.look); } });
+  sel.addEventListener('input',e=>{ const r=e.target.closest('[data-pw]'); if(!r) return; S.thr[+r.dataset.pw]=+r.value; if(window.NET) NET.dirtyThr=true; if(window.VD) VD.onUser('thr'); });
+})();
+let LOOK='real'; try{ LOOK=localStorage.getItem('cbjLook')||'real'; }catch(e){}
+function setLook(l){ LOOK=l; document.body.classList.toggle('school',l=='school'); $$('[data-look]').forEach(b=>b.classList.toggle('on',b.dataset.look==l)); try{localStorage.setItem('cbjLook',l);}catch(e){} }
+setLook(LOOK);
+// place les écrans dans le bandeau (cockpit) ou dans la colonne de droite (autres pages)
+const SCR={pfd:$('.scr[data-g="PFD"]'),nd:$('.scr[data-g="ND"]'),eic:$('.scr[data-g="EICAS"]')}, SCRHOME={pfd:SCR.pfd.parentElement,nd:SCR.nd.parentElement,eic:SCR.eic.parentElement};
+const SCRNEXT={pfd:SCR.pfd.nextSibling,nd:SCR.nd.nextSibling,eic:SCR.eic.nextSibling};
+function placeScreens(){ const ck=document.body.classList.contains('ckView');
+  if(ck){ $('#bsPfdL').appendChild(SCR.pfd); $('#bsNdL').appendChild(SCR.nd); $('#bsE').appendChild(SCR.eic); sizeBand(); }
+  else for(const k in SCR){ if(SCR[k].parentElement!==SCRHOME[k]) SCRHOME[k].insertBefore(SCR[k],SCRNEXT[k]); } }
+function sizeBand(){ const b=$('#scrBand'); if(!b||!b.offsetParent) return; const W=b.clientWidth, Hm=$('#mid').clientHeight;
+  const E=900/460; let opl=true, H=Math.min(W/(4+E), Hm*.4); if(H<200){ opl=false; H=Math.min(W/(2+E), Hm*.4); }
+  b.classList.toggle('noopl',!opl); b.style.setProperty('--bh',Math.floor(H-2)+'px'); }
+addEventListener('resize',()=>{ if(document.body.classList.contains('ckView')){ sizeBand(); if(ZONES.includes(curView)) setTimeout(()=>applyZoom(curView),30); } });
+// mise à jour : voyants WARNING/CAUTION, manettes, frein de parc, page active, écrans OPL (copie)
+function simLayoutTick(){ if(!document.body.classList.contains('ckView')) return; if(curView=='home') sizeHome();
+  const bl=Math.floor(performance.now()/400)%2==0;
+  $$('#selector .wcb.mw').forEach(b=>b.classList.toggle('lit',!!S.mwOn&&bl)); $$('#selector .wcb.mc').forEach(b=>b.classList.toggle('lit',!!S.mcOn&&bl));
+  $$('#selector [data-pw]').forEach(r=>{ if(document.activeElement!==r) r.value=S.thr[+r.dataset.pw]; });
+  const pk=$('#selector [data-pk]'); if(pk) pk.classList.toggle('on',sw('pbrake')=='ON');
+  if(!$('#scrBand').classList.contains('noopl')){ const c1=$('#bsNdR canvas'), c2=$('#bsPfdR canvas'); c1.getContext('2d').drawImage($('#nd'),0,0); c2.getContext('2d').drawImage($('#pfd'),0,0); } }
+{ const _sv2=showView; showView=function(v){ _sv2(v); document.body.classList.toggle('tkoView',v=='tko'); placeScreens(); $$('#selector .sp').forEach(b=>b.classList.toggle('on',b.dataset.go==v)); }; }
+showView(curView);

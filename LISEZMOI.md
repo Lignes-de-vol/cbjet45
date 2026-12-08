@@ -7,6 +7,8 @@ Outil de révision personnel et non officiel, construit d'après le mémento sta
 - `data.js`, `sim.js`, `ui.js`, `disp.js`, `crew.js`, `fms.js`, `skin.css` : simulateur, cockpit, leçons, jeux
 - `fmc.js` : FMC façon Boeing 737 (CDU complet, base de navigation d'entraînement)
 - `vd.js` : entraîneur « Vol développé » (PF / PM, l'ordinateur joue l'autre pilote)
+- `aural.js` : alarmes sonores (d'après les sons du simulateur MAT-FC), GPWS, voix PF/PM
+- `tko.js` : « S'entraîner au décollage » (rejeu + litanie)
 - `net.js` : « Session à deux » (code à 6 caractères, connexion directe entre les deux ordinateurs)
 - `sw.js`, `manifest.webmanifest`, `icon-*.png` : installation sur l'écran d'accueil et hors ligne
 - `config.js`, `cloud.js`, `firestore.rules` : comptes Firebase, optionnels (laisser `config.js` tel quel si vous n'en voulez pas)
