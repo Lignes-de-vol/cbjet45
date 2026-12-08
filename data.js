@@ -196,7 +196,7 @@ rKn:{t:"RTU — bouton de réglage",d:"Règle la fréquence standby de la ligne 
 PFD:{t:"PFD — Primary Flight Display",d:"Horizon avec barres de directeur de vol, FMA en haut (modes latéraux / verticaux, AP, 1FD2 et flèche de coupling), ruban de vitesse (VLS ambre, V1/VR/V2 bleus au sol, Green Dot, tendance 10 s, ruban rouge VMO/VFE/VLE), ruban d'altitude avec altitude sélectionnée cyan et calage, vario, cap et pinnule HDG.",u:"Toujours lire le FMA avant de sélectionner un mode. Vérification des PFD au briefing : bille centrée, 1FD2, coupling, EO ACC, ALT SELECT, QNH.",w:"PF et PM"},
 ND:{t:"ND — Navigation Display",d:"Pages VOR MAP (blocs VOR1/VOR2), ROSE HSI (rose complète, utile en attente), FMS MAP (route FMS : vert = activée, prochain waypoint en blanc) et FMS PLAN (nord en haut). En haut : radar/UTC/TAS/GS, en bas : fréquences des RTU.",u:"Choix par le bouton ND du DCP.",w:"PF et PM"},
 EICAS:{t:"EICAS",d:"À gauche, la page PRIMARY (N1 avec bug TO/FLX/GA et N1 manette, ITT, N2, débit, messages rouges et ambres) et la check-list électronique. À droite, la page sélectionnée sur l'ECP : STAT par défaut (messages verts et blancs, trims, volets, n° de vol, ATC, pressurisation, APU, train, carburant).",u:"Revenir systématiquement sur STAT après consultation d'une autre page.",w:"PM"},
-MCDU:{t:"MCDU / FMS",d:"Pages INIT REF (IDENT, PERF, TAKEOFF, N1 LIMIT), RTE, LEGS, PROG, CLB. Saisie dans le bloc-notes (scratchpad), puis touche de ligne (LSK) pour insérer. EXEC pour activer une route.",u:"Préparation (PF) : route compagnie, FLT NO, CRZ ALT, N1, EO ACC. Load sheet (OPL) : ZFW, MAC TOW → trim, bugs vitesse.",w:"PF / OPL"}
+MCDU:{t:"CDU / FMC (type Boeing 737)",d:"Toutes les pages du 737 : INIT REF (IDENT, POS INIT, PERF INIT, TAKEOFF REF 1/2-2/2, APPROACH REF, NAV DATA, FLIGHT PLANS), RTE 1-2 (VIA/TO), DEP ARR (piste puis SID ; approche puis STAR), LEGS (DIRECT TO en 1L, insertion, suppression DEL, contraintes vitesse/altitude à droite ex. 250/FL100, MAP CTR STEP en FMS PLAN), HOLD, PROG 1-3, CLB / CRZ / DES (T/C, T/D), N1 LIMIT, FIX (radial/distance sur le ND), MENU et ND MENU (CSTR, WPT, VOR, NDB, ARPT). Toute modification de route passe en MOD : le voyant EXEC s'allume, EXEC l'active, <ERASE l'annule. Clavier PC : lettres/chiffres, Retour arrière = CLR, Suppr = DEL, Entrée = EXEC, F1-F6 = LSK gauches (Maj = droites), PgUp/PgDn = PREV/NEXT PAGE. Base de données d'entraînement simplifiée (LFMT, LFST, quelques VOR/NDB et procédures fictives)",u:"Préparation (PF) : route compagnie, FLT NO, CRZ ALT, N1, EO ACC. Load sheet (OPL) : ZFW, MAC TOW → trim, bugs vitesse.",w:"PF / OPL"}
 };
 
 // ===== Check-lists normales (ECL) =====
@@ -294,9 +294,13 @@ const LES = [
  ]},
  {id:"L2",n:"Préparation cockpit",s:"FMS, affichages, carton, load sheet, COCKPIT PREPARATION C/L",pre:"apu",steps:[
   {w:"PF",x:"FD1 et FD2 ON (indication 1FD2 sur le PFD).",t:["bFD1","bFD2"],v:"main",ok:()=>S.fcp.fd1&&S.fcp.fd2},
-  {w:"PF",x:"MCDU : touche RTE. Taper le n° de vol (ex. MT860) dans le bloc-notes puis LSK droite 2 (FLT NO).",t:["MCDU"],v:"ped",ok:()=>!!S.fms.flt},
-  {w:"PF",x:"RTE : taper LFST puis LSK droite 1 (DEST). Puis ACTIVATE> (LSK droite 6) et EXEC.",t:["MCDU"],v:"ped",ok:()=>S.fms.act},
-  {w:"PF",x:"INIT REF → PERF : CRZ ALT. Taper 250 puis LSK droite 1.",t:["MCDU"],v:"ped",ok:()=>!!S.fms.crz},
+  {w:"PF",x:"MCDU : INIT REF → page IDENT, vérifier la validité de la base (ACTIVE). Puis <INDEX (6L) → NAV DATA> (1R) → FLT PLNS> (6R) : choisir la route compagnie <MPLSXB1.",t:["MCDU"],v:"ped",ok:()=>{ const r=curRte(); return !!(r&&r.co=='MPLSXB1'); }},
+  {w:"PF",x:"Page RTE : taper le n° de vol MT860 dans le bloc-notes puis LSK 2R (FLT NO).",t:["MCDU"],v:"ped",ok:()=>!!S.fms.flt},
+  {w:"PF",x:"RTE : ACTIVATE> (6R) → le voyant EXEC s'allume → touche EXEC. Le titre devient ACT RTE.",t:["MCDU"],v:"ped",ok:()=>!!S.fms.ra&&!S.fms.rm},
+  {w:"PF",x:"PERF INIT> (6R) : CRZ ALT 250 (1R) et RESERVES 1.5 (4L, ALT + RES).",t:["MCDU"],v:"ped",ok:()=>!!S.fms.crz&&S.fms.resOk},
+  {w:"PF",x:"DEP ARR → <DEP : choisir d'abord la piste 30R (colonne de droite) puis le SID NG6R (gauche). EXEC.",t:["MCDU"],v:"ped",ok:()=>!!S.fms.ra&&S.fms.ra.sid=='NG6R'&&!S.fms.rm},
+  {w:"PF",x:"DEP ARR → LFST ARR> (2R) : choisir d'abord l'approche ILS05 (droite) puis la STAR LUL5A (gauche). EXEC.",t:["MCDU"],v:"ped",ok:()=>!!S.fms.ra&&S.fms.ra.app=='ILS05'&&S.fms.ra.star=='LUL5A'&&!S.fms.rm},
+  {w:"PF",x:"LEGS : vérifier la route (points, routes, distances ; NEXT PAGE). Pas de doublon ni de ROUTE DISCONTINUITY, sinon la supprimer (DEL puis LSK) et EXEC. Astuce : ND en FMS PLAN → MAP CTR STEP> (6R).",t:["MCDU"],v:"ped",ok:()=>S.fms.page=='LEGS'&&!!S.fms.ra&&!ROUTE.some(l=>l.disc)&&!S.fms.rm},
   {w:"PF",x:"N1 LIMIT : saisir la température fictive 48 (LSK gauche 1) puis sélectionner FLX (LSK droite 2). Le bug N1 apparaît sur l'EICAS.",t:["MCDU"],v:"ped",ok:()=>S.fms.n1Sel=='FLX'},
   {w:"PF",x:"TAKEOFF (INIT REF) : EO ACC 1600 (LSK gauche 4).",t:["MCDU"],v:"ped",ok:()=>S.fms.eoacc==1600},
   {w:"PF",x:"Altimètres : QNH 1005 au DCP (bouton HPA).",t:["hpa"],v:"main",ok:()=>S.dcp.qnh==1005&&!S.dcp.std},

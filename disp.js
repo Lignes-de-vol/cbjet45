@@ -99,13 +99,13 @@ function drawND(){
   T(c,12,16,sw('rdMode')=='OFF'?'RADAR OFF':'WX  G'+(S.gain>=0?'+':'')+S.gain+'  T'+(S.tilt>=0?'+':'')+S.tilt.toFixed(1)+(pb('gcs')?'  GCS ON':''),CG,13,'left');
   T(c,12,34,'UTC '+utcStr()+'  TAS '+Math.round(a.tas||0)+'  GS '+Math.round(a.gs||0),CW,13,'left');
   T(c,508,16,names[mode],CG,13,'right');
-  const fjr={x:0,y:0}, ng=ROUTE[4].p;
+  const fjr={x:0,y:0}, ng=(window.NDB&&NDB.F.NG)?NDB.F.NG.p:{x:0,y:0};
   const dist=p=>Math.hypot(p.x-a.x,p.y-a.y), brg=p=>wrap360(Math.atan2(p.x-a.x,p.y-a.y)/D2R);
   let ox=260, oy=mode==1?270:410, R=mode==1?175:330, up=a.hdg, plan=mode==3;
-  let ctr = plan ? (ROUTE[S.fms.wi]||ROUTE[0]).p : {x:a.x,y:a.y};
+  let ctr = plan ? ((ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi]&&!ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi].disc&&ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi])||ROUTE.find(l=>!l.disc)||{p:{x:a.x,y:a.y}}).p : {x:a.x,y:a.y};
   if(plan){ ox=260; oy=270; R=200; up=0; }
   const sc=R/d.range;
-  const P2=p=>{ const dx=p.x-ctr.x, dy=p.y-ctr.y, r=-up*D2R; return [ox+(dx*Math.cos(r)-dy*Math.sin(r))*sc, oy-(dx*Math.sin(r)+dy*Math.cos(r))*sc]; };
+  const P2=p=>{ const dx=p.x-ctr.x, dy=p.y-ctr.y, r=up*D2R; return [ox+(dx*Math.cos(r)-dy*Math.sin(r))*sc, oy-(dx*Math.sin(r)+dy*Math.cos(r))*sc]; };
   c.save(); c.beginPath(); c.rect(0,44,520,410); c.clip();
   // rose / arc
   c.strokeStyle=CW; c.lineWidth=2;
@@ -119,12 +119,28 @@ function drawND(){
   const t1=P2(RWY.thr), t2=P2(DER); Ln(c,t1[0],t1[1],t2[0],t2[1],CW,4);
   const f1=P2(fjr); c.strokeStyle=CC; c.lineWidth=2; c.beginPath(); c.moveTo(f1[0],f1[1]-8); for(let i=1;i<=6;i++){ const g=i*60*D2R; c.lineTo(f1[0]+8*Math.sin(g),f1[1]-8*Math.cos(g)); } c.stroke(); T(c,f1[0]+12,f1[1]-10,'FJR',CC,12,'left');
   const n1=P2(ng); c.strokeStyle=CC; c.beginPath(); c.arc(n1[0],n1[1],6,0,7); c.stroke(); T(c,n1[0]+10,n1[1]-10,'NG',CC,12,'left');
-  // route FMS
-  if(mode>=2 && S.fms.dest){ const act=S.fms.act, nav=S.fcp.lat=='NAV';
-    c.strokeStyle=act?CG:'#ffe600'; c.lineWidth=2; c.setLineDash(act&&nav?[]:[8,6]); c.beginPath();
-    ROUTE.forEach((w,i)=>{ const p=P2(w.p); i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]); }); c.stroke(); c.setLineDash([]);
-    ROUTE.forEach((w,i)=>{ const p=P2(w.p), col=i==S.fms.wi?CW:(act?CG:'#ffe600'); c.strokeStyle=col; c.lineWidth=2; c.beginPath(); c.moveTo(p[0],p[1]-6); c.lineTo(p[0]+6,p[1]); c.lineTo(p[0],p[1]+6); c.lineTo(p[0]-6,p[1]); c.closePath(); c.stroke(); T(c,p[0]+9,p[1]+12,w.n,col,12,'left'); });
-  }
+  // base de données (ND MENU)
+  if(mode>=2 && window.NDB){ const o=S.fms.nd||{};
+    for(const w of Object.values(NDB.F)){ if(w.n=='FJR'||w.n=='NG'||w.n=='PPOS') continue; const show=(w.t=='VOR'&&o.vor)||(w.t=='NDB'&&o.ndb)||(w.t=='ARPT'&&o.arpt)||(w.t=='WPT'&&o.wpt&&!(ROUTE.some(l=>l.n==w.n))); if(!show) continue;
+      if(Math.hypot(w.p.x-ctr.x,w.p.y-ctr.y)>d.range*1.3) continue; const q=P2(w.p); c.strokeStyle=w.t=='WPT'?'#9aa':CC; c.lineWidth=1.5;
+      if(w.t=='ARPT'){ c.beginPath(); c.arc(q[0],q[1],7,0,7); c.stroke(); } else if(w.t=='NDB'){ c.beginPath(); c.arc(q[0],q[1],5,0,7); c.stroke(); } else if(w.t=='VOR'){ c.beginPath(); for(let i=0;i<=6;i++){ const g=i*60*D2R; c[i?'lineTo':'moveTo'](q[0]+7*Math.sin(g),q[1]-7*Math.cos(g)); } c.stroke(); } else { c.beginPath(); c.moveTo(q[0],q[1]-5); c.lineTo(q[0]+5,q[1]+4); c.lineTo(q[0]-5,q[1]+4); c.closePath(); c.stroke(); }
+      T(c,q[0]+9,q[1]-8,w.n,w.t=='WPT'?'#9aa':CC,11,'left'); } }
+  // route FMS : active (verte, magenta jusqu'au point actif), modifiée (blanc pointillé)
+  const drawRte=(R,col,dash,lab)=>{ c.strokeStyle=col; c.lineWidth=2; c.setLineDash(dash); c.beginPath(); let pen=false; R.forEach(w=>{ if(w.disc){ pen=false; return; } const p=P2(w.p); pen?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]); pen=true; }); c.stroke(); c.setLineDash([]);
+    if(!lab) return; R.forEach((w,i)=>{ if(w.disc||w.dir) return; const p=P2(w.p), cc=i==S.fms.wi&&S.fms.act?CM:col; c.strokeStyle=cc; c.lineWidth=2; c.beginPath(); c.moveTo(p[0],p[1]-6); c.lineTo(p[0]+6,p[1]); c.lineTo(p[0],p[1]+6); c.lineTo(p[0]-6,p[1]); c.closePath(); c.stroke(); T(c,p[0]+9,p[1]+12,w.n,cc,12,'left');
+      if(S.fms.nd&&S.fms.nd.cstr&&(w.alt||w.spd)) T(c,p[0]+9,p[1]+26,[w.spd,w.alt].filter(Boolean).join('/'),CM,11,'left'); }); };
+  if(mode>=2 && S.fms.act && ROUTE.length){ const nav=S.fcp.lat=='NAV'&&S.dcp.navSrc=='FMS';
+    drawRte(ROUTE,CG,nav?[]:[8,6],!S.fms.rm);
+    const g=navGuide(); if(g&&!S.fms.hp){ const p0=P2({x:a.x,y:a.y}), p1=P2(g.w.p); Ln(c,p0[0],p0[1],p1[0],p1[1],CM,2); }
+    const pr=window.profile&&profile(); if(pr){ for(const [k,lb] of [['tc','T/C'],['td','T/D']]){ const p=alongPos(pr[k]); if(p){ const q=P2(p); c.strokeStyle=CG; c.lineWidth=2; c.beginPath(); c.arc(q[0],q[1],6,0,7); c.stroke(); T(c,q[0]+10,q[1]+4,lb,CG,12,'left'); } } } }
+  if(mode>=2 && S.fms.rm) drawRte(legGeo(S.fms.rm.legs),CW,[6,5],true);
+  // attente (hippodrome) et FIX
+  const H=S.fms.holdM||S.fms.hold; if(mode>=2 && H && window.fix){ const F=fix(H.fix)||ROUTE.find(l=>l.n==H.fix); if(F){ const Fp=F.p, cc=H.crs, sg=H.dir=='L'?-1:1, Ld=H.dist||H.t*210/60, A=off(Fp,cc+90*sg,3), B=off(A,cc+180,Ld), C2=off(Fp,cc+180,Ld);
+    c.strokeStyle=S.fms.holdM?CW:CM; c.lineWidth=2; c.setLineDash(S.fms.holdM?[6,5]:[]); c.beginPath(); for(const [i,p] of [Fp,A,B,C2,Fp].entries()){ const q=P2(p); i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]); } c.stroke(); c.setLineDash([]); } }
+  if(mode>=2 && S.fms.fix && window.fix){ const w=fix(S.fms.fix.n); if(w){ const q=P2(w.p); c.strokeStyle=CG; c.lineWidth=1.5; c.setLineDash([5,5]);
+    if(S.fms.fix.dis){ c.beginPath(); c.arc(q[0],q[1],S.fms.fix.dis*sc,0,7); c.stroke(); }
+    if(S.fms.fix.rad!=null){ const e=P2(off(w.p,S.fms.fix.rad,d.range*1.5)); Ln(c,q[0],q[1],e[0],e[1],CG,1.5); }
+    c.setLineDash([]); c.beginPath(); c.arc(q[0],q[1],8,0,7); c.stroke(); T(c,q[0]+10,q[1]-10,w.n,CG,12,'left'); } }
   // cap sélectionné / course
   if(!plan){ const hb=(S.fcp.hdg-up-90)*D2R; c.fillStyle=CC; c.beginPath(); c.arc(ox+R*Math.cos(hb),oy+R*Math.sin(hb),6,0,7); c.fill(); }
   if(mode==1){ const cr=(S.fcp.crs1-up-90)*D2R, rad=wrap360(brg(fjr)+180), dev=clamp(angDiff(rad,S.fcp.crs1)/2.5,-2.5,2.5)*24;

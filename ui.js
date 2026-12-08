@@ -12,6 +12,7 @@ function ROT(id,l,p,i,ang,o={}){
 }
 // Interrupteur à levier 2 positions (up / down) ou 3 positions (TG3)
 function TG(id,l,up,down,i){ reg(id,'tg',l,[down,up],i??down); return `<div class="ctl tg" data-id="${id}" tabindex="0"><div class="lbl">${l}</div><div class="tgl">${up}</div><div class="tgb"><i></i></div><div class="tgl">${down}</div></div>`; }
+function TG3H(id,l,left,mid,right,i){ reg(id,'tg',l,[right,mid,left],i??mid); CT[id].h=1; return `<div class="ctl tg tg3 tgh" data-id="${id}" tabindex="0"><div class="lbl">${l}</div><div class="tghr"><span class="tgl">${left}</span><div class="tgb"><i></i></div><span class="tgl">${right}</span></div><div class="tgl">${mid}</div></div>`; }
 function TG3(id,l,up,mid,down,i){ reg(id,'tg',l,[down,mid,up],i??mid); return `<div class="ctl tg tg3" data-id="${id}" tabindex="0"><div class="lbl">${l}</div><div class="tgl">${up}</div><div class="tgb"><i></i><em>${mid}</em></div><div class="tgl">${down}</div></div>`; }
 function TGM(id,l,fn){ reg(id,'mb',l); ACT[id]=fn; return `<div class="ctl tg spring" data-id="${id}" tabindex="0"><div class="lbl">${l}</div><div class="tgl">TEST</div><div class="tgb"><i></i></div><div class="tgl"></div></div>`; }
 // Bouton-poussoir carré à voyants ; o.round = poussoir rond
@@ -37,8 +38,8 @@ const A3=[45,90,135], AH=[-45,0,45], AK=[-130,0,130];
 $('#v-ovh').innerHTML = `<style>.ovh{display:grid;grid-template-columns:repeat(3,390px);gap:8px;align-items:start}</style>
 <div class="ovh">
 <div class="col">
- ${PN('TRANSFER',ROT('xAtt','ATT/HDG',['1','STD','2'],'STD',AH)+ROT('xEicas','EICAS',['CAPT','STD','F/O'],'STD',[-90,0,90],{small:1,w:82,r:24})+ROT('xAir','AIR DATA',['1','STD','2'],'STD',AH))}
- ${PN('HYDRAULIC',ROT('h1B','1B',['ON','OFF','AUTO'],'AUTO',A3,{small:1,cx:22,w:66,cy:32,h:54,r:20})+TG('h3A','3A','OFF','ON','OFF')+ROT('h3B','3B',['ON','OFF','AUTO'],'AUTO',A3,{small:1,cx:22,w:66,cy:32,h:54,r:20})+ROT('h2B','2B',['ON','OFF','AUTO'],'AUTO',A3,{small:1,cx:22,w:66,cy:32,h:54,r:20}))}
+ ${PN('TRANSFER',ROT('xAtt','ATT/HDG',['1','STD','2'],'STD',AH)+TG3H('xEicas','EICAS','CAPT','STD','F/O','STD')+ROT('xAir','AIR DATA',['1','STD','2'],'STD',AH))}
+ ${PN('HYDRAULIC',TG3('h1B','1B','ON','OFF','AUTO','AUTO')+TG('h3A','3A','OFF','ON','OFF')+TG3('h3B','3B','ON','OFF','AUTO','AUTO')+TG3('h2B','2B','ON','OFF','AUTO','AUTO'))}
  <div class="row" style="margin:0">
  ${PN('APU',PB('apuStart','START',{top:'',on:'AVAIL'})+TG('apuPwr','PWR / FUEL','ON','OFF'),'flex:1')}
  ${PN('COM',MB('comMech','','MECH',()=>toast('Appel MECH : « Le poste du sol, j\'écoute »'))+MB('comCrew','','CREW',()=>toast('Appel PNC : « CABIN OK »')),'flex:1')}
@@ -50,8 +51,8 @@ $('#v-ovh').innerHTML = `<style>.ovh{display:grid;grid-template-columns:repeat(3
  </div>
  ${PN('AC PWR',TG('gen1','GEN 1','ON','OFF')+TG('apuGen','APU','ON','OFF')+PB('gpu','',{top:'GPU',on:'AVAIL'})+TG('gen2','GEN 2','ON','OFF'))}
  <div class="row" style="margin:0">
- ${PN('PASS SIGNS',TG('noSmk','NO SMKG','ON','OFF')+TG('seatBelt','SEAT BELT','ON','OFF')+ROT('emerLt','EMER',['ON','ARM','OFF'],'OFF',A3,{cx:22,w:68,cy:32,h:54,r:20}),'flex:2')}
- ${PN('ANN LT',ROT('annLt','',['TEST','BRT','DIM'],'BRT',A3,{cx:22,w:68,cy:32,h:54,r:20}),'flex:1')}
+ ${PN('PASS SIGNS',TG('noSmk','NO SMKG','ON','OFF')+TG('seatBelt','SEAT BELT','ON','OFF')+TG3('emerLt','EMER','ON','ARM','OFF','OFF'),'flex:2')}
+ ${PN('ANN LT',TG3('annLt','','TEST','BRT','DIM','BRT'),'flex:1')}
  </div>
 </div>
 <div class="col">
@@ -139,8 +140,10 @@ $('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:440px 47
 <div class="col" style="order:1">
  <div class="pnl" data-id="MCDU" id="mcduBox"><div class="pt">MCDU (FMS)</div><div class="mcdu" style="max-width:none">
   <div class="mscr"><div class="lsk">${[1,2,3,4,5,6].map(i=>`<button data-l="L${i}">—</button>`).join('')}</div><div id="mcduScr"></div><div class="lsk">${[1,2,3,4,5,6].map(i=>`<button data-l="R${i}">—</button>`).join('')}</div></div>
-  <div class="mk">${['INIT REF','RTE','CLB','CRZ','DES','MENU','LEGS','DEP ARR','HOLD','PROG','EXEC','N1 LIMIT','FIX','PREV PAGE','NEXT PAGE','DEL','CLR','SP'].map(k=>`<button data-k="${k}">${k.replace(' ','<br>')}</button>`).join('')}</div>
-  <div class="mk2">${'1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ./+-'.split('').map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div>
+  <div class="cduAnn"><span class="cduExec">EXEC</span></div>
+  <div class="mk mkF">${['INIT REF','RTE','CLB','CRZ','DES','','MENU','LEGS','DEP ARR','HOLD','PROG','EXEC'].map(k=>k?`<button data-k="${k}" class="${k=='EXEC'?'kx':''}">${k.replace(' ','<br>')}</button>`:'<i></i>').join('')}</div>
+  <div class="mkB">${[['N1 LIMIT','FIX',''],['PREV PAGE','NEXT PAGE',''],['1','2','3'],['4','5','6'],['7','8','9'],['.','0','+/-']].map((row,r)=>row.map(k=>k?`<button data-k="${k}" class="${/^[0-9.+]/.test(k)?'kn':'kf'}">${k.replace(' ','<br>')}</button>`:'<i></i>').join('')+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.slice(r*5,r*5+5).split('').concat(r==5?['Z','SP','DEL','/','CLR']:[]).slice(r==5?1:0,r==5?6:5).map(k=>`<button data-k="${k}" class="kl">${k}</button>`).join('')).join('')}</div>
+  <div class="cduAnn2"><span class="cduMsg">MSG</span><span>OFST</span><span>DSPY</span><span>FAIL</span></div>
  </div></div>
  ${PN('RADIO TUNING UNIT (RTU 1)','<div id="rtuScr"></div>'+['COM','NAV','ADF'].map(k=>MB('r'+k,k,k,()=>S.rtu.sel=k,'round')).join('')+MB('rATC','ATC','ATC',()=>S.rtu.sel='ATC','round')+MB('rXFR','XFR','XFR',rtuXfr,'round')+MB('rUTIL','UTIL','UTIL',rtuUtil,'round')+KB('rKn','TUNE',{v:()=>S.rtu.sel,d:rtuTune}))}
 </div></div>`;
@@ -173,7 +176,7 @@ function doCtl(d){
   if(id=='gear'||id=='flaps'){ if(d.v) leverSet(id,d.v); return; }
   if(!ct) return;
   if(ct.k=='sw'){ const p=ct.p, i=p.indexOf(sw(id)); const ni=clamp(i+(d.fx<.42?-1:1),0,p.length-1); if(ni!=i){ setC(id,p[ni]); swChange(id,p[i],p[ni]); sound('click'); } }
-  else if(ct.k=='tg'){ const p=ct.p, i=p.indexOf(sw(id)); const ni = p.length==2 ? 1-i : clamp(i+(d.fy<.5?1:-1),0,2); if(ni!=i){ setC(id,p[ni]); swChange(id,p[i],p[ni]); sound('click'); } }
+  else if(ct.k=='tg'){ const p=ct.p, i=p.indexOf(sw(id)); const ni = p.length==2 ? 1-i : clamp(i+((ct.h?d.fx<.5:d.fy<.5)?1:-1),0,2); if(ni!=i){ setC(id,p[ni]); swChange(id,p[i],p[ni]); sound('click'); } }
   else if(ct.k=='pb'){ const o=PBX[id]; if(o.act) o.act(); else setC(id,!pb(id)); pbChange(id); sound('click'); }
   else if(ct.k=='mb'){ ACT[id]&&ACT[id](d); }
   else if(ct.k=='kn'){ const k=KN[id]; if(d.z=='-') k.d(-1,d.shiftKey); else if(d.z=='+') k.d(1,d.shiftKey); else if(k.p) k.p(); }
@@ -416,7 +419,7 @@ function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
   // ----- Plafonnier (3 colonnes de panneaux, d'après le poster) -----
   let o=`<g data-hl="M560 14 H1040 V292 H560Z"><rect x="556" y="10" width="488" height="286" rx="8" fill="#101214" filter="url(#fSh)"/>`;
   const ovCols=[
-    [['TRANSFER',3,'k'],['HYDRAULIC',4,'k'],['APU · COM',3,'p'],['PRESS',4,'p'],['DC PWR · BATTERY',3,'t'],['AC PWR',4,'t'],['PASS SIGNS · ANN LT',4,'k']],
+    [['TRANSFER',3,'k'],['HYDRAULIC',4,'t'],['APU · COM',3,'p'],['PRESS',4,'p'],['DC PWR · BATTERY',3,'t'],['AC PWR',4,'t'],['PASS SIGNS · ANN LT',4,'t']],
     [['ENG FIRE',6,'p'],['FUEL',3,'t'],['ENG START',3,'k'],['APR · CONTROL',4,'t'],['EXTERNAL',10,'t']],
     [['COCKPIT VOICE RECORDER',2,'k'],['RAM AIR · PAX OXY',2,'p'],['BLEED AIR',7,'p'],['CONDITIONING',4,'t'],['ANTI ICE',8,'t'],['LIGHTING',4,'k']]];
   ovCols.forEach((col,ci)=>{ const x=564+ci*160, w=152; let y=16; const tot=col.reduce((a,p)=>a+(p[1]>5?1.6:1),0), u=(272-col.length*3)/tot;
@@ -641,7 +644,7 @@ function preset(k){
   S.dcp=Object.assign(S.dcp,{qnh:1013,std:false,nd:0,range:20,minOn:false,navSrc:'FMS'});
   S.spd={v1:0,vr:0,v2:0,v3:0};
   Object.assign(S.fcp,{hdg:300,alt:5000,crs1:300,crs2:300,spd:200,vs:0,lat:'',vert:'',latArm:'',vertArm:'',vertArm2:'',fd1:false,fd2:false,ap:false,cpl:'R'});
-  S.fms=Object.assign(S.fms,{page:'IDENT',sp:'',flt:'',dest:'',act:false,pend:false,crz:0,zfw:0,tflex:0,n1Sel:'',eoacc:0,mac:null,trim:null,v1:0,vr:0,v2:0,v1s:false,vrs:false,v2s:false,wi:1});
+  S.fms=Object.assign(S.fms,{page:'IDENT',sub:1,sp:'',msg:'',flt:'',dest:'',act:false,pend:false,crz:0,zfw:0,tflex:0,n1Sel:'',eoacc:0,mac:null,trim:null,v1:0,vr:0,v2:0,v1s:false,vrs:false,v2s:false,wi:1,ra:null,rm:null,rx:null,mwi:1,dirIdx:null,ctr:null,hold:null,holdM:null,hp:null,holdExit:false,fix:null,ci:null,res:1000,resOk:false,ta:5000,rwCond:'DRY',ai:'NO',vrefSel:false,nd:{cstr:true,wpt:true,vor:true,ndb:true,arpt:true}}); ROUTE=[];
   S.ecl={mode:'off',sel:0,list:null,idx:0,st:[],done:{},warn:''};
   S.xpdr={code:'2000',mode:'STBY',side:1}; S.gain=0; S.trBrake=false; S.scripted=false;
   S.ac=Object.assign(S.ac,{x:RWY.thr.x-0.9,y:RWY.thr.y-0.2,hdg:300,pitch:0,bank:0,v:0,gam:0,alt:RWY.elev,vs:0,gnd:true,alpha:0,iasRate:0,stall:false});
@@ -650,13 +653,13 @@ function preset(k){
   const runEng=()=>{ E.forEach(e=>Object.assign(e,{n2:58,n1:22,itt:470,ff:290,oilP:36,oilT:60,lit:true,run:true})); S.c.fuelLevL=S.c.fuelLevR='OPEN'; S.hyd=[3000,3000,3000]; };
   const lv = ['cold','apu','ready','engines','astart','lineup','parked','fl100'].indexOf(k);
   if(lv>=1 && k!='parked' && k!='fl100'){ on('battery','lNav','apuGen','noSmk','seatBelt','apuLcv','b10Iso'); S.c.serv='OFF'; S.c.apuPwr='ON'; S.c.emerLt='ARM'; S.c.packL=S.c.packR='ON'; S.apu={st:'avail',rpm:100,egt:470,t:0}; }
-  if(lv>=2 && k!='parked' && k!='fl100'){ S.fcp.fd1=S.fcp.fd2=true; Object.assign(S.fms,{flt:'MT860',dest:'LFST',act:true,crz:250,tflex:48,n1Sel:'FLX',eoacc:1600,zfw:15800,mac:24}); S.fms.trim=trimFromMac(24); fmsSpeeds(); ['v1','vr','v2'].forEach(v=>{S.fms[v+'s']=true;S.spd[v]=S.fms[v];});
+  if(lv>=2 && k!='parked' && k!='fl100'){ S.fcp.fd1=S.fcp.fd2=true; Object.assign(S.fms,{flt:'MT860',crz:250,tflex:48,n1Sel:'FLX',eoacc:1600,zfw:15800,mac:24,ci:30,resOk:true}); defaultRoute(); S.fms.trim=trimFromMac(24); fmsSpeeds(); ['v1','vr','v2'].forEach(v=>{S.fms[v+'s']=true;S.spd[v]=S.fms[v];});
     S.dcp.qnh=1005; S.fcp.alt=5000; S.fcp.hdg=310; S.elev=500; S.stab=S.fms.trim; S.c.seatBelt='OFF'; S.ecl.done.CKPT=1; }
   if(lv>=3 && k!='parked' && k!='fl100'){ S.doorOpen=false; on('h3A','fuelPL','fuelPR','lBeacon'); S.c.packL=S.c.packR='OFF'; runEng(); S.c.engSel=IGN; S.ecl.done.BSTART=1; S.page='ENG'; }
   if(lv>=4 && k!='parked' && k!='fl100'){ on('gen1','gen2','wshL','wshR','probL','probR','steering','seatBelt'); S.c.engSel='OFF'; S.c.packL=S.c.packR='ON'; S.c.flaps='2'; S.flapPos=20; S.xpdr.mode='AUTO'; S.page='STAT'; S.ecl.done.ASTART=1; }
   if(k=='lineup'){ on('lTaxi','lLandL','lLandR','lStrobe'); S.c.pbrake='OFF'; S.c.rdMode='WX'; S.tilt=5; S.toCfgOk=true; S.c.tcas='AUTO'; Object.assign(S.ac,{x:RWY.thr.x,y:RWY.thr.y}); S.ecl.done.TAXI=S.ecl.done.BTO=1; }
-  if(k=='parked'||k=='fl100'){ on('battery','lNav','noSmk','seatBelt','h3A','fuelPL','fuelPR','lBeacon','gen1','gen2','wshL','wshR','probL','probR','steering','b10L','b10R'); S.c.serv='OFF'; S.c.emerLt='ARM'; S.c.packL=S.c.packR='ON'; runEng(); S.doorOpen=false; S.xpdr={code:'5021',mode:'AUTO',side:1}; S.c.pbrake='OFF'; S.c.tcas='AUTO';
-    S.fcp.fd1=S.fcp.fd2=true; Object.assign(S.fms,{flt:'MT860',dest:'LFST',act:true,crz:250,zfw:15800}); S.fuel=[1500,1500]; S.elev=500; S.dcp.qnh=1012; }
+  if(k=='parked'||k=='fl100'){ S.c.emerLt='ARM'; on('battery','lNav','noSmk','seatBelt','h3A','fuelPL','fuelPR','lBeacon','gen1','gen2','wshL','wshR','probL','probR','steering','b10L','b10R'); S.c.serv='OFF'; S.c.emerLt='ARM'; S.c.packL=S.c.packR='ON'; runEng(); S.doorOpen=false; S.xpdr={code:'5021',mode:'AUTO',side:1}; S.c.pbrake='OFF'; S.c.tcas='AUTO';
+    S.fcp.fd1=S.fcp.fd2=true; Object.assign(S.fms,{flt:'MT860',crz:250,zfw:15800,ci:30,resOk:true}); defaultRoute(); S.fuel=[1500,1500]; S.elev=500; S.dcp.qnh=1012; }
   if(k=='parked'){ Object.assign(S.ac,{x:-0.3,y:0.2,hdg:120}); S.thr=[0,0]; }
   if(k=='fl100'){ on('lStrobe'); S.c.seatBelt='OFF'; Object.assign(S.ac,{x:ROUTE[3].p.x,y:ROUTE[3].p.y,hdg:54,alt:10000,gnd:false,v:250/KT/Math.sqrt(atmo(10000).sig)*KT/KT,pitch:2,gam:0}); S.ac.v=250*KT/Math.sqrt(atmo(10000).sig);
     S.gearLever='UP'; S.gearPos=0; S.thr=[.72,.72]; E.forEach(e=>{e.n2=58+.72*39;e.n1=22+(e.n2-58)/39*76;}); S.dcp.std=true; S.fcp.alt=10000; S.fcp.hdg=54; S.fcp.lat='NAV'; S.fms.wi=4; S.fcp.vert='ALT'; S.fcp.holdAlt=10000; S.fcp.ap=true; S.c.rdMode='WX'; S.c.flaps='0'; S.flap1F=false; }

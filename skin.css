@@ -331,3 +331,33 @@ body.ckView .view.on{height:100%}
 #eclZoom .ezh b{font:800 11.5px Manrope;letter-spacing:.12em;color:#7fe3ff}
 #eclZoom .ezh span{font:600 11px Manrope;color:#8a97a6}
 #eclZsvg{width:100%;display:block;background:#000;border-radius:6px;aspect-ratio:560/144}
+
+/* interrupteur 3 positions à levier horizontal (TRANSFER EICAS) */
+.tgh .tghr{display:flex;align-items:center;gap:6px}
+.tgh .tghr .tgl{min-height:0;font-size:9px}
+.tgh .tgb{transform:rotate(-90deg);margin:6px 0!important}
+.tgh>.tgl{margin-top:-2px}
+/* ===== CDU façon 737 ===== */
+#mcduScr{font:14px/19.5px "B612 Mono",monospace!important;min-height:286px!important;padding:6px 8px!important;letter-spacing:.02em}
+#mcduScr .c-s{font-size:11px}
+#mcduScr .c-t{color:#fff}
+#mcduScr .c-m{color:#ff5cf0}
+#mcduScr .c-msg{color:#fff;background:#ffffff1a}
+.cduAnn{display:flex;justify-content:flex-end;margin:6px 4px 2px}
+.cduAnn2{display:flex;gap:10px;justify-content:center;margin-top:8px}
+.cduExec,.cduAnn2 span{font:700 9px "B612 Mono",monospace;color:#3a3e43;background:#111;border:1px solid #000;border-radius:2px;padding:2px 8px;letter-spacing:.08em}
+.cduExec{display:inline-block;width:62px;text-align:center;height:6px;padding:0;font-size:0;background:#1a1c1e}
+.cduExec.on{background:#e8f6ff;box-shadow:0 0 8px #bfe8ff}
+.cduAnn2 .cduMsg.on{color:#fff;background:#3d2e00;box-shadow:0 0 6px #ffb000;color:#ffcf5a}
+.mk.mkF{grid-template-columns:repeat(6,1fr)!important;gap:5px!important}
+.mk.mkF i,.mkB i{display:block}
+.mkB{display:grid;grid-template-columns:repeat(3,1fr) 10px repeat(5,1fr);gap:5px;margin-top:6px}
+.mkB>*:nth-child(8n+4){grid-column:5}
+.mkB button{min-height:30px;border-radius:4px!important;font:700 11px/1.05 "B612 Mono",monospace!important}
+.mkB button.kn{border-radius:50%!important;aspect-ratio:1;min-height:0;font-size:13px!important;max-width:42px;justify-self:center;width:100%}
+.mkB button.kf{font-size:9px!important}
+.mkB button.kl{font-size:12.5px!important}
+.mk button.kx{background:linear-gradient(#6a7178,#4a5056)!important}
+.mkB button,.mk.mkF button{background:linear-gradient(180deg,#646b72,#454b51)!important;border:1px solid #0b0c0e!important;color:#fff!important;box-shadow:inset 0 1px 0 #ffffff33,0 2px 0 #0b0d0f,0 3px 4px #0008;text-shadow:0 -1px 0 #000a;cursor:pointer;padding:2px}
+.mkB button:active,.mk.mkF button:active{transform:translateY(2px)}
+.mkB button.kn{background:radial-gradient(circle at 45% 35%,#6a7178,#3a3f45 75%)!important}

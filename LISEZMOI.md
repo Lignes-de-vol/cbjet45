@@ -4,7 +4,8 @@ Outil de révision personnel et non officiel, construit d'après le mémento sta
 
 ## Contenu du dossier
 - `index.html` : la page de l'application
-- `data.js`, `sim.js`, `ui.js`, `disp.js`, `crew.js`, `fms.js` : simulateur, cockpit, leçons, jeux
+- `data.js`, `sim.js`, `ui.js`, `disp.js`, `crew.js`, `fms.js`, `skin.css` : simulateur, cockpit, leçons, jeux
+- `fmc.js` : FMC façon Boeing 737 (CDU complet, base de navigation d'entraînement)
 - `vd.js` : entraîneur « Vol développé » (PF / PM, l'ordinateur joue l'autre pilote)
 - `net.js` : « Session à deux » (code à 6 caractères, connexion directe entre les deux ordinateurs)
 - `sw.js`, `manifest.webmanifest`, `icon-*.png` : installation sur l'écran d'accueil et hors ligne

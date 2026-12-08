@@ -30,7 +30,7 @@ function setC(id,v){ S.c[id]=v; }
 const RWY = {thr:{x:0.85,y:-0.45},hdg:300,len:1.4,elev:7};
 function off(p,brg,d){ return {x:p.x+d*Math.sin(brg*D2R), y:p.y+d*Math.cos(brg*D2R)}; }
 const DER = off(RWY.thr,RWY.hdg,RWY.len);
-const ROUTE = (()=>{ const a=off(DER,305,1.5), b=off(a,20,2.0), c=off(b,54,4.1), d=off(c,54,20);
+let ROUTE = (()=>{ const a=off(DER,305,1.5), b=off(a,20,2.0), c=off(b,54,4.1), d=off(c,54,20);
   return [{n:'RW30R',p:RWY.thr,crs:300,d:0},{n:'(420)',p:a,crs:305,d:1.5},{n:'(INTC)',p:b,crs:20,d:2.0},{n:'MT136',p:c,crs:54,d:4.1},{n:'NG',p:d,crs:54,d:20}]; })();
 
 // ---- Atmosphère ----
@@ -154,11 +154,18 @@ function fdLogic(){
   return {bank:clamp(bank,-30,30), pitch:clamp(pitch,-10,20), on: !!(f.lat||f.vert)};
 }
 function navGuide(){
-  if(!S.fms.act || S.dcp.navSrc!='FMS') return null;
-  let w = ROUTE[S.fms.wi]; if(!w) return null;
-  const dx=w.p.x-S.ac.x, dy=w.p.y-S.ac.y, d=Math.hypot(dx,dy);
-  if(d<0.9 && S.fms.wi<ROUTE.length-1){ S.fms.wi++; return navGuide(); }
-  return {w, d, trk:wrap360(Math.atan2(dx,dy)/D2R)};
+  const f=S.fms; if(!f.act || S.dcp.navSrc!='FMS') return null;
+  const tgt=(p,n)=>{ const dx=p.x-S.ac.x, dy=p.y-S.ac.y; return {w:{n,p},d:Math.hypot(dx,dy),trk:wrap360(Math.atan2(dx,dy)/D2R)}; };
+  if(f.hp && f.hold){ const H=f.hp, g=tgt(H.pts[H.i],f.hold.fix);
+    if(g.d<0.9){ if(H.i==3 && f.holdExit){ f.hp=null; f.hold=null; f.holdExit=false; if(f.wi<ROUTE.length-1) f.wi++; return navGuide(); } H.i=(H.i+1)%4; return navGuide(); }
+    return g; }
+  const w=ROUTE[f.wi]; if(!w || w.disc) return null;
+  const g=tgt(w.p,w.n); g.w=w;
+  if(g.d<0.9){
+    if(f.hold && f.hold.fix==w.n && !f.hp){ const c=f.hold.crs, s=f.hold.dir=='L'?-1:1, Ld=f.hold.dist||f.hold.t*210/60, F=w.p, P1=off(off(F,c,0.6),c+90*s,3);
+      f.hp={i:0,pts:[P1,off(P1,c+180,Ld),off(F,c+180,Ld),F]}; return navGuide(); }
+    if(f.wi<ROUTE.length-1){ f.wi++; if(ROUTE[f.wi].disc && window.fmMsg) fmMsg('DISCONTINUITY'); return navGuide(); } }
+  return g;
 }
 
 // ---- Modèle de vol ----
@@ -242,6 +249,7 @@ function casTick(dt){
   if(Math.abs(S.fuel[0]-S.fuel[1])>250) add('FUEL IMBALANCE','a');
   if(S.fail.e2out && !E[1].lit && !S.ac.gnd) add('R ENG FLAME OUT','a');
   // STAT
+  if(sw('emerLt')=='ON') add('EMER LTS ON','w'); else if(sw('emerLt')=='OFF') add('EMER LTS OFF','w');
   if((sw('fuelPL')=='ON')) add('L FUEL PUMP ON','g');
   if((sw('fuelPR')=='ON')) add('R FUEL PUMP ON','g');
   if(S.ac.gnd && E[1].run && S.thr[1]<.05) add('R REV ARMED','g');
