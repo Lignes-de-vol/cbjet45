@@ -14,6 +14,7 @@ function A(spec){
   switch(k){
    case 'eng1Start': case 'eng2Start': { const i=k=='eng2Start'?1:0; return T(`appui ENG ${i+1}`,[k],()=>E[i].starter||E[i].lit,()=>{ if(!E[i].starter&&!E[i].lit) PBX[k].act(); }); }
    case 'mc': return T('reset MASTER CAUTION',['mc'],()=>!S.mcOn,()=>PBX.mc.act());
+   case 'mw': return T('reset MASTER WARNING',['mw'],()=>!S.mwOn,()=>PBX.mw.act());
    case 'chrono': return T('chronomètre (top)',['chrono'],()=>S.chrono.shown&&S.chrono.run,()=>{ if(S.chrono.shown&&!S.chrono.run) chronoBtn(); if(!S.chrono.shown) chronoBtn(); });
    case 'toga': return T('poussoirs TOGA',['toga'],()=>S.fcp.lat=='TOGA',()=>togaBtn());
    case 'ap': return T('AP engagé',['bAP'],()=>S.fcp.ap,()=>{ if(!S.fcp.ap) apBtn(); });
@@ -239,6 +240,7 @@ const VDP=[
    st('SOL',null,['gpuAv'],{n:'Attente du GPU.'}),
    st('PM',null,['gpu=1','gen1=OFF','packL=OFF','b10L=0','fuelLevL=CUTOFF'],{seq:1,n:'GPU sur ON, GEN 1 OFF, PACK L, BLEED L, arrêt du moteur 1.'}),
    st('PM',null,['fuelPL=OFF','fuelPR=OFF','lBeacon=OFF','seatBelt=OFF','h3A=OFF','steering=OFF']),
+   st('PM','WARNING, CAUTION, RESET',['mw','mc'],{w:()=>E[0].oilP<25&&E[1].oilP<25,wt:'Moteurs arrêtés : ENG OIL PRESS (rouge)',ff:()=>{ E[0].oilP=E[1].oilP=0; },n:'Acquitte MASTER WARNING (ENG OIL PRESS) et MASTER CAUTION.'}),
    st('PM','PARKING CHECK LIST'), {cl:'PARK',rd:'PF'} ]}
 ];
 
@@ -268,6 +270,7 @@ function eclOpen(id){ const L=CL.find(c=>c.id==id); S.ecl={mode:'list',sel:CL.in
 function sayText(s){ return typeof s.s=='function'?s.s():s.s; }
 
 VD.start=function(ph,opt={}){
+  if(VD.role=='BOTH' && !(window.NET&&NET.conn)) VD.demo=true;
   Object.assign(VD,{on:true,ph,i:0,t:0,entered:false,log:[],hints:0,t0:performance.now(),peak:[0,0],rev:false,warn:'',stickHold:null,env:null});
   const P=VDP[ph];
   if(!opt.keep){ vdPreset(P.pre); if(P.mod) P.mod(); }
@@ -458,7 +461,7 @@ function renderVD(){
   const B=$('#v-vd'), best=k=>PROG.vd&&PROG.vd[k];
   B.innerHTML=`<div class="card" style="border-top-color:#c026a8"><h3>Réglages <span class="pill p-b">Mémento chapitre 6</span></h3>
    <div class="vset">
-    <div><b>Votre rôle</b><div class="seg2" data-set="role"><button data-v="PF" class="${VD.role=='PF'?'on':''}">PF · place droite</button><button data-v="PM" class="${VD.role=='PM'?'on':''}">PM · place gauche</button></div></div>
+    <div><b>Votre rôle</b><div class="seg2" data-set="role"><button data-v="PF" class="${VD.role=='PF'?'on':''}">PF · place droite</button><button data-v="PM" class="${VD.role=='PM'?'on':''}">PM · place gauche</button><button data-v="BOTH" class="${VD.role=='BOTH'?'on':''}" title="L'ordinateur joue le PF et le PM : vous regardez et écoutez">Les deux · je regarde</button></div></div>
     <div><b>Niveau</b><div class="seg2" data-set="lvl"><button data-v="deb" class="${VD.lvl=='deb'?'on':''}">Débutant</button><button data-v="conf" class="${VD.lvl=='conf'?'on':''}">Confirmé</button></div></div>
     <div><b>Options</b><label class="chk"><input type="checkbox" data-opt="voice" ${VD.voice?'checked':''}> Voix de l'ordinateur</label><label class="chk"><input type="checkbox" data-opt="assist" ${VD.assist?'checked':''}> Trajectoire tenue par l'ordinateur quand je suis PF</label></div>
    </div>
@@ -469,7 +472,7 @@ function renderVD(){
       <div><b>Voix PM (homme)</b><select id="vVoiceM" class="vsel"></select> <button class="ibtn" data-vt="PM">▶ Tester</button></div>
       <div><b>Débit</b><input type="range" id="vRate" min="0.8" max="1.2" step="0.05" value="${VD.rate||1}" style="width:100%"><small>Plus lent ↔ plus rapide</small></div></div>
      <p class="note" style="font-size:13px">Voix les plus naturelles : <b>Microsoft Edge</b> (voix « Natural » : Ava, Jenny, Sonia / Andrew, Guy, Ryan), ou <b>Safari sur Mac / iPad</b> après avoir téléchargé une voix « Premium » ou « Améliorée » (Réglages > Accessibilité > Contenu énoncé > Voix). Les phrases en français (sol, PA) utilisent une voix française.</p>
-     <button class="ibtn pri" id="vDemo">▶ Lancer le vol complet</button> <button class="ibtn" id="vDemoPh">▶ Démontrer seulement une phase…</button></div>
+     <button class="ibtn pri" id="vDemo">▶ Lancer le vol complet</button> <button class="ibtn" id="vDemoTo">▶ Exemple : le décollage</button> <button class="ibtn" id="vDemoPh">▶ Démontrer seulement une phase…</button></div>
    <div class="lgrid">${VDP.map((p,i)=>{ const b=best(p.id+'_'+VD.role+'_'+VD.lvl); return `<button class="les ${b?'done':''}" data-ph="${i}"><b>${i+1}. ${esc(p.n)}${b?' ✓':''}</b><span>${esc(p.s)}${b?` · record ${b.h} aide${b.h>1?'s':''}, ${Math.floor(b.s/60)}'${pad(b.s%60,2)}`:''}</span></button>`; }).join('')}</div>
    <p class="note">Les annonces et la répartition PF/PM suivent les tableaux du mémento (PM en place gauche, PF en place droite ; CDB à gauche et OPL à droite au roulage et au parking). Les réponses du sol et la phraséologie ATC sont des exemples. L'approche ILS est scénarisée (l'avion suit la trajectoire tout seul) ; la remise de gaz repasse sur le modèle de vol au TOGA.</p>`;
   B.querySelectorAll('[data-set] button').forEach(b=>b.onclick=()=>{ VD[b.parentElement.dataset.set]=b.dataset.v; try{localStorage.setItem('cbjVD',JSON.stringify({role:VD.role,lvl:VD.lvl,voice:VD.voice,assist:VD.assist}));}catch(e){} renderVD(); });
@@ -479,8 +482,9 @@ function renderVD(){
   $('#vVoiceF').onchange=e=>{ VD.voiceF=e.target.value; sv(); }; $('#vVoiceM').onchange=e=>{ VD.voiceM=e.target.value; sv(); }; $('#vRate').oninput=e=>{ VD.rate=+e.target.value; sv(); };
   B.querySelectorAll('[data-vt]').forEach(b=>b.onclick=()=>{ VD.voice=true; speechSynthesis.cancel(); speak(b.dataset.vt=='PF'?'Set takeoff thrust. Gear up. Flaps one.':'Takeoff thrust set. Positive climb. V one.',b.dataset.vt); });
   $('#vDemo').onclick=()=>{ audioInit(); VD.voice=true; VD.demo=true; VD.demoOne=false; VD.start(0); };
+  $('#vDemoTo').onclick=()=>{ const i=VDP.findIndex(p=>/^(bz_)?to$/.test(p.id)); if(i<0) return; audioInit(); VD.voice=true; VD.demo=true; VD.start(i); VD.demoOne=true; };
   $('#vDemoPh').onclick=()=>{ VD.pickDemo=!VD.pickDemo; toast(VD.pickDemo?'Cliquez maintenant sur la phase à démontrer':'Choix annulé'); };
-  B.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{ if(VD.pickDemo){ VD.pickDemo=false; audioInit(); VD.voice=true; VD.demo=true; VD.start(+b.dataset.ph); VD.demoOne=true; return; } VD.demo=false; audioInit(); if(TTS.ok){ try{ speechSynthesis.speak(new SpeechSynthesisUtterance('')); }catch(e){} } VD.start(+b.dataset.ph); });
+  B.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{ if(VD.role=='BOTH'){ audioInit(); VD.voice=true; VD.demo=true; VD.start(+b.dataset.ph); VD.demoOne=true; return; } if(VD.pickDemo){ VD.pickDemo=false; audioInit(); VD.voice=true; VD.demo=true; VD.start(+b.dataset.ph); VD.demoOne=true; return; } VD.demo=false; audioInit(); if(TTS.ok){ try{ speechSynthesis.speak(new SpeechSynthesisUtterance('')); }catch(e){} } VD.start(+b.dataset.ph); });
 }
 try{ Object.assign(VD,JSON.parse(localStorage.getItem('cbjVD')||'{}')); }catch(e){}
 function fillVoices(){ const V=(()=>{ try{ return speechSynthesis.getVoices(); }catch(e){ return []; } })().filter(x=>/^en/i.test(x.lang)); const F=$('#vVoiceF'), M=$('#vVoiceM'); if(!F||!M) return;

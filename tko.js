@@ -42,13 +42,14 @@ RP.apply=function(dt){ const [ias,agl,pitch]=rpInterp(RP.t), a=S.ac, prevAlt=a.a
   if(a.gnd && ias<1){ a.v=0; a.gs=0; } };
 RP.tick=function(dt){ if(!RP.on) return; const d=RP.playing?dt*RP.rate:0; if(RP.playing){ RP.t=Math.min(TKEND,RP.t+d); }
   while(RP.ev<TKE.length && TKE[RP.ev].t<=RP.t){ TKE[RP.ev].f(); RP.ev++; }
-  while(RP.cue<TKC.length && TKC[RP.cue][0]<=RP.t){ const c=TKC[RP.cue]; if(c[2] && RP.bot && c[1]!=RP.role && !(window.NET&&NET.conn)) speak(c[2],c[1]); RP.cue++; RP.dirty=true; }
+  while(RP.cue<TKC.length && TKC[RP.cue][0]<=RP.t){ const c=TKC[RP.cue]; if(c[2] && (RP.role=='both' || (RP.bot && c[1]!=RP.role)) && !(window.NET&&NET.conn)) speak(c[2],c[1]); RP.cue++; RP.dirty=true; }
   RP.apply(d); if(RP.t>=TKEND && RP.playing){ RP.playing=false; RP.dirty=true; toast('Fin du décollage'); } };
 // commandes (l'hôte d'une session à deux pilote le rejeu, l'invité envoie ses demandes)
 function rpCmd(k,v){
   if(window.NET&&NET.guest){ NET.send({t:'rp',k,v}); return; }
   if(k=='play'){ audioInit(); if(!RP.on) RP.reset(); if(RP.t>=TKEND) RP.reset(); RP.playing=!RP.playing; }
   if(k=='restart'){ RP.reset(); RP.playing=true; }
+  if(k=='example'){ audioInit(); RP.role='both'; RP.cues='all'; rpSave(); VD.voice=true; try{speechSynthesis.cancel();}catch(e){} RP.reset(); RP.playing=true; renderTko(); }
   if(k=='stop'){ RP.on=false; RP.playing=false; S.scripted=false; try{speechSynthesis.cancel();}catch(e){} }
   if(k=='rate'){ RP.rate=+v; rpSave(); }
   if(k=='seek'){ const t=+v; RP.reset(); RP.on=true; const st=1/30; const save=RP.bot; RP.bot=false; while(RP.t<t){ RP.t=Math.min(t,RP.t+st); RP.tick(0); RP.apply(st); } RP.bot=save; for(let k=0;k<200;k++) engTick(0.05); }
@@ -59,10 +60,11 @@ function renderTko(){
   B.innerHTML=`<div class="tkWrap">
    <div class="tkScr"><div class="tkS"><canvas id="tkPfd" width="520" height="520"></canvas><span>PFD</span></div><div class="tkS"><canvas id="tkNd" width="520" height="520"></canvas><span>ND</span></div><div class="tkE"><svg id="tkEic" viewBox="0 0 900 460"></svg></div></div>
    <div class="tkSide">
+    <button class="ibtn tkEx" data-rp="example">▶ Exemple : l'ordinateur joue le PF (voix féminine) et le PM (voix masculine)</button>
     <div class="tkCtl"><button class="ibtn pri" data-rp="play" id="tkPlay">▶ Lecture</button><button class="ibtn" data-rp="restart">↺ Recommencer</button><button class="ibtn" data-rp="stop">■</button>
       <select id="tkRate" aria-label="Vitesse">${[0.5,0.75,1,1.25].map(r=>`<option value="${r}" ${RP.rate==r?'selected':''}>×${r}</option>`).join('')}</select></div>
     <input type="range" id="tkSeek" min="0" max="${TKEND}" step="1" value="0" aria-label="Position"><div class="tkTime"><span id="tkT">0:00</span><span>${Math.floor(TKEND/60)}:${pad(TKEND%60,2)}</span></div>
-    <div class="tkOpt"><b>Mon rôle</b><div class="seg2" id="tkRole"><button data-v="PF">PF</button><button data-v="PM">PM</button></div>
+    <div class="tkOpt"><b>Mon rôle</b><div class="seg2" id="tkRole"><button data-v="PF">PF</button><button data-v="PM">PM</button><button data-v="both">Les deux (exemple)</button></div>
      <b>Annonces affichées</b><div class="seg2" id="tkCues"><button data-v="all">Toutes</button><button data-v="mine">Masquer les miennes</button><button data-v="none">Aucune</button></div>
      <label class="chk"><input type="checkbox" id="tkBot" ${RP.bot?'checked':''}> L'ordinateur dit les annonces de l'autre rôle (seul)</label></div>
     <div class="tkList" id="tkList"></div>
@@ -80,7 +82,7 @@ function rpRender(full){
   const t=RP.t, mm=Math.floor(t/60), ss=Math.floor(t%60); $('#tkT').textContent=mm+':'+pad(ss,2); const sk=$('#tkSeek'); if(sk&&document.activeElement!==sk) sk.value=Math.floor(t);
   $('#tkPlay').textContent=RP.playing?'❚❚ Pause':'▶ Lecture';
   const next=TKC.findIndex(c=>c[0]>t), cur=next<0?TKC.length-1:next-1;
-  L.innerHTML=TKC.map((c,i)=>{ const mine=c[1]==RP.role, past=i<=cur, hide=(RP.cues=='none')||(RP.cues=='mine'&&mine);
+  L.innerHTML=TKC.map((c,i)=>{ const mine=RP.role!='both'&&c[1]==RP.role, past=i<=cur, hide=(RP.cues=='none')||(RP.cues=='mine'&&mine);
     const txt=c[2]?(hide&&!past?'— annonce à faire —':'« '+esc(c[2])+' »'):'<i>action</i>';
     return `<div class="tkC ${mine?'me':''} ${past?'past':''} ${i==cur?'now':''} ${i==next?'next':''}"><b>${c[1]}</b><span>${txt}${c[3]&&(!hide||past)?'<small>'+esc(c[3])+'</small>':''}</span><em>${Math.floor(c[0]/60)}:${pad(Math.floor(c[0]%60),2)}</em></div>`; }).join('');
   const el=L.querySelector('.now')||L.querySelector('.next'); if(el&&RP.playing) el.scrollIntoView({block:'center',behavior:'smooth'});

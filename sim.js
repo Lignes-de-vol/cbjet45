@@ -234,22 +234,29 @@ function casTick(dt){
   if(S.noToCfgT>0) add('NO T/O CONFIG','r');
   if(S.ac.ias>S.ac.vmax+4 && !S.ac.gnd) add('OVERSPEED','r');
   if(S.ac.stall && !S.ac.gnd) add('STALL','r');
-  if(S.doorOpen) add('PASSENGER DOOR','a');
-  if(E[1].oilP<25) add('R ENG OIL PRESS','a');
-  if(E[0].oilP<25) add('L ENG OIL PRESS','a');
+  // listes reproduites d'après les vidéos du simulateur MAT-FC (ordre et couleurs de l'EICAS)
+  const ac=P.ac, hydOk=S.hyd[0]>1500||S.hyd[1]>1500||S.hyd[2]>1500, engRun=E[0].run||E[1].run;
+  if(S.doorOpen) add('PASSENGER DOOR','r');
+  if(E[0].oilP<25) add('L ENG OIL PRESS','r');
+  if(E[1].oilP<25) add('R ENG OIL PRESS','r');
+  if(S.apu.st=='avail' && sw('apuGen')=='OFF') add('APU GEN OFF','a');
+  if(E[0].run && sw('gen1')=='OFF') add('GEN 1 OFF','a');
+  if(E[1].run && sw('gen2')=='OFF') add('GEN 2 OFF','a');
+  if(S.fail.gen1 && E[0].run) add('GEN 1 FAIL','a');
+  if(S.doorOpen) { add('CARGO DOOR','a'); add('SERVICE DOOR','a'); }
+  if(!ac){ add('EFIS COMP MON','a'); add('TCAS FAIL','a'); add('RA FAIL','a'); add('STALL FAIL','a'); add('STAB TRIM','a'); add('RUDDER TRIM','a'); }
+  if(!hydOk){ add('SPLRS FAIL','a'); add('FLAPS FAIL','a'); }
+  if(!ac){ add('FAC 2 FAIL','a'); add('FAC 1 FAIL','a'); add('ELAC 2 FAIL','a'); add('ELAC 1 FAIL','a'); add('DIRECT LAW','a'); }
   if(S.hyd[1]<1500) add('OB BRAKE PRESS','a');
   if(S.hyd[1]<1500) add('HYD 2 LO PRESS','a');
   if(S.hyd[2]<1500) add('IB BRAKE PRESS','a');
   if(S.hyd[2]<1500) add('HYD 3 LO PRESS','a');
   if(S.hyd[0]<1500) add('HYD 1 LO PRESS','a');
-  if(E[0].run && sw('gen1')=='OFF') add('GEN 1 OFF','a');
-  if(E[1].run && sw('gen2')=='OFF') add('GEN 2 OFF','a');
-  if(S.fail.gen1 && E[0].run) add('GEN 1 FAIL','a');
   if(E[0].hot||E[1].hot) add((E[0].hot?'L':'R')+' ENG HOT START','a');
   if(Math.abs(S.fuel[0]-S.fuel[1])>250) add('FUEL IMBALANCE','a');
   if(S.fail.e2out && !E[1].lit && !S.ac.gnd) add('R ENG FLAME OUT','a');
-  // STAT
-  if(sw('emerLt')=='ON') add('EMER LTS ON','w'); else if(sw('emerLt')=='OFF') add('EMER LTS OFF','w');
+  // STAT (blanc ; vert pour les états normaux)
+  if(sw('steering')!='ON') add('STEERING OFF','g');
   if((sw('fuelPL')=='ON')) add('L FUEL PUMP ON','g');
   if((sw('fuelPR')=='ON')) add('R FUEL PUMP ON','g');
   if(S.ac.gnd && E[1].run && S.thr[1]<.05) add('R REV ARMED','g');
@@ -257,12 +264,20 @@ function casTick(dt){
   if(S.toCfgT>0) add('T/O CONFIG OK','g');
   if(sw('apr')=='ARM') add('APR ARMED','g');
   if(S.apu.st=='bite') add('APU IN BITE','w');
-  if(S.apu.st=='avail' && sw('apuGen')=='OFF') add('APU GEN OFF','w');
-  if(!P.ac || P.shed) { add('AC UTIL 2 OFF','w'); add('AC UTIL 1 OFF','w'); }
+  if(S.apu.st=='start') add('APU START','w');
+  if(sw('emerLt')=='ON') add('EMER LTS ON','w');
+  if(!ac){ add('FD 2 FAIL','w'); add('FD 1 FAIL','w'); add('GPWS FAIL','w'); }
+  if(!(E[1].run&&pb('b14R'))) add('R 14TH SOV CLSD','w');
+  if(!(E[0].run&&pb('b14L'))) add('L 14TH SOV CLSD','w');
   if(!S.air.pkR) add('R PACK OFF','w');
   if(!S.air.pkL) add('L PACK OFF','w');
+  if(!(E[1].run&&pb('b10R'))) add('R 10TH SOV CLSD','w');
+  if(!(E[0].run&&pb('b10L'))) add('L 10TH SOV CLSD','w');
+  if(!ac){ add('BTMS FAIL','w'); add('FUEL CH2 FAIL','w'); }
+  if(!ac || P.shed) { add('AC UTIL 2 OFF','w'); add('AC UTIL 1 OFF','w'); }
+  if(!ac){ add('MFC 1 INOP','w'); add('FDR FAIL','w'); }
+  if(sw('seatBelt')=='ON') add('SEAT BELT','w');
   if(sw('noSmk')=='ON') add('NO SMOKING','w');
-  if(sw('seatBelt')=='ON') add('SEATS BELTS','w');
   S.msgs=M;
   const A=new Set(M.filter(m=>m.c=='a').map(m=>m.t)), R=new Set(M.filter(m=>m.c=='r').map(m=>m.t));
   if(!S.suppress){

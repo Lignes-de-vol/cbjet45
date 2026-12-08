@@ -306,7 +306,11 @@ function refreshPanels(){
       const bl = test || (dc && (g.b || !!o.off));
       c.b.className='b '+(bl?(g.cls||LIT_ON[bt]||'w'):'');
       if(o.off && !g.b && dc && !test) c.b.className='b w';
-      c.t.className='t '+((test||(dc&&g.t))?(g.tcls||g.cls||(o.top=='AVAIL'?'g':o.top=='FIRE'?'r':'a')):''); }
+      c.t.className='t '+((test||(dc&&g.t))?(g.tcls||g.cls||(o.top=='AVAIL'?'g':o.top=='FIRE'?'r':'a')):'');
+      // rétroéclairage façon MAT-FC (vidéos) : voyants de position (OPEN / CLSD…) éclairés dès que l'avion est alimenté en courant alternatif
+      if(c.ovh===undefined) c.ovh=!!c.el.closest('#v-ovh');
+      if(c.ovh){ const lit = test || (o.off ? (P.ac && !(c.id=='b14Iso'&&!g.b)) : (dc && (g.b||g.t) && !['c'].includes(g.cls))) || (c.id=='apuStart'&&dc&&S.apu.st=='start');
+        if(c.bk!==lit){ c.bk=lit; c.el.classList.toggle('bk',lit); } } }
     else if(ct.k=='kn'){ c.val.textContent=KN[c.id].v(); }
   }
   $$('[data-id="flaps"] button').forEach(b=>b.classList.toggle('on',b.dataset.v==sw('flaps')));
@@ -375,8 +379,28 @@ document.addEventListener('click',e=>{ if(e.target.closest('.ctl,button,input,a,
 (function(){ let d=null; document.addEventListener('pointerdown',e=>{ const b=e.target.closest('.bay.zoomed'); if(!b||e.target.closest('.ctl,button,input,.mcdu,.stick,[data-g]')) return; d={b,x:e.clientX,y:e.clientY,l:b.scrollLeft,t:b.scrollTop,m:false}; });
   document.addEventListener('pointermove',e=>{ if(!d) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(Math.abs(dx)+Math.abs(dy)>4){ d.m=true; d.b.classList.add('drag'); } if(d.m){ d.b.scrollLeft=d.l-dx; d.b.scrollTop=d.t-dy; } });
   document.addEventListener('pointerup',()=>{ if(d&&d.m){ d.b.classList.remove('drag'); const b=d.b; b.addEventListener('click',ev=>ev.stopPropagation(),{capture:true,once:true}); } d=null; }); })();
-// Ctrl + molette = zoom (comme sur une carte)
-document.addEventListener('wheel',e=>{ const b=e.target.closest('.bay'); if(!b||!e.ctrlKey) return; e.preventDefault(); const v=b.dataset.zv, f=zFit(v), cur=ZS[v]==null?f:ZS[v]; setZoom(v,cur*(e.deltaY<0?1.12:1/1.12)); },{passive:false});
+// zoom des zones
+// molette = zoom (centré sur la souris) sur les zones du cockpit ; sur un bouton rotatif, la molette le tourne
+document.addEventListener('wheel',e=>{ if(e.target.closest('.kn')) return; const b=e.target.closest('.bay'); if(!b) return; e.preventDefault();
+  const v=b.dataset.zv, f=zFit(v), old=ZS[v]==null?f:ZS[v], k=Math.exp(-clamp(e.deltaY,-120,120)*0.0018), br=b.getBoundingClientRect(), mx=e.clientX-br.left, my=e.clientY-br.top;
+  const px=(b.scrollLeft+mx)/old, py=(b.scrollTop+my)/old; setZoom(v,old*k,false); const nz=ZS[v]==null?f:ZS[v];
+  b.scrollLeft=px*nz-mx; b.scrollTop=py*nz-my; },{passive:false});
+// vue d'ensemble : molette = zoom sur le cockpit entier, glisser pour se déplacer, double-clic ou Échap pour revenir
+const HZ={s:1,tx:0,ty:0};
+function hzApply(){ const g=$('#ckSvg'); if(!g) return; const z=HZ.s>1.001;
+  for(const e of [g,...$$('.ckpt .ckLive')]){ const L=e===g?0:e.offsetLeft, T=e===g?0:e.offsetTop; e.style.transformOrigin='0 0';
+    e.style.transform=z?`translate(${HZ.tx+(HZ.s-1)*L}px,${HZ.ty+(HZ.s-1)*T}px) scale(${HZ.s})`:''; }
+  const c=$('.ckpt'); if(c) c.classList.toggle('hz',z); }
+function hzReset(){ HZ.s=1; HZ.tx=HZ.ty=0; hzApply(); }
+function hzClamp(){ const c=$('.ckpt'); if(!c) return; const W=c.clientWidth, H=c.clientHeight; HZ.tx=clamp(HZ.tx,W-W*HZ.s,0); HZ.ty=clamp(HZ.ty,H-H*HZ.s,0); }
+document.addEventListener('wheel',e=>{ const c=e.target.closest('.ckpt'); if(!c||curView!='home') return; e.preventDefault();
+  const r=c.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top, ns=clamp(HZ.s*Math.exp(-clamp(e.deltaY,-120,120)*0.0018),1,4);
+  const px=(mx-HZ.tx)/HZ.s, py=(my-HZ.ty)/HZ.s; HZ.s=ns; HZ.tx=mx-px*ns; HZ.ty=my-py*ns; if(ns<=1.001){ HZ.tx=HZ.ty=0; } hzClamp(); hzApply(); },{passive:false});
+(function(){ let d=null; document.addEventListener('pointerdown',e=>{ const c=e.target.closest('.ckpt'); if(!c||HZ.s<=1.001||e.button!==0) return; d={x:e.clientX,y:e.clientY,tx:HZ.tx,ty:HZ.ty,m:false}; });
+  document.addEventListener('pointermove',e=>{ if(!d) return; const dx=e.clientX-d.x, dy=e.clientY-d.y; if(Math.abs(dx)+Math.abs(dy)>4) d.m=true; if(d.m){ HZ.tx=d.tx+dx; HZ.ty=d.ty+dy; hzClamp(); hzApply(); } });
+  document.addEventListener('pointerup',()=>{ if(d&&d.m){ const c=$('.ckpt'); c.addEventListener('click',ev=>ev.stopPropagation(),{capture:true,once:true}); } d=null; });
+  document.addEventListener('dblclick',e=>{ if(e.target.closest('.ckpt')) hzReset(); });
+  document.addEventListener('keydown',e=>{ if(e.key=='Escape'&&curView=='home'&&HZ.s>1.001){ hzReset(); } }); })();
 addEventListener('resize',()=>{ if(ZONES.includes(curView)) applyZoom(curView); });
 $('#nav').addEventListener('click',e=>{ const b=e.target.closest('.nv'); if(b){ showView(b.dataset.v); $('#mid').scrollTop=0; } });
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-go]'); if(b){ showView(b.dataset.go); $('#mid').scrollTop=0; } });
@@ -504,7 +528,7 @@ function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
     s+=`<g class="z zs" data-g="${gk}" tabindex="0" role="button" aria-label="${t}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent"/><rect class="hl" x="${x}" y="${y}" width="${w}" height="${h}"/></g>`;
   $('#ckSvg').setAttribute('viewBox','0 0 1600 1000');
   $('#ckSvg').innerHTML=s;
-  const tip=document.createElement('div'); tip.className='cktip'; tip.textContent='Cliquez sur une zone pour l\'agrandir · Échap pour revenir au cockpit entier'; $('#ckSvg').parentElement.appendChild(tip);
+  const tip=document.createElement('div'); tip.className='cktip'; tip.textContent='Molette : zoom · cliquez sur une zone pour l\'agrandir · Échap : cockpit entier'; $('#ckSvg').parentElement.appendChild(tip);
   // écrans en direct superposés au dessin
   const wrap=$('#ckSvg').parentElement; wrap.classList.add('ckwrap');
   const add=(id,x,y,w,h,tag='canvas')=>{ const e=document.createElement(tag=='svg'?'div':'canvas'); e.className='ckLive'; e.id=id; Object.assign(e.style,{left:(x/16)+'%',top:(y/10)+'%',width:(w/16)+'%',height:(h/10)+'%'});
@@ -776,7 +800,7 @@ function frameScreen(key){ $$('.zfr').forEach(e=>e.remove()); if(!key) return; c
   const bar=document.createElement('div'); bar.id='topbar';
   bar.innerHTML=`<button id="navTog" class="tbIcon" title="Afficher / masquer le menu (M)">☰</button>
    <nav id="crumbs" aria-label="Zones du cockpit">${[['home','Cockpit'],['ovh','Plafonnier'],['main','Planche'],['ped','Pupitre'],['fly','Pilotage']].map(([v,t])=>`<button data-go="${v}">${t}</button>`).join('')}</nav>
-   <div class="zbar" id="zoomTb" aria-label="Zoom de la zone"><button data-zm="fit" title="Voir toute la zone (Échap)">⤢</button><button data-zm="-" title="Réduire (Ctrl + molette)">−</button><span>100 %</span><button data-zm="+" title="Agrandir (Ctrl + molette)">+</button></div>
+   <div class="zbar" id="zoomTb" aria-label="Zoom de la zone"><button data-zm="fit" title="Voir toute la zone (Échap)">⤢</button><button data-zm="-" title="Réduire (molette)">−</button><span>100 %</span><button data-zm="+" title="Agrandir (molette)">+</button></div>
    <div id="tbTitle"></div><div class="tbSp"></div><div id="netBar"></div>`;
   center.appendChild(bar);
   const tools=top.querySelector('.tools'); bar.appendChild(tools);
@@ -802,12 +826,12 @@ const _sv=showView; showView=function(v){ _sv(v); const ck=v=='home'||ZONES.incl
   const zt=$('#zoomTb'); zt.dataset.zv=v; zt.style.display=ZONES.includes(v)?'':'none'; if(v=='home') sizeHome(); };
 function sizeHome(){ const m=$('#mid'), c=$('.ckpt'), vh=$('#v-home'); if(!m||!c) return;
   const ck=document.body.classList.contains('ckView')&&vh&&vh.clientHeight>50, W=ck?vh.clientWidth:m.clientWidth, H=ck?vh.clientHeight:m.clientHeight;
-  const w=Math.floor(Math.min(W-28,(H-16)*1.6)); if(c._w!==w){ c._w=w; c.style.width=Math.max(320,w)+'px'; } }
+  const w=Math.floor(Math.min(W-28,(H-16)*1.6)); if(c._w!==w){ c._w=w; c.style.width=Math.max(320,w)+'px'; if(typeof HZ!='undefined'&&HZ.s>1.001) hzReset(); } }
 addEventListener('resize',()=>{ if(curView=='home') sizeHome(); });
 showView(curView);
 
 // ---------- Check-list électronique agrandie (dès qu'une C/L est ouverte) ----------
-(function(){ const card=document.createElement('div'); card.id='eclZoom'; card.innerHTML='<div class="ezh"><b>CHECK-LIST ÉLECTRONIQUE</b><span>VALID : valider · SKIP : sauter · △▽ : naviguer · C/L : menu</span></div><svg id="eclZsvg" viewBox="0 316 560 144" preserveAspectRatio="xMidYMid meet"></svg>';
+(function(){ const card=document.createElement('div'); card.id='eclZoom'; card.innerHTML='<div class="ezh"><b>CHECK-LIST ÉLECTRONIQUE</b><span>VALID : valider · SKIP : sauter · △▽ : naviguer · C/L : menu</span></div><svg id="eclZsvg" viewBox="0 290 450 170" preserveAspectRatio="xMidYMid meet"></svg>';
   const sc=$('#right .scrCard'); sc.parentElement.insertBefore(card,sc.nextSibling); })();
 let _eclT=0;
 function eclZoomTick(){ const c=$('#eclZoom'); if(!c) return; const on=S.ecl.mode!='off'&&P.dc;
@@ -830,7 +854,7 @@ function eclZoomTick(){ const c=$('#eclZoom'); if(!c) return; const on=S.ecl.mod
      <span></span><button class="sp" data-go="ped">PEDESTAL</button><span></span></div>
    <div class="sel2"><div class="eclk">${[['ESC','kESC'],['UP','kUP'],['C/L','kCL'],['DN','kDN'],['SKIP','kSKIP'],['VALID','kVALID']].map(([t,i])=>`<button data-ecl="${i}">${t}</button>`).join('')}</div>
    <div class="pwr"><label>PWR</label><input type="range" min="0" max="1" step="0.01" data-pw="0" aria-label="Manette 1"><input type="range" min="0" max="1" step="0.01" data-pw="1" aria-label="Manette 2"><button data-pk="1" title="Frein de parc">PARK<br>BRK</button></div></div>
-   <div class="look"><span>Aspect</span><button data-look="real">Réaliste</button><button data-look="school">École</button></div>`;
+   <div class="look"><span>Aspect</span><button data-look="school" title="Comme le simulateur de MAT-FC (vidéos)">MAT-FC</button><button data-look="real" title="Habillage avionique sombre">Avionique</button></div>`;
   mid.prepend(sel); mid.prepend(band);
   // acquittement WARNING / CAUTION, touches ECL, manettes, frein de parc (passent par route() : marche aussi en session à deux)
   sel.addEventListener('click',e=>{ const a=e.target.closest('[data-ack]'), k=e.target.closest('[data-ecl]'), pk=e.target.closest('[data-pk]'), lk=e.target.closest('[data-look]');
@@ -840,8 +864,8 @@ function eclZoomTick(){ const c=$('#eclZoom'); if(!c) return; const on=S.ecl.mod
     if(lk){ setLook(lk.dataset.look); } });
   sel.addEventListener('input',e=>{ const r=e.target.closest('[data-pw]'); if(!r) return; S.thr[+r.dataset.pw]=+r.value; if(window.NET) NET.dirtyThr=true; if(window.VD) VD.onUser('thr'); });
 })();
-let LOOK='real'; try{ LOOK=localStorage.getItem('cbjLook')||'real'; }catch(e){}
-function setLook(l){ LOOK=l; document.body.classList.toggle('school',l=='school'); $$('[data-look]').forEach(b=>b.classList.toggle('on',b.dataset.look==l)); try{localStorage.setItem('cbjLook',l);}catch(e){} }
+let LOOK='school'; try{ LOOK=localStorage.getItem('cbjLook2')||'school'; }catch(e){}
+function setLook(l){ LOOK=l; document.body.classList.toggle('school',l=='school'); $$('[data-look]').forEach(b=>b.classList.toggle('on',b.dataset.look==l)); try{localStorage.setItem('cbjLook2',l);}catch(e){} }
 setLook(LOOK);
 // place les écrans dans le bandeau (cockpit) ou dans la colonne de droite (autres pages)
 const SCR={pfd:$('.scr[data-g="PFD"]'),nd:$('.scr[data-g="ND"]'),eic:$('.scr[data-g="EICAS"]')}, SCRHOME={pfd:SCR.pfd.parentElement,nd:SCR.nd.parentElement,eic:SCR.eic.parentElement};

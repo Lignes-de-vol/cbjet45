@@ -26,7 +26,7 @@ NET.join=async function(code){
   p.on('call',NET.onCall);
 };
 NET.bind=function(c){
-  c.on('open',()=>{ NET.conn=c; netStatus('Connecté'); toast('Binôme connecté ✓');
+  c.on('open',()=>{ NET.conn=c; if(VD.role=='BOTH') VD.role='PF'; netStatus('Connecté'); toast('Binôme connecté ✓');
     if(NET.guest){ c.send({t:'role',r:VD.role}); curLes=null; highlight([]); renderLesBar(); }
     else { c.send({t:'hello',role:VD.role}); NET.push(true); } });
   c.on('data',NET.onData);

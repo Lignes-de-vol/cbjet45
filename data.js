@@ -27,7 +27,7 @@ apuGen:{t:"AC PWR — APU GEN",d:"Génératrice de l'APU (30 kVA). Les transfert
 gen2:{t:"AC PWR — GEN 2",d:"Génératrice 30 kVA du moteur 2. Message ambre « GEN 2 OFF » si moteur tournant et génératrice non connectée.",u:"AFTER START : GEN 1 & 2 ON (PF). PARKING : GEN 2 OFF en premier.",w:"PF"},
 gpu:{t:"AC PWR — GPU",d:"Branche le groupe de parc sur le réseau AC. AVAIL s'allume quand le GPU est raccordé à l'avion (voir panneau Instructeur).",u:"ENERGIZING : si GPU disponible, le connecter et démarrer l'APU plus tard. PARKING : GPU sur ON dès qu'il est disponible.",w:"CDB"},
 noSmk:{t:"PASS SIGNS — NO SMKG",d:"Signal « défense de fumer » en cabine. Message blanc NO SMOKING sur la page STAT.",u:"ENERGIZING / SECURING : NO SMOKING & FASTEN SEAT BELTS ON.",w:"CDB"},
-seatBelt:{t:"PASS SIGNS — SEAT BELT",d:"Signal « attachez vos ceintures ». Message SEATS BELTS sur STAT.",u:"Cabine prête : OFF (CDB). AFTER START : ON. CLIMB (FL100) : OFF. DESCENT (FL100) : ON. PARKING : OFF.",w:"PM / CDB"},
+seatBelt:{t:"PASS SIGNS — SEAT BELT",d:"Signal « attachez vos ceintures ». Message SEAT BELT sur STAT.",u:"Cabine prête : OFF (CDB). AFTER START : ON. CLIMB (FL100) : OFF. DESCENT (FL100) : ON. PARKING : OFF.",w:"PM / CDB"},
 emerLt:{t:"PASS SIGNS — EMER",d:"Éclairage de secours cabine : OFF / ARM / ON.",u:"ENERGIZING : ARM. SECURING : OFF. Évacuation : ON.",w:"CDB"},
 annLt:{t:"ANN LT",d:"Test de tous les voyants (TEST) et intensité (BRT / DIM).",u:"Do-list PRE FLIGHT (premier vol du jour) : ANNUNCIATOR LIGHTS CHECK.",w:"CDB"},
 // --- Fire ---

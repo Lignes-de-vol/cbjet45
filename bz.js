@@ -158,13 +158,14 @@ const BZP=[
    st('PM','BONJOUR ! TOUR AVION EFFECTUÉ, LES DOCUMENTS SONT À BORD, LA HIL EST CONSULTÉE : PAS D\'ITEM EN COURS',[],{n:'Le CDB consulte la HIL (Hold Item List) et la MEL si nécessaire. Avion froid au parking de Biarritz, porte passagers ouverte.'}),
    st('PF','BIEN REÇU, JE SURVEILLE LA MISE SOUS TENSION',[],{n:'Le CDB effectue la do-list ENERGIZING THE AIRCRAFT, l\'OPL surveille (monitor).'}),
    st('PM','BATTERY ON',['battery=ON'],{n:'Batterie ON : tension > 22 V (page ELEC DC).'}),
+   st('PM','WARNING, CAUTION, RESET',['mw','mc'],{n:'À la mise sous tension, l\'EICAS affiche les alarmes de l\'avion froid (PASSENGER DOOR, ENG OIL PRESS en rouge) : on acquitte.'}),
    st('PM','NAV LIGHTS ON, STAT PAGE DISPLAYED',['lNav=ON'],{n:'Vérifier les feux de navigation et la page STAT.'}),
    st('PM','PAS DE GROUPE DE PARC : ON DÉMARRE L\'APU',[],{n:'Sans GPU disponible, démarrer l\'APU.'}),
    st('PM','PWR FUEL ON',['apuPwr=ON']),
    st('PM','APU IN BITE',[],{w:()=>['bite','ready'].includes(S.apu.st),wt:'Message STAT APU IN BITE'}),
    st('PM','APU START',['apuStart'],{w:()=>S.apu.st=='ready',wt:'Fin du test BITE (quelques secondes)'}),
    st('PM','APU GEN OFF',[],{w:()=>S.apu.st=='avail',wt:'APU AVAIL (régime 100 %)',ff:()=>{ S.apu.rpm=99.5; }}),
-   st('PM','APU GEN ON',['apuGen=ON']),
+   st('PM','APU GEN ON',['apuGen=ON','mc'],{n:'APU GEN ON, puis acquittement de la MASTER CAUTION (APU GEN OFF).'}),
    st('PM','SERV OFF',['serv=OFF'],{n:'Après APU GEN ON, penser à SERV OFF (et LOGO ON de nuit).'}),
    st('PM',null,['apuLcv=1','b10Iso=1','packL=ON','packR=ON'],{seq:1,n:'Conditionnement de l\'avion sur APU : APU LCV, ISOL 10TH, PACKS.'}),
    st('PM',null,['noSmk=ON','seatBelt=ON','emerLt=ARM'],{n:'NO SMOKING et SEAT BELTS ON, éclairage de secours ARM.'}),
@@ -309,6 +310,7 @@ const BZP=[
  {id:'bz_deb',n:'Débarquement et mise en sécurité',s:'Annonce d\'arrivée, ouverture de la porte, débarquement des 44 PAX, SECURING THE AIRCRAFT',pre:'bzparked',steps:[
    st('PF','MESDAMES ET MESSIEURS, BIENVENUE À BIARRITZ. IL EST '+'17 HEURES 30'+'. MERCI D\'AVOIR VOLÉ AVEC NOUS, ET BONNE SOIRÉE.',[],{n:'Annonce d\'arrivée (PASSENGER ADDRESS).'}),
    st('PM','PNC, VOUS POUVEZ OUVRIR LA PORTE',['door=1'],{n:'Moteurs arrêtés, BEACON OFF : le CDB autorise l\'ouverture de la porte.'}),
+   st('PM','WARNING RESET',['mw','mc'],{n:'PASSENGER DOOR (rouge) : porte ouverte, on acquitte.'}),
    st('PNC','PORTE OUVERTE, DÉBARQUEMENT EN COURS',['board=0']),
    st('PNC','COMMANDANT, TOUS LES PASSAGERS ONT DÉBARQUÉ, CABINE VIDE',[],{w:()=>S.pax<=0,wt:'Débarquement des passagers',ff:()=>{ S.pax=0; S.boarding=0; }}),
    st('PM','MERCI. SECURING THE AIRCRAFT',[],{n:'Le CDB effectue la do-list SECURING THE AIRCRAFT.'}),
@@ -346,8 +348,10 @@ renderVD=function(){ renderVD0(); const B=$('#v-vd'); if(!B) return;
   B.insertAdjacentHTML('afterbegin',`<div class="card bzPick" style="border-top-color:#0b6e8a"><h3>Scénario</h3><div class="bzOpts">
     <button class="bzOpt ${VD.scn=='mpl'?'on':''}" data-scn="mpl"><b>Vol développé du mémento</b><span>Montpellier → Strasbourg (MT 860), phase par phase, du before start au parking.</span></button>
     <button class="bzOpt ${VD.scn=='bz'?'on':''}" data-scn="bz"><b>✈ Vol local Biarritz · MCC 1</b><span>LFBZ → LFBZ (MT 110 BA, 44 PAX, FL 140) : de l'arrivée à l'avion jusqu'au débarquement des passagers, en ${BZP.length} étapes.</span></button></div>
+    <div class="bzDemo"><button class="ibtn pri" data-bzdemo="all">▶ Regarder tout le vol : l'ordinateur joue le PF et le PM</button><button class="ibtn" data-bzdemo="to">▶ Exemple : le décollage (PF + PM)</button></div>
     ${VD.scn=='bz'?'<p class="note" style="margin:8px 0 0">Enchaînez les étapes dans l\'ordre ou reprenez n\'importe laquelle : chacune repart d\'une situation propre. « Lancer le vol complet » joue tout le vol, du cockpit froid à la mise en sécurité. <button class="ibtn" data-bzdoc="1">📁 Dossier du vol</button></p>':''}</div>`);
   if(VD.scn=='bz') B.querySelectorAll('p').forEach(p=>{ if(/du before start au parking/.test(p.innerHTML)) p.innerHTML=p.innerHTML.replace('du before start au parking','du cockpit froid au débarquement des passagers, avec le contrôle, le PNC et l\'agent de piste'); });
+  B.querySelectorAll('[data-bzdemo]').forEach(b=>b.onclick=()=>{ audioInit(); VD.voice=true; VD.demo=true; if(b.dataset.bzdemo=='all'){ VD.demoOne=false; VD.start(0); } else { const i=VDP.findIndex(p=>/^(bz_)?to$/.test(p.id)); VD.start(i); VD.demoOne=true; } });
   B.querySelectorAll('[data-scn]').forEach(b=>b.onclick=()=>{ if(setScn(b.dataset.scn)){ renderVD(); toast(VD.scn=='bz'?'Avion au parking de Biarritz, cockpit froid':'Retour à Montpellier'); } });
 };
 // les leçons et le rejeu du décollage se font à Montpellier
