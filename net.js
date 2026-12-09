@@ -2,15 +2,17 @@
 // L'hôte fait tourner la simulation et envoie l'état ; l'invité envoie ses actions.
 // Chaque binôme a son propre code : plusieurs sessions tournent en parallèle sans se voir.
 var NET={host:false,guest:false,conn:null,peer:null,code:'',peerRole:'',status:'',dirtyThr:false,lastThr:0,rStick:null,lastSnap:0,stream:null,calls:[],err:''};
-const PEER_PREFIX='mchacha-bd1-', PEERJS_URL='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const PEER_PREFIX='mchacha-bd1-'
+const PEER_OPT={debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}};
+const PEERJS_URL='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 function loadPeer(){ return new Promise((ok,ko)=>{ if(window.Peer) return ok(); const s=document.createElement('script'); s.src=PEERJS_URL; s.onload=()=>ok(); s.onerror=()=>ko(new Error('Impossible de charger PeerJS (connexion Internet ?)')); document.head.appendChild(s); }); }
 function newCode(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c=''; for(let i=0;i<6;i++) c+=A[Math.floor(Math.random()*A.length)]; return c; }
 function netStatus(t,err){ NET.status=t; NET.err=err||''; if(curView=='net'||(window.HUD&&HUD.mode=='net')) renderNet(); if(window.HUD&&HUD.refreshMenu) setTimeout(HUD.refreshMenu,0); const n=$('#nNet'); if(n) n.textContent=NET.conn?(NET.host?'hôte':'invité')+' ●':''; }
 
 NET.create=async function(){
-  try{ await loadPeer(); }catch(e){ netStatus('',e.message); return; }
+  try{ await loadPeer(); }catch(e){ NET.leave(true); NET.code=newCode(); NET.host=true; RELAY.listen(NET.code); netStatus('En attente de votre binôme… (gardez cette page ouverte)'); return; }
   NET.leave(true); NET.code=newCode(); NET.host=true; netStatus('Création de la session…');
-  const p=new Peer(PEER_PREFIX+NET.code,{debug:0}); NET.peer=p;
+  const p=new Peer(PEER_PREFIX+NET.code,PEER_OPT); NET.peer=p; RELAY.listen(NET.code);
   p.on('open',()=>netStatus('En attente de votre binôme… (gardez cette page ouverte)'));
   p.on('disconnected',()=>{ try{ if(!p.destroyed) p.reconnect(); }catch(e){} });
   p.on('error',e=>{ if(e.type=='unavailable-id'){ NET.create(); return; } netStatus('', 'Erreur réseau : '+(e.type||e.message)); });
@@ -19,31 +21,69 @@ NET.create=async function(){
 };
 NET.join=async function(code){
   code=(code||'').toUpperCase().replace(/[^A-Z0-9]/g,''); if(code.length!=6){ netStatus('','Le code fait 6 caractères.'); return; }
-  try{ await loadPeer(); }catch(e){ netStatus('',e.message); return; }
-  NET.leave(true); NET.code=code; NET.guest=true; netStatus('Connexion à la session '+code+'…');
-  const p=new Peer({debug:0}); NET.peer=p;
-  let tries=0;
-  const go=()=>{ tries++; netStatus('Connexion à la session '+code+'… (essai '+tries+'/4)'); const c=p.connect(PEER_PREFIX+code,{reliable:true}); NET.bind(c);
-    setTimeout(()=>{ if(NET.guest&&(!NET.conn||!NET.conn.open)){ if(tries<4) go(); else netStatus('','Connexion impossible avec la session '+code+'. Vérifiez : même version de l\'appli des deux côtés, page de l\'hôte ouverte et au premier plan, réseau qui n\'est pas trop filtré (essayez le partage de connexion du téléphone).'); } },12000); };
+  let peerOk=true; try{ await loadPeer(); }catch(e){ peerOk=false; }
+  NET.leave(true); NET.code=code; NET.guest=true; if(!peerOk){ RELAY.join(code); return; } netStatus('Connexion à la session '+code+'…');
+  let p=null; try{ p=new Peer(PEER_OPT); }catch(e){} NET.peer=p;
+  let tries=0; RELAY.joinLater(code,5000);
+  if(!p){ RELAY.joinLater(code,0); return; }
+  const go=()=>{ if(RELAY.active||(NET.conn&&NET.conn.open)) return; tries++; netStatus('Connexion à la session '+code+'… (essai '+tries+'/4)'); const c=p.connect(PEER_PREFIX+code,{reliable:true}); NET.bind(c);
+    setTimeout(()=>{ if(NET.guest&&(!NET.conn||!NET.conn.open)){ if(tries<2) go(); else if(!RELAY.active) netStatus('','Connexion impossible avec la session '+code+'. Vérifiez : même version de l\'appli des deux côtés, page de l\'hôte ouverte et au premier plan, réseau qui n\'est pas trop filtré (essayez le partage de connexion du téléphone).'); } },12000); };
   p.on('open',go);
   p.on('disconnected',()=>{ try{ if(!p.destroyed) p.reconnect(); }catch(e){} });
-  p.on('error',e=>{ if(e.type=='peer-unavailable'){ if(tries<4){ netStatus('Session '+code+' pas encore visible, nouvel essai…'); } else netStatus('','Session '+code+' introuvable : vérifiez le code, que l\'hôte a cliqué sur « Créer une session » et garde la page ouverte, et que vous avez la même version de l\'appli.'); }
-    else netStatus('', 'Erreur réseau : '+(e.type||e.message)); });
+  p.on('error',e=>{ RELAY.joinLater(code,0); if(NET.conn&&NET.conn.open) return; if(e.type=='peer-unavailable'){ if(tries<4){ netStatus('Session '+code+' pas encore visible, nouvel essai…'); } else netStatus('','Session '+code+' introuvable : vérifiez le code, que l\'hôte a cliqué sur « Créer une session » et garde la page ouverte, et que vous avez la même version de l\'appli.'); }
+    else if(!RELAY.active) netStatus('', 'Erreur réseau : '+(e.type||e.message)); });
   p.on('call',NET.onCall);
 };
+// ---------- Relais de secours (MQTT sur WebSocket sécurisé, port https) ----------
+// Quand la connexion directe WebRTC échoue (Mac/Safari, réseaux d'entreprise, box filtrantes), les deux postes
+// passent par un relais public. Même code de session, rien à régler. Le micro n'est disponible qu'en direct.
+var RELAY=(function(){
+  const BROKERS=window.MCHA_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+  const R={active:false,clients:[],joinT:null,code:''}; const me=Math.random().toString(36).slice(2,10);
+  const T=(code,side)=>'mchacha/bd1/'+code+'/'+side;
+  function mk(client,pub){ const h={}; const c={open:false,relay:true,peer:'relais',
+      on(ev,f){ (h[ev]=h[ev]||[]).push(f); }, emit(ev,x){ (h[ev]||[]).forEach(f=>{ try{ f(x); }catch(e){ console.error(e); } }); },
+      send(m){ if(c.open) try{ client.publish(pub,JSON.stringify(m),{qos:0}); }catch(e){} },
+      close(){ if(!c.open) return; c.open=false; try{ client.publish(pub,JSON.stringify({_bye:me})); }catch(e){} c.emit('close'); } };
+    c.last=performance.now(); return c; }
+  function connectAll(code,sub,onMsg){ R.code=code; if(!window.mqtt) return;
+    BROKERS.forEach(url=>{ let cl; try{ cl=mqtt.connect(url,{clientId:'mcha_'+me+'_'+Math.random().toString(36).slice(2,6),keepalive:20,reconnectPeriod:3000,connectTimeout:8000,clean:true}); }catch(e){ return; }
+      R.clients.push(cl); cl.on('connect',()=>{ cl.subscribe(T(code,sub),{qos:0}); });
+      cl.on('message',(t,buf)=>{ let m; try{ m=JSON.parse(buf.toString()); }catch(e){ return; } onMsg(cl,m); });
+      cl.on('error',()=>{}); }); }
+  function watch(c){ const hb=setInterval(()=>{ if(!c.open){ clearInterval(hb); return; } c.send({_ping:1}); if(performance.now()-c.last>15000){ c.open=false; c.emit('close'); clearInterval(hb); } },3000); }
+  function deliver(c,m){ c.last=performance.now(); if(m._ping||m._hi||m._ack) return; if(m._bye){ if(c.open){ c.open=false; c.emit('close'); } return; } c.emit('data',m); }
+  // hôte : écoute les demandes et répond sur le relais où elles arrivent
+  R.listen=function(code){ R.stop(); connectAll(code,'h',(cl,m)=>{
+      if(m._hi){ if(NET.conn&&NET.conn.open&&!(NET.conn.relay&&NET.conn.from==m._hi)) return;
+        if(NET.conn&&NET.conn.relay&&NET.conn.open&&NET.conn.from==m._hi){ cl.publish(T(code,'g'),JSON.stringify({_ack:me})); return; }
+        const c=mk(cl,T(code,'g')); c.from=m._hi; R.cur=c; R.active=true; NET.bind(c); cl.publish(T(code,'g'),JSON.stringify({_ack:me})); c.open=true; c.emit('open'); watch(c);
+        netStatus('Connecté par relais (le micro passe par votre téléphone ou Teams)'); return; }
+      if(R.cur&&R.cur.from&&m) deliver(R.cur,m); }); };
+  // invité : demande la session sur tous les relais, garde le premier qui répond
+  R.join=function(code){ if(R.active||(NET.conn&&NET.conn.open)) return; R.stop(); R.active=true; netStatus('Connexion directe impossible : passage par le relais sécurisé…');
+    let chosen=null, c=null;
+    connectAll(code,'g',(cl,m)=>{ if(m._ack&&!chosen){ chosen=cl; c=mk(cl,T(code,'h')); R.cur=c; clearInterval(hiT); NET.bind(c); c.open=true; c.emit('open'); watch(c); netStatus('Connecté par relais (le micro passe par votre téléphone ou Teams)'); return; }
+      if(c&&cl===chosen) deliver(c,m); });
+    let n=0; const hiT=setInterval(()=>{ if(chosen){ clearInterval(hiT); return; } n++; R.clients.forEach(cl=>{ try{ if(cl.connected) cl.publish(T(code,'h'),JSON.stringify({_hi:me})); }catch(e){} });
+      if(n>20){ clearInterval(hiT); netStatus('','Session '+code+' introuvable, même par le relais. Vérifiez le code, que l\'hôte a cliqué sur « Créer une session » avec cette même version de l\'appli, et que les deux ordinateurs ont Internet.'); } },1500); };
+  R.joinLater=function(code,ms){ clearTimeout(R.joinT); R.joinT=setTimeout(()=>{ if(!(NET.conn&&NET.conn.open)&&NET.guest) R.join(code); },ms); };
+  R.stop=function(){ clearTimeout(R.joinT); R.clients.forEach(cl=>{ try{ cl.end(true); }catch(e){} }); R.clients=[]; R.active=false; R.cur=null; };
+  return R; })();
+
 NET.bind=function(c){
-  c.on('open',()=>{ NET.conn=c; if(VD.role=='BOTH') VD.role='PF'; netStatus('Connecté'); toast('Binôme connecté ✓');
+  c.on('open',()=>{ if(NET.conn&&NET.conn.open&&NET.conn!==c){ try{ c.close(); }catch(e){} return; } NET.conn=c; if(VD.role=='BOTH') VD.role='PF'; netStatus('Connecté'); toast('Binôme connecté ✓');
     if(NET.guest){ c.send({t:'role',r:VD.role}); curLes=null; highlight([]); renderLesBar(); }
     else { c.send({t:'hello',role:VD.role}); NET.push(true); } });
   c.on('data',NET.onData);
-  c.on('close',()=>{ const was=NET.guest; NET.conn=null; netStatus('Binôme déconnecté'); toast('Session : binôme déconnecté');
+  c.on('close',()=>{ if(NET.conn&&NET.conn!==c) return; const was=NET.guest; NET.conn=null; netStatus('Binôme déconnecté'); toast('Session : binôme déconnecté');
     if(was){ NET.guest=false; } else { NET.peerRole=''; if(VD.on) VD.seatsUpdate(); } });
 };
 NET.send=function(m){ if(NET.conn&&NET.conn.open) try{ NET.conn.send(m); }catch(e){} };
 NET.leave=function(silent){
   try{ NET.calls.forEach(c=>c.close()); }catch(e){} NET.calls=[];
   if(NET.stream){ NET.stream.getTracks().forEach(t=>t.stop()); NET.stream=null; }
-  try{ if(NET.conn) NET.conn.close(); }catch(e){} try{ if(NET.peer) NET.peer.destroy(); }catch(e){}
+  try{ if(NET.conn) NET.conn.close(); }catch(e){} try{ if(NET.peer) NET.peer.destroy(); }catch(e){} RELAY.stop();
   Object.assign(NET,{host:false,guest:false,conn:null,peer:null,peerRole:'',micOn:false,peerMic:false,code:silent?NET.code:''});
   if(!silent){ netStatus(''); if(VD.on) VD.seatsUpdate(); }
 };
@@ -97,7 +137,7 @@ function packS(){
 }
 NET.push=function(force){
   if(!NET.host||!NET.conn) return;
-  const now=performance.now(); if(!force && now-NET.lastSnap<110) return; NET.lastSnap=now;
+  const now=performance.now(); if(!force && now-NET.lastSnap<(NET.conn.relay?320:110)) return; NET.lastSnap=now;
   const v=VD;
   NET.send({t:'snap',S:packS(),E:E.map(e=>Object.assign({},e)),
     vd:{on:v.on,finished:v.finished,ph:v.ph,i:v.i,latch:v.latch,saidF:v.saidF,waiting:v.waiting,warn:v.warn,rev:v.rev,doneMsg:v.doneMsg,
@@ -223,3 +263,5 @@ function renderNet(){
   if(q('#nLeave')) q('#nLeave').onclick=()=>{ NET.leave(); renderNet(); };
   if(q('#nLeave2')) q('#nLeave2').onclick=()=>{ NET.leave(); renderNet(); };
 }
+// en mode relais, pas de micro intégré (il passe par WebRTC)
+(function(){ const tm=NET.toggleMic; NET.toggleMic=function(){ if(NET.conn&&NET.conn.relay){ toast('Micro indisponible en mode relais : parlez-vous par téléphone ou Teams'); return; } return tm.apply(NET,arguments); }; })();

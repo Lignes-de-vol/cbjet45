@@ -237,15 +237,69 @@ var W3D = (function(){
       if(tui&&fac) addTowns(tx(fac,1,1),tui); if(pin) addForest(pin);
     });
     // modèles
-    Promise.all(['jet-regional-sol','siege-cabine','passager-01-debout','passager-02-debout','passager-01-assis','passager-02-assis','pnc-accueil'].map(glb)).then(([jet,seat,d1,d2,a1,a2,pnc])=>{
-      if(jet) JETS.forEach(g=>{ g.clear(); g.add(jet.clone()); });
-      if(seat) SEATS.forEach(s=>{ s.clear(); const c=seat.clone(); c.scale.x=0.94; s.add(c); });
-      if(d1&&d2&&a1&&a2) paxObjs.forEach((p,i)=>{ const st=(i%2?d2:d1).clone(), si=(i%2?a2:a1).clone(); si.position.y=0.476; si.visible=false;
-        const was=p.o.visible; p.o.clear(); p.o.add(st,si); p.o.visible=was; p.sitY=0;
-        p.pose=k=>{ st.visible=k!='sit'; si.visible=k=='sit'; }; p.pose(p.st=='sit'?'sit':'stand'); if(p.st=='sit') p.o.position.y=0; });
-      if(pnc&&hostess){ hostess.clear(); hostess.add(pnc.clone()); W3D.hostessBase=Math.PI/4; }
-      W3D.packOk=true;
+    const N=['jet-crj200','turboprop-atr72','siege-cabine','passager-veste','passagere-voyage','pnc-cheffe-cabine','agent-piste','escalier-mobile','pompier-sslia-6x6','escorte-follow-me','tracteur-bagages','chariot-bagages'];
+    const gl=n=>new Promise(ok=>{ try{ L.parse(dec(P.glb[n]),'',g=>ok(g),e=>{ console.warn('pack',n,e); ok(null); }); }catch(e){ console.warn('pack',n,e); ok(null); } });
+    Promise.all(N.map(n=>P.glb[n]?gl(n):Promise.resolve(null))).then(G=>{ const M={}; N.forEach((n,i)=>M[n]=G[i]);
+      // matériaux : pas de métal sans carte d'environnement, et transparence par découpe (évite de voir la bouche et l'intérieur à travers la peau)
+      for(const n in M){ if(!M[n]) continue; M[n].scene.traverse(o=>{ if(!o.isMesh) return; (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(!m||m._fx) return; m._fx=1;
+        if('metalness' in m){ m.metalness=Math.min(m.metalness,0.15); m.roughness=Math.max(m.roughness,0.55); }
+        if(/person|human|pnc|passag|agent/i.test(n)||m.transparent){ const png=m.map&&m.map.image&&/png/i.test(m.map.userData&&m.map.userData.mimeType||''); m.transparent=false; m.depthWrite=true; m.alphaTest=/brow|lash|hair|afro|bob|ponytail|short|long|eye/i.test(m.name)?0.5:0; m.side=THREE.FrontSide; }
+        m.needsUpdate=true; }); }); }
+      try{
+      // avions au parking : CRJ200 et ATR 72 en alternance (sinon l'ancien modèle reste)
+      JETS.forEach((g,i)=>{ const src=M[i%2?'turboprop-atr72':'jet-crj200']||M['jet-crj200']; if(!src) return; g.clear(); const o=src.scene.clone(); g.add(o);
+        if(i%2&&M['turboprop-atr72']){ const hp=[]; o.traverse(n=>{ if(/^HELICE_/.test(n.name)) hp.push(n); }); if(i%4==1) PROPS.push(...hp); } });
+      if(M['siege-cabine']) SEATS.forEach(s=>{ s.clear(); const c=M['siege-cabine'].scene.clone(); c.scale.x=0.94; s.add(c); });
+      // passagers animés (marche, assis) et cheffe de cabine
+      const av=(g)=>{ const vis=SkeletonUtils.clone(g.scene), mx=new THREE.AnimationMixer(vis), clips={}; g.animations.forEach(c=>clips[c.name]=c);
+        const map={idle:'Attente',stand:'Marche',walk:'Marche',sit:'Assis',greet:'Accueil'}; let act=null, cur=null;
+        const A={visual:vis,t:0,set(k){ if(k===cur) return; cur=k; A.t=0; const c=clips[map[k]]||clips['Attente']; if(!c) return; const nx=mx.clipAction(c); nx.reset();
+            if(k=='sit'||k=='greet'){ nx.setLoop(THREE.LoopOnce,1); nx.clampWhenFinished=true; } else nx.setLoop(THREE.LoopRepeat,Infinity);
+            nx.play(); if(act&&act!==nx) nx.crossFadeFrom(act,0.25,false); act=nx; },
+          update(dt){ A.t+=dt; mx.update(dt); } };
+        vis.traverse(n=>{ if(n.isMesh){ n.frustumCulled=false; } }); return A; };
+      if(M['passager-veste']&&M['passagere-voyage']) paxObjs.forEach((p,i)=>{ const A=av(M[i%2?'passagere-voyage':'passager-veste']); const was=p.o.visible; p.o.clear(); p.o.add(A.visual); p.o.visible=was; p.sitY=0; p.av=A;
+        p.pose=k=>A.set(k=='sit'?'sit':'walk'); p.pose(p.st=='sit'?'sit':'walk'); if(p.st=='sit') p.o.position.y=0; A.update(0.5); });
+      if(M['pnc-cheffe-cabine']&&hostess){ const A=av(M['pnc-cheffe-cabine']); hostess.clear(); hostess.add(A.visual); W3D.hostessBase=Math.PI/4; W3D.pncAv=A; A.set('idle'); }
+      // agents de piste aux deux postes, escalier mobile à la porte passagers
+      if(M['agent-piste']) for(const [st,h] of [[BZ.stand,180],[BD.stand,BD.standHdg]]){ const A=av(M['agent-piste']), w=pm(st), q=off2(w,h,15); A.visual.position.set(q.x,(st===BZ.stand?NDB.AP.LFBZ.rwys['27'].elev:NDB.AP.LFBD.rwys['23'].elev)*FT,q.z); A.visual.rotation.y=-(h+180)*Math.PI/180; world.add(A.visual); A.set('idle'); AGENTS.push(A); }
+      if(M['escalier-mobile']&&acG){ const e=M['escalier-mobile'].scene.clone(); e.rotation.y=-Math.PI/2; e.position.set(-1.32-2.42,0,2.2); e.visible=false; acG.add(e); W3D.stairs=e; }
+      // trafic d'ambiance (indépendant de l'exercice)
+      TRAF=traffic(); const yz=NDB.AP.LFBZ.rwys['27'].elev*FT, yd=NDB.AP.LFBD.rwys['23'].elev*FT;
+      const loop=(c,pts)=>pts.map(([dx,dz])=>[c.x+dx,c.y,c.z+dz]);
+      const zst=pm(BZ.stand).setY(yz), dst=pm(BD.stand).setY(yd);
+      if(M['escorte-follow-me']){ TRAF.add(M['escorte-follow-me'].scene.clone(),{points:loop(zst,[[60,40],[150,40],[170,110],[90,140],[50,90]]),speed:7,radius:0.33,beacon:true});
+        TRAF.add(M['escorte-follow-me'].scene.clone(),{points:loop(dst,[[-90,60],[-30,150],[60,170],[90,80],[0,40]]),speed:7,radius:0.33,beacon:true,phase:.4}); }
+      if(M['tracteur-bagages']&&M['chariot-bagages']) for(const [c,pts] of [[zst,[[-60,30],[-150,30],[-170,100],[-90,130],[-50,80]]],[dst,[[-120,-30],[-200,40],[-160,120],[-60,90],[-70,10]]]]){
+        TRAF.add(M['tracteur-bagages'].scene.clone(),{points:loop(c,pts),speed:4,radius:0.3,beacon:true,phase:0.1});
+        TRAF.add(M['chariot-bagages'].scene.clone(),{points:loop(c,pts),speed:4,radius:0.22,phase:0.1-4.2/400});
+        TRAF.add(M['chariot-bagages'].scene.clone(),{points:loop(c,pts),speed:4,radius:0.22,phase:0.1-8/400}); }
+      // véhicule SSLIA en attente près des pistes : gyrophares au décollage et à l'atterrissage
+      if(M['pompier-sslia-6x6']) for(const [k,c,h] of [['bz',off2(pm(BZ.thr),300,480).setY(yz),160],['bd',off2(pm(BD.thr),136,600).setY(yd),46]]){ const o=M['pompier-sslia-6x6'].scene.clone(); o.position.copy(c); o.rotation.y=-h*Math.PI/180; world.add(o);
+        const lamps=[]; o.traverse(n=>{ if(/^GYRO_/.test(n.name)) n.traverse(l=>{ if(l.isMesh){ l.material=l.material.clone(); if(l.material.emissive) l.material.emissive.copy(l.material.color); lamps.push(l.material); } }); }); FIRE.push({k,lamps}); }
+      W3D.packOk=true; }catch(e){ console.warn('pack',e); }
     }); }
+  let TRAF=null, acG=null; const PROPS=[], AGENTS=[], FIRE=[];
+  function traffic(){ const items=[], P=new THREE.Vector3(), Tg=new THREE.Vector3(); let el=0;
+    function add(model,o){ const route=new THREE.CatmullRomCurve3(o.points.map(([x,y,z])=>new THREE.Vector3(x,y,z)),true); route.arcLengthDivisions=400; const length=route.getLength();
+      const wheels=[], dirs=[], lamps=[]; model.traverse(n=>{ if(n.name.startsWith('ROUE_')) wheels.push(n); if(n.name.startsWith('DIRECTION_')) dirs.push(n);
+        if(n.name.startsWith('GYRO_')) n.traverse(l=>{ if(l.isMesh){ l.material=l.material.clone(); if(l.material.emissive) l.material.emissive.copy(l.material.color); lamps.push(l.material); } }); });
+      const it={model,route,length,speed:o.speed,radius:o.radius,wheels,dirs,lamps,beacon:!!o.beacon,d:((o.phase||0)%1+1)%1*length}; world.add(model); items.push(it); }
+    function update(dt){ el+=dt; for(const it of items){ it.d+=it.speed*dt; const u=((it.d/it.length)%1+1)%1; it.route.getPointAt(u,P); it.route.getTangentAt(u,Tg); const hd=Math.atan2(-Tg.x,-Tg.z);
+        it.model.position.copy(P); it.model.rotation.y=hd; for(const w of it.wheels) w.rotation.x=(-it.d/it.radius)%(2*Math.PI);
+        if(it.dirs.length){ it.route.getTangentAt((u+0.01)%1,Tg); const nx=Math.atan2(-Tg.x,-Tg.z), df=Math.atan2(Math.sin(nx-hd),Math.cos(nx-hd)); for(const q of it.dirs) q.rotation.y=Math.max(-.48,Math.min(.48,df*1.2)); }
+        it.lamps.forEach((m,i)=>{ if(m.emissiveIntensity!=null) m.emissiveIntensity=it.beacon&&((el*4+(i%2)*.5)%1)<.24?2.6:0; }); } }
+    return {add,update}; }
+  function packTick(dt){ if(TRAF) TRAF.update(dt); PROPS.forEach(h=>h.rotation.z+=dt*9);
+    const a=S.ac, nearStand=a.gnd&&(a.v||0)<1;
+    AGENTS.forEach(A=>{ A.visual.visible=a.gnd; if(a.gnd) A.update(dt); });
+    if(W3D.stairs) W3D.stairs.visible=!!S.doorOpen&&a.gnd&&(a.v||0)<0.5;
+    const ph=window.VD&&VD.on&&VDP[VD.ph]?VDP[VD.ph].id:'', el=performance.now()/1000;
+    FIRE.forEach(f=>{ const on=(f.k=='bz'&&/bd_to|bd_bto/.test(ph))||(f.k=='bd'&&/bd_ils/.test(ph)); f.lamps.forEach((m,i)=>{ if(m.emissiveIntensity!=null) m.emissiveIntensity=on&&((el*4+(i%2)*.5)%1)<.24?2.6:0; }); });
+    if(W3D.pncAv&&hostess.visible){ W3D.pncAv.set(S.boarding?'greet':'idle'); W3D.pncAv.update(dt); }
+    if(cabin){ const y=window.CK&&CK.cam?CK.cam.yaw:0, d=Math.abs((((y%360)+540)%360)-180); cabin.visible=d>65; }
+    if(cabin&&!cabin.visible) return;
+    paxObjs.forEach(p=>{ if(p.av&&p.o.visible&&(p.st!='sit'||p.av.t<2.5)) p.av.update(dt); }); }
   function rebuildClouds(T){ clouds.forEach(c=>world.remove(c)); clouds.length=0; const R=rng(45);
     for(let g=0;g<170;g++){ const lat=B.lat0+R()*(B.lat1-B.lat0), lon=B.lon0+R()*(B.lon1-B.lon0), p=toM(lat,lon), base=(3600+R()*1600)*FT, n=2+Math.floor(R()*3), strat=R()<.4;
       for(let k=0;k<n;k++){ const t=T[strat&&T[1]?1:(R()<.75?0:T.length-1)], sh=0.9+R()*0.1;
@@ -277,10 +331,10 @@ var W3D = (function(){
     world.position.set(-x,-y,-z);
     acGroup.rotation.order='YXZ'; acGroup.rotation.set((a.pitch||0)*Math.PI/180,-(a.hdg||0)*Math.PI/180,-(a.bank||0)*Math.PI/180);
     if(sky) sky.position.set(0,0,0);
-    cabinTick(dt);
+    cabinTick(dt); try{ packTick(dt); }catch(e){}
   }
   function init(scene,acGroup,ckGroup){
-    world=new THREE.Group(); scene.add(world);
+    world=new THREE.Group(); scene.add(world); acG=acGroup;
     AP.push({lat:43.4683,lon:-1.5311,h:NDB.AP.LFBZ.rwys['27'].elev*FT,r:2.2},{lat:44.8287,lon:-0.7154,h:NDB.AP.LFBD.rwys['23'].elev*FT,r:3.0});
     buildSky(scene); buildGround(); buildAirports(); buildCabin(ckGroup);
     setTimeout(()=>{ try{ loadPack(); }catch(e){ console.warn('pack',e); } },50);

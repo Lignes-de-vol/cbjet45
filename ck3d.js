@@ -66,11 +66,22 @@ var CK = (function(){
     const q=document.createElement('div'); q.className='quad';
     q.innerHTML=`<div class="qTrack"><div class="qKnob" id="qKnob"><i></i><i></i></div>${DET.map(([n,v,y])=>`<button class="qDet" data-det="${n}" data-id="thr" style="top:${y}%">${n}</button>`).join('')}</div><div class="qVal" id="qVal">IDLE</div>`;
     lev.insertBefore(q, lev.children[1]||null);
+    // spoilers (boule noire : en bas = sortis, en haut = rentrés) et robinets carburant (boules rouges sous chaque manette)
+    const orig=id=>lev.querySelector(`.ctl[data-id="${id}"]`);
+    ['splr','fuelLevL','fuelLevR'].forEach(id=>{ const o=orig(id); if(o) o.classList.add('hid3'); });
+    const sp=document.createElement('div'); sp.className='splr3'; sp.dataset.tg='splr'; sp.innerHTML='<div class="sTrack"><b class="sBall"></b><em>RET</em><em>EXT</em></div><span>SPOILERS</span>';
+    lev.insertBefore(sp, q);
+    const fu=document.createElement('div'); fu.className='fuel3'; fu.innerHTML='<div class="fSlot" data-tg="fuelLevL" data-f="fuelLevL"><b></b></div><div class="fSlot" data-tg="fuelLevR" data-f="fuelLevR"><b></b></div><span>FUEL L · R<br><small>haut = OPEN · bas = CUTOFF</small></span>';
+    q.appendChild(fu);
+    const hit=id=>{ if(window.NET&&NET.guest){ const o=orig(id); if(o) o.click(); return; } const o=orig(id); if(o) o.click(); };
+    sp.addEventListener('click',e=>{ e.stopPropagation(); hit('splr'); });
+    fu.addEventListener('click',e=>{ const f=e.target.closest('[data-f]'); if(f){ e.stopPropagation(); hit(f.dataset.f); } });
     q.addEventListener('click',e=>{ const b=e.target.closest('[data-det]'); if(b){ e.stopPropagation(); if(window.NET&&NET.guest){ NET.send({t:'det',n:b.dataset.det}); return; } setThrDetent(b.dataset.det); } });
   }
   function quadTick(){ const k=$('#qKnob'); if(!k) return; const t=(S.thr[0]+S.thr[1])/2, d=DET.find(x=>x[0]==S.thrDet);
     k.style.top=(d?d[2]:(1-Math.min(t,.92)/0.92)*82+4)+'%';
-    $('#qVal').textContent=(S.thrDet||'—')+' · N1 '+Math.round((E[0].n1+E[1].n1)/2)+' %'; $$('.qDet').forEach(b=>b.classList.toggle('on',b.dataset.det==S.thrDet)); }
+    $('#qVal').textContent=(S.thrDet||'—')+' · N1 '+Math.round((E[0].n1+E[1].n1)/2)+' %'; $$('.qDet').forEach(b=>b.classList.toggle('on',b.dataset.det==S.thrDet));
+    const sb=document.querySelector('.splr3'); if(sb) sb.classList.toggle('ext',sw('splr')=='EXTENDED'); $$('.fuel3 .fSlot').forEach(f=>f.classList.toggle('open',sw(f.dataset.f)=='OPEN')); }
 
   // ---------- Scène ----------
   function mat(c,o={}){ return new THREE.MeshLambertMaterial(Object.assign({color:c},o)); }
@@ -102,14 +113,21 @@ var CK = (function(){
     ckGroup.add(door); X.door=door;
     // plafond
     const ce=box(2.1,0.04,1.4,lining); ce.position.set(0,1.92,0.3); ckGroup.add(ce);
-    // pare-brise : cadre (montants) — fenêtres ouvertes sur le monde extérieur
-    const fr=mat(0x30353a), frs=new THREE.MeshLambertMaterial({color:0x30353a,side:THREE.DoubleSide});
-    const wsBot=1.12, wsTop=1.56, zBot=-1.02, zTop=-0.66;
-    const post=(x)=>{ const p=new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x-0.035,wsBot,zBot),new THREE.Vector3(x+0.035,wsBot,zBot),new THREE.Vector3(x+0.035,wsTop,zTop),new THREE.Vector3(x-0.035,wsBot,zBot),new THREE.Vector3(x+0.035,wsTop,zTop),new THREE.Vector3(x-0.035,wsTop,zTop)]),frs); p.geometry.computeVertexNormals(); return p; };
-    for(const x of [-0.98,0,0.98]){ ckGroup.add(post(x)); }
-    const topB=box(2.1,0.08,0.06,fr); topB.position.set(0,wsTop+0.03,zTop); ckGroup.add(topB);
-    // fenêtres latérales : montants
-    for(const s of [-1,1]){ const p1=box(0.05,0.5,0.06,fr); p1.position.set(s*1.0,1.34,-0.62); ckGroup.add(p1); const p2=box(0.05,0.5,0.06,fr); p2.position.set(s*1.0,1.34,0.05); ckGroup.add(p2); const sill=box(0.06,0.05,0.75,fr); sill.position.set(s*1.0,1.08,-0.3); ckGroup.add(sill); const hd=box(0.06,0.05,0.75,fr); hd.position.set(s*1.0,1.6,-0.3); ckGroup.add(hd); }
+    // verrière : cadre continu (pare-brise 2 panneaux + fenêtres latérales), montants reliés entre eux
+    const fr=mat(0x2b3035);
+    const bar=(a,b,t=0.075,d=0.09)=>{ const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), L=A.distanceTo(B); const m=box(t,d,L+t,fr); m.position.copy(A).add(B).multiplyScalar(.5); m.lookAt(B.x,B.y,B.z); m.translateZ(0); m.updateMatrix(); ckGroup.add(m); return m; };
+    const yB=1.10, zB=-1.02, yT=1.58, zT=-0.62, xB=0.98, xT=0.93, zR=0.18, yR=1.64;
+    bar([-xB,yB,zB],[xB,yB,zB],0.08,0.06);                 // bas du pare-brise
+    bar([-xT,yT,zT],[xT,yT,zT],0.08,0.08);                 // haut du pare-brise
+    bar([0,yB,zB],[0,yT,zT],0.09,0.07);                    // montant central
+    for(const s of [-1,1]){
+      bar([s*xB,yB,zB],[s*xT,yT,zT],0.10,0.08);            // montant d'angle (pare-brise / fenêtre latérale)
+      bar([s*1.0,yB,zB],[s*1.0,yB,zR],0.06,0.08);          // appui de fenêtre latérale
+      bar([s*xT,yT,zT],[s*0.99,yR,zR],0.06,0.08);          // haut de fenêtre latérale
+      bar([s*1.0,yB,zR],[s*0.99,yR,zR],0.08,0.08);         // montant arrière
+      const wl=box(0.05,0.15,1.25,lining); wl.position.set(s*1.02,1.03,-0.42); ckGroup.add(wl);   // paroi sous l'appui
+      const up=box(0.05,0.3,1.6,lining); up.position.set(s*1.0,1.80,0.15); ckGroup.add(up);       // paroi au-dessus de la fenêtre
+      const rw=box(0.05,0.5,0.78,lining); rw.position.set(s*1.02,1.38,0.57); ckGroup.add(rw); }   // paroi derrière la fenêtre
     // plafond avant entre pare-brise et plafonnier
     const cf=box(2.1,0.04,0.25,lining); cf.position.set(0,1.62,-0.55); ckGroup.add(cf);
     // auvent (dessus), surround planche
@@ -265,5 +283,7 @@ var CK = (function(){
     setSeat(VD.role=='PM'?'L':'R'); setView('seat');
     ready=true; requestAnimationFrame(frame);
   }
-  return Object.assign(X,{init,setView,setSeat,openDoor,setThrDetent,detVal,aimEl,cam,get scene(){return scene;},get camera(){return camera;},get ckGroup(){return ckGroup;},get acGroup(){return acGroup;},DET});
+  Object.assign(X,{init,setView,setSeat,openDoor,setThrDetent,detVal,aimEl,cam,DET});
+  Object.defineProperties(X,{scene:{get:()=>scene},camera:{get:()=>camera},ckGroup:{get:()=>ckGroup},acGroup:{get:()=>acGroup}});
+  return X;
 })();

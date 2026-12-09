@@ -337,7 +337,7 @@ VD.step=function(dt){
     if(VD.botStage==1){ VD.botT+=dt;
       const k=VD.latch.indexOf(false);
       if(k>=0 && VD.demo && !VD.shown && a0(s,k)){ VD.shown=true; }
-      if(k>=0 && VD.botT>(VD.demo?0.8:0.7) && (!VD.demo || performance.now()>VD.speakEnd-350)){ const a=s.acts[k]; if(VD.demo&&a.ids[0]) focusCtl(a.ids[0]); a.doit(); flashIds(a.ids); VD.botT=0; VD.shown=false; if(a.check()) VD.latch[k]=true; }
+      if(k>=0 && VD.botT>(VD.demo?0.8:1.1) && performance.now()>VD.speakEnd-350){ const a=s.acts[k]; if(VD.demo&&a.ids[0]) focusCtl(a.ids[0]); a.doit(); flashIds(a.ids); VD.botT=0; VD.shown=false; if(a.check()) VD.latch[k]=true; }
       if(s.clItem && VD.botT>0.8 && performance.now()>VD.speakEnd-350){ if(!eclItemOk(s)){ const [id,k2]=s.clItem; if(!S.ecl.list||S.ecl.list.id!=id) eclOpen(id); S.ecl.idx=k2; S.ecl.mode='list'; eclKey('VALID'); flashIds(['kVALID']); VD.botT=-1.2;
             if(!eclItemOk(s)){ VD.warn='Item non conforme : corrigez la configuration de l\'avion, l\'ordinateur revalidera.'; VD.dirty=true; } } }
       const actsOk=VD.latch.every(Boolean) && (!s.clItem||eclItemOk(s));

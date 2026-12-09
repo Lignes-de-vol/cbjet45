@@ -67,7 +67,7 @@ body.mode3d #toast{z-index:60!important}
 #hMenu h2{margin:0;font-size:24px}#hMenu h3{margin:16px 0 8px;font-size:15px;color:#3b4a5e;text-transform:uppercase;letter-spacing:.06em}
 #hMenu .hmH p{margin:4px 0 0;color:#4a5a70}
 #hMenu .hmX{border:0;background:#dde3ea;border-radius:50%;width:36px;height:36px;font-size:18px;cursor:pointer}
-#hMenu .hmModes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#hMenu .hmModes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 #hMenu .hmModes button{text-align:left;display:flex;flex-direction:column;gap:6px;padding:12px;border:2px solid #cfd7e1;border-radius:12px;background:#fff;cursor:pointer;font:inherit}
 #hMenu .hmModes button b{font-size:16px}#hMenu .hmModes button span{font-size:13px;color:#4a5a70;flex:1}#hMenu .hmModes button i{font-style:normal;font-size:12px;color:#1f8a5a;font-weight:700}
 #hMenu .hmModes button.on{border-color:#c026a8;background:#fdf1fb}
@@ -95,3 +95,23 @@ body.mode3d #vdCard.hudP .lh::before{content:"⠿";color:#c026a8;margin-right:4p
 #hud .hLogo{width:28px;height:28px;border-radius:7px;vertical-align:middle;margin-right:7px}
 #hMenu .hmLogo{width:72px;height:72px;border-radius:16px;margin-right:14px;box-shadow:0 3px 10px #0003}
 #hMenu .hmH{align-items:center}
+.mp3d .mS{width:150px!important}
+.sbiC.sb2{display:flex;flex-direction:column;gap:6px;align-items:center;background:#1b1e22;padding:8px 6px;border-radius:10px;box-shadow:inset 0 0 0 2px #3a3f45}
+.sbiC.sb2 .sbx{width:132px;height:132px}.sbiC.sb2 .sbx svg{width:100%;height:100%;display:block;font-family:"Barlow Condensed",sans-serif}
+.sbiC.sb2 .sbl{font:700 10px "Barlow Condensed",sans-serif;letter-spacing:.18em;color:#9aa3ad}
+.gs3d{padding-bottom:34px!important;overflow:visible}
+.gs3d .pnl{overflow:visible}
+.lever .hid3{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;overflow:hidden!important}
+.splr3{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;margin-right:4px}
+.splr3 .sTrack{position:relative;width:34px;height:150px;background:#0e1013;border-radius:8px;box-shadow:inset 0 0 0 2px #444}
+.splr3 .sTrack::before{content:"";position:absolute;left:14px;top:12px;bottom:12px;width:6px;background:#2a2e33;border-radius:3px}
+.splr3 .sBall{position:absolute;left:3px;top:6px;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#666,#0b0b0b 70%);box-shadow:0 3px 6px #000c;transition:top .35s}
+.splr3.ext .sBall{top:116px}
+.splr3 em{position:absolute;right:-30px;font:700 9px "B612 Mono",monospace;color:#cfd6dd;font-style:normal}.splr3 em:first-of-type{top:14px}.splr3 em:last-of-type{bottom:14px}
+.splr3 span,.fuel3 span{font:700 10px "Barlow Condensed",sans-serif;letter-spacing:.08em;color:#e8edf2;text-align:center}
+.fuel3{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 34px;margin-top:6px;width:150px}
+.fuel3 .fSlot{position:relative;width:24px;height:56px;background:#0e1013;border-radius:6px;box-shadow:inset 0 0 0 2px #444;cursor:pointer}
+.fuel3 .fSlot b{position:absolute;left:2px;top:32px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a7a,#c01616 65%,#6a0a0a);box-shadow:0 2px 5px #000b;transition:top .3s}
+.fuel3 .fSlot.open b{top:4px}
+.fuel3 span{flex-basis:100%;font-size:9.5px}.fuel3 small{font-weight:500;color:#aab4bf}
+.splr3.tgt .sTrack,.fuel3 .fSlot.tgt{outline:3px solid #ff2bd6;outline-offset:2px}

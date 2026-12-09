@@ -26,13 +26,17 @@
         <button data-mode="demo"><b>▶ Démonstration</b><span>L'ordinateur joue le PF et le PM, le mécanicien, l'hôtesse et le contrôle. Vous regardez et écoutez.</span><i>Facile</i></button>
         <button data-mode="PF"><b>Je suis PF</b><span>Place droite (OPL). L'ordinateur joue le PM (CDB, place gauche).</span><i>Moyen</i></button>
         <button data-mode="PM"><b>Je suis PM</b><span>Place gauche (CDB) : vous roulez et faites les actions du PM. L'ordinateur joue le PF.</span><i>Moyen</i></button>
+        <button data-mode="free"><b>Cockpit libre</b><span>Sans scénario : vous manipulez toutes les commandes, l'avion réagit (choisissez la situation de départ).</span><i>Entraînement</i></button>
         <button data-mode="net"><b>À deux à distance</b><span>Chacun chez soi : vous voyez le curseur (ou le doigt) de votre binôme en magenta.</span><i>Difficile</i></button>
       </div>
       <div id="hmNet"></div>
       <h3>2. Niveau</h3>
       <div class="hmSeg" data-set="lvl"><button data-v="deb">Débutant : annonces affichées, commandes montrées</button><button data-v="conf">Confirmé : vous annoncez seul (bouton Aide)</button></div>
-      <h3>3. Commencer à</h3>
-      <select id="hmPh"></select>
+      <h3 id="hmPhT">3. Commencer à</h3>
+      <select id="hmPh"></select><select id="hmFree" style="display:none">
+        <option value="bdcold">Avion froid au parking de Biarritz (porte ouverte)</option><option value="bdpwr">Avion sous tension sur APU</option><option value="bdready">Prêt pour la mise en route</option>
+        <option value="bdastart">Moteurs en route, au parking</option><option value="bdhp">Au point d'attente piste 27</option><option value="bdlineup">Aligné piste 27</option>
+        <option value="bdclimb">En montée après le décollage</option><option value="bdcrz">En croisière au FL 140</option><option value="bdapp">En approche de Bordeaux</option><option value="bdlanded">Au sol à Bordeaux après l'atterrissage</option><option value="bdparked">Au parking de Bordeaux, moteurs arrêtés</option></select>
       <div class="hmGo"><button id="hmStart" class="pri">▶ Commencer le vol</button><label><input type="checkbox" id="hmOne"> seulement cette étape</label></div>
       <p class="hmNote">Commandes : glisser pour regarder, molette ou pincement pour zoomer (vers le pointeur), double-clic ou <kbd>Échap</kbd> pour revenir au siège, touches <kbd>1</kbd>…<kbd>6</kbd> pour les vues. Manettes à 5 crans sur le pupitre (IDLE, DES, CRZ, CLB, T/O). Pendant les roulages, réglez la vitesse dans la carte du scénario. Les étapes longues (croisière, roulage) ont un bouton ⏩ pour avancer.</p>
     </div></div>`);
@@ -52,13 +56,16 @@
     const box=$('#hmNet'); const v=$('#v-net');
     if(HUD.mode=='net'){ if(v&&v.parentElement!==box){ box.appendChild(v); } if(v){ v.style.display='block'; renderNet(); } box.style.display='block'; }
     else box.style.display='none';
+    const fr=HUD.mode=='free'; $('#hmPh').style.display=fr?'none':''; $('#hmFree').style.display=fr?'':'none'; $('#hmPhT').textContent=fr?'3. Situation de départ':'3. Commencer à';
+    m.querySelector('[data-set="lvl"]').style.opacity=fr?.4:1; $('#hmOne').parentElement.style.display=fr?'none':'';
     $('#hmStart').disabled = HUD.mode=='net' && !(window.NET&&NET.conn&&NET.conn.open);
-    $('#hmStart').textContent = HUD.mode=='net'&&NET.guest ? 'L\'hôte lance le vol' : '▶ Commencer le vol';
+    $('#hmStart').textContent = HUD.mode=='net'&&NET.guest ? 'L\'hôte lance le vol' : fr?'▶ Ouvrir le cockpit':'▶ Commencer le vol';
   }
   function menu(show){ const m=$('#hMenu'); if(!m) return; m.style.display=show?'flex':'none'; if(show) refreshMenu(); }
   function startFlight(ph,one){
     audioInit(); VD.voice=true; $('#hVoice').textContent='🔊';
     VD.onePhase=!!one; clearTimeout(VD.chT);
+    if(HUD.mode=='free'){ try{ VD.stop(); }catch(e){} VD.finished=false; VD.role=VD.role=='PM'?'PM':'PF'; bdPreset($('#hmFree').value); S.paused=false; VD.render(true); CK.setView('seat'); menu(false); toast('Cockpit libre : toutes les commandes sont actives'); const ph=$('#hPh'); if(ph) ph.textContent='· cockpit libre'; return; }
     if(HUD.mode=='demo'){ VD.role='BOTH'; VD.demo=true; }
     else if(HUD.mode=='net'){ VD.demo=false; if(NET.guest){ NET.send({t:'vdstart',ph}); menu(false); return; } }
     else { VD.role=HUD.mode; VD.demo=false; }
@@ -66,6 +73,9 @@
     VD.start(ph); CK.setSeat(VD.role=='PM'?'L':'R'); CK.setView('seat'); menu(false);
   }
   window.HUD={mode:'demo',menu,refreshMenu,build};
+  const enter0=VD.enter; VD.enter=function(i){ const s=VD.steps[i];
+    if(s&&!VD.demo&&(VD.role=='PF'||VD.role=='PM')&&!(window.NET&&NET.conn&&NET.conn.open)&&s.acts&&s.acts.some(a=>/^thr=/.test(a.spec))&&s.r!=VD.role&&(s.r=='PF'||s.r=='PM')){ s.r=VD.role; s._mine=1; }
+    return enter0.apply(VD,arguments); };
 
   // ----- carte du scénario : bandeau cabine + roulage -----
   const card0=vdCard;
@@ -99,7 +109,7 @@
   // ----- montrer une commande dans le cockpit 3D -----
   focusCtl=function(id){ if(!window.CK) return;
     let el=id=='MCDU'?$('#mcduBox'):id=='thr'?$('.quad'):null;
-    if(!el){ const all=$$(`[data-id="${id}"],[data-tg="${id}"]`); el=all.find(x=>x.closest('[data-p3d]'))||all[0]; }
+    if(!el){ const all=$$(`[data-id="${id}"],[data-tg="${id}"]`); el=all.find(x=>x.closest('[data-p3d]')&&x.offsetWidth>0)||all.find(x=>x.closest('[data-p3d]'))||all[0]; }
     if(!el){ const g=$(`[data-g="${id}"]`); el=g; } if(!el) return;
     const r=el.getBoundingClientRect(), W=innerWidth, H=innerHeight;
     const vis=r.width>14 && r.left>W*.12 && r.right<W*.88 && r.top>H*.1 && r.bottom<H*.72;
@@ -161,4 +171,38 @@
     build(); menu(true);
     document.addEventListener('keydown',e=>{ if(e.target.closest&&e.target.closest('input,select,textarea')) return; if(e.key==' '&&VD.on){ e.preventDefault(); vdCmd('said'); } },true);
   });
+})();
+// ===================== Instruments de secours (horizon, anémomètre, altimètre) =====================
+(function(){
+  const NS='http://www.w3.org/2000/svg';
+  function att(){ let lad=''; for(let p=-30;p<=30;p+=5){ if(!p) continue; const w=p%10?14:28, y=-p*3; lad+=`<line x1="${-w}" y1="${y}" x2="${w}" y2="${y}" stroke="#fff" stroke-width="1.6"/>`+(p%10?'':`<text x="${w+5}" y="${y+4}" fill="#fff" font-size="11">${Math.abs(p)}</text><text x="${-w-5}" y="${y+4}" fill="#fff" font-size="11" text-anchor="end">${Math.abs(p)}</text>`); }
+    let bk=''; for(const a of [-60,-45,-30,-20,-10,10,20,30,45,60]){ const r=a*Math.PI/180, l=Math.abs(a)%30==0?12:7; bk+=`<line x1="${Math.sin(r)*88}" y1="${-Math.cos(r)*88}" x2="${Math.sin(r)*(88-l)}" y2="${-Math.cos(r)*(88-l)}" stroke="#fff" stroke-width="2"/>`; }
+    return `<svg viewBox="-110 -110 220 220"><defs><clipPath id="sbC1"><circle r="92"/></clipPath></defs><circle r="108" fill="#15171a"/><circle r="96" fill="#000"/>
+      <g clip-path="url(#sbC1)"><g id="sbAtt"><rect x="-300" y="-400" width="600" height="400" fill="#2a7fd4"/><rect x="-300" y="0" width="600" height="400" fill="#8a5a2b"/><line x1="-300" y1="0" x2="300" y2="0" stroke="#fff" stroke-width="2.2"/>${lad}</g>
+      <g id="sbBank">${bk}<path d="M0,-88 l-7,-12 h14z" fill="#fff"/></g></g>
+      <path d="M0,-76 l-8,13 h16z" fill="#ffd21a"/><path d="M-62,0 h30 v8 M62,0 h-30 v8" stroke="#ffd21a" stroke-width="5" fill="none" stroke-linejoin="round"/><circle r="4" fill="#ffd21a"/>
+      <text y="84" fill="#9aa3ad" font-size="10" text-anchor="middle">ATT</text></svg>`; }
+    function asiAng(v){ v=Math.max(40,Math.min(400,v)); return -160+(v<=250?(v-40)/210*220:220+(v-250)/150*100); }
+  function asi(){ let t=''; for(let v=40;v<=400;v+=10){ const a=asiAng(v)*Math.PI/180, big=v%50==0||v<=200&&v%20==0, l=big?13:7; t+=`<line x1="${Math.sin(a)*92}" y1="${-Math.cos(a)*92}" x2="${Math.sin(a)*(92-l)}" y2="${-Math.cos(a)*(92-l)}" stroke="#fff" stroke-width="${big?2.2:1.3}"/>`; }
+    for(const v of [40,60,80,100,120,140,160,180,200,220,250,300,350,400]){ const a=asiAng(v)*Math.PI/180; t+=`<text x="${Math.sin(a)*66}" y="${-Math.cos(a)*66+5}" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">${v}</text>`; }
+    return `<svg viewBox="-110 -110 220 220"><circle r="108" fill="#15171a"/><circle r="98" fill="#060708"/>${t}<text y="34" fill="#9aa3ad" font-size="12" text-anchor="middle">KNOTS</text><text y="-30" fill="#9aa3ad" font-size="11" text-anchor="middle">IAS</text>
+      <g id="sbIas"><path d="M-4,10 L0,-86 L4,10 Z" fill="#f2f2f2"/><circle r="9" fill="#2b2f34" stroke="#888"/></g></svg>`; }
+  function alt(){ let t=''; for(let i=0;i<50;i++){ const a=i*7.2*Math.PI/180, big=i%5==0; t+=`<line x1="${Math.sin(a)*92}" y1="${-Math.cos(a)*92}" x2="${Math.sin(a)*(92-(big?13:7))}" y2="${-Math.cos(a)*(92-(big?13:7))}" stroke="#fff" stroke-width="${big?2.2:1.2}"/>`; }
+    for(let i=0;i<10;i++){ const a=i*36*Math.PI/180; t+=`<text x="${Math.sin(a)*68}" y="${-Math.cos(a)*68+6}" fill="#fff" font-size="18" font-weight="700" text-anchor="middle">${i}</text>`; }
+    return `<svg viewBox="-110 -110 220 220"><circle r="108" fill="#15171a"/><circle r="98" fill="#060708"/>${t}
+      <rect x="-40" y="-34" width="80" height="26" rx="3" fill="#000" stroke="#777"/><text id="sbAltD" y="-15" fill="#fff" font-size="18" font-family="B612 Mono,monospace" text-anchor="middle">0</text>
+      <rect x="-30" y="30" width="60" height="20" rx="3" fill="#000" stroke="#777"/><text id="sbBaro" y="45" fill="#5dd2ff" font-size="13" font-family="B612 Mono,monospace" text-anchor="middle">1013</text>
+      <text y="22" fill="#9aa3ad" font-size="10" text-anchor="middle">ALT FT</text>
+      <g id="sbAlt"><path d="M-4,10 L0,-86 L4,10 Z" fill="#f2f2f2"/><circle r="9" fill="#2b2f34" stroke="#888"/></g></svg>`; }
+  function build(){ const c=document.querySelector('.mp3d .sbiC')||document.querySelector('.sbiC'); if(!c) return false;
+    c.innerHTML=`<div class="sbx">${att()}</div><div class="sbx">${asi()}</div><div class="sbx">${alt()}</div><div class="sbl">STANDBY</div>`; c.classList.add('sb2'); return true; }
+  let ok=build(); const q=s=>document.getElementById(s);
+  setInterval(()=>{ if(!ok){ ok=build(); if(!ok) return; } if(typeof S=='undefined'||!S.ac) return; const a=S.ac, pw=true;
+    const A=q('sbAtt'), B=q('sbBank'), I=q('sbIas'), L=q('sbAlt');
+    if(A){ A.setAttribute('transform',`rotate(${-(a.bank||0)}) translate(0 ${(a.pitch||0)*3})`); B.setAttribute('transform',`rotate(${-(a.bank||0)})`); }
+    if(I) I.setAttribute('transform',`rotate(${asiAng(pw?(a.ias||0):0)})`);
+    const baro=S.dcp&&!S.dcp.std?(S.dcp.qnh||1013):1013, h=a.alt||0;
+    if(L) L.setAttribute('transform',`rotate(${(h%1000)/1000*360})`);
+    const d=q('sbAltD'); if(d) d.textContent=Math.round(h/10)*10; const br=q('sbBaro'); if(br) br.textContent=(S.dcp&&S.dcp.std)?'STD':String(baro);
+  },100);
 })();

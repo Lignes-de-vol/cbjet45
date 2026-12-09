@@ -207,7 +207,7 @@ function swChange(id,from,to){
 }
 function pbChange(id){ }
 PBX.apuStart.act=()=>{ if(S.apu.st=='ready'){S.apu.st='start';} else if(S.apu.st=='bite') toast('APU IN BITE : attendre la fin du test'); else if(S.apu.st=='off') toast('APU : PWR/FUEL sur ON d\'abord'); };
-PBX.apuStart.get=()=>({t:false,b:S.apu.st=='avail',cls:'g'});
+PBX.apuStart.get=()=>({t:false,b:S.apu.st=='avail'||S.apu.st=='ready',cls:S.apu.st=='ready'?'a':'g'});
 PBX.gpu.get=()=>({t:pb('gpu')&&S.gpuAv,b:S.gpuAv,cls:'g',tcls:'w'});
 PBX.gpuDc.act=()=>{}; PBX.gpuDc.get=()=>({t:false,b:S.gpuAv,cls:'g'});
 for(const i of [0,1]){ const id=i?'eng2Start':'eng1Start';
