@@ -419,8 +419,11 @@ function pageSVG(p){
     s+=`<path d="M 672 58 q 22 22 24 60 v 162 l 130 70 v 18 l -130 -26 v 60 l 20 18 v 14 h -88 v -14 l 20 -18 v -60 l -130 26 v -18 l 130 -70 v -162 q 2 -38 24 -60 z" stroke="#9fd0f0" fill="none" stroke-width="2"/>`;
     s+=sr(660,84,24,12,CG)+sr(652,104,10,14,CG)+sr(682,104,10,14,CG)+sr(676,170,18,10,CG);
     const pd=S.doorOpen, sdv=S.doorOpen;
-    s+=sr(647,128,14,32,pd?CR:CG,pd?CR:'none')+sv(638,148,'PASSENGER',pd?CR:CG,11,'end')+sr(684,128,10,30,sdv?'#ffd21a':CG,sdv?'#ffd21a':'none')+sv(704,148,'SERVICE',sdv?'#ffd21a':CG,11);
-    s+=sr(649,250,9,26,CG,'#1f7a3a')+sr(686,250,9,26,CG,'#1f7a3a')+sr(649,338,9,30,pd?'#ffd21a':CG,pd?'#ffd21a':'none')+sv(640,345,'CARGO',pd?'#ffd21a':CG,11,'end');
+    const GF='#1f7a3a';
+    s+=sr(647,128,14,32,pd?CR:CG,pd?CR:GF)+sv(638,148,'PASSENGER',pd?CR:CG,11,'end')+sr(684,128,10,30,sdv?'#ffd21a':CG,sdv?'#ffd21a':GF)+sv(704,148,'SERVICE',sdv?'#ffd21a':CG,11);
+    s+=sr(649,250,9,26,CG,GF)+sr(686,250,9,26,CG,GF)+sr(649,338,9,30,pd?'#ffd21a':CG,pd?'#ffd21a':GF)+sv(640,345,'CARGO',pd?'#ffd21a':CG,11,'end');
+    s+=sv(672,410,pd?'▶ CLIC : FERMER LES PORTES':'PORTES FERMÉES ✓ (clic : ouvrir)',pd?'#36d7ff':CG,11,'middle');
+    s+=`<rect data-door="1" x="560" y="56" width="224" height="364" fill="#000" fill-opacity="0" style="cursor:pointer;pointer-events:all"><title>Fermer / ouvrir les portes</title></rect>`;
     s+=sv(745,82,'OXY',CW,12)+sv(800,82,'1840',CG,12,'end')+sv(810,82,'PSI',CW,12)+sv(745,100,'RATE',CW,12)+sv(800,100,'0',CG,12,'end');
   }
   else if(p=='CB'){ s+=`<rect x="470" y="14" width="400" height="22" fill="#9be02a" stroke="#ccc"/>`+sv(670,31,'CB  BY  ATA','#0b4d0b',14,'middle')+sv(760,62,'OPEN/TRIPPED  CB',CW,12,'middle')+sv(870,62,'1/1',CW,12,'end');

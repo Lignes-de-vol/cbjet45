@@ -8,7 +8,7 @@
     const hud=el(`<div id="hud">
       <div class="hT"><img src="${LOGO}" alt="" class="hLogo"><b>MChaCha</b> · ${BD.cs} Biarritz → Bordeaux <span id="hPh"></span></div>
       <div class="hV" id="vBar">${[['seat','Siège',1],['main','Planche',2],['ovh','Plafond',3],['ped','Pupitre',4],['out','Dehors',5],['cabin','Cabine',6]].map(([k,n,i])=>`<button data-view="${k}" title="Touche ${i}">${n}</button>`).join('')}</div>
-      <div class="hR"><button id="hRate" title="Accélération du temps">×1</button><button id="hPause">❚❚</button><button id="hVoice" title="Voix">🔊</button><button id="hMenuB">☰ Menu</button></div>
+      <div class="hR"><select id="hJump" title="Aller directement à une étape (synchronisé en session à deux)"><option value="">Aller à l'étape…</option></select><button id="hRate" title="Accélération du temps">×1</button><button id="hPause">❚❚</button><button id="hVoice" title="Voix">🔊</button><button id="hMenuB">☰ Menu</button></div>
     </div>`);
     document.body.appendChild(hud);
     const nb=$('#netBar'); if(nb){ nb.classList.add('hNet'); hud.appendChild(nb); }
@@ -19,6 +19,8 @@
     $('#hPause').onclick=()=>{ togglePause(); $('#hPause').textContent=S.paused?'▶':'❚❚'; };
     $('#hVoice').onclick=()=>{ VD.voice=!VD.voice; $('#hVoice').textContent=VD.voice?'🔊':'🔇'; if(!VD.voice){ try{speechSynthesis.cancel();}catch(e){} if(window._au) _au.pause(); } };
     $('#hMenuB').onclick=()=>menu(true);
+    const J=$('#hJump'); J.innerHTML+=PH().map((p,i)=>`<option value="${i}">${i+1}. ${esc(p.n)}</option>`).join('');
+    J.onchange=()=>{ const v=J.value; J.value=''; if(v==='') return; jumpTo(+v); };
     const m=el(`<div id="hMenu"><div class="hmIn">
       <div class="hmH"><img src="${LOGO}" alt="MChaCha" class="hmLogo"><div style="flex:1"><h2>MChaCha · Vol Biarritz → Bordeaux</h2><p>${BD.cs} · CRJ (CBJET-45) · ${BD.pax} passagers · FL ${BD.fl} · de l'arrivée à l'avion à la sortie de l'avion à Mérignac</p></div><button class="hmX" id="hmX">✕</button></div>
       <h3>1. Mode</h3>
@@ -72,7 +74,12 @@
     try{ localStorage.setItem('cbjVD',JSON.stringify({role:VD.role,lvl:VD.lvl,voice:VD.voice,assist:VD.assist})); }catch(e){}
     VD.start(ph); CK.setSeat(VD.role=='PM'?'L':'R'); CK.setView('seat'); menu(false);
   }
-  window.HUD={mode:'demo',menu,refreshMenu,build};
+  function hush(){ try{ if(window._au) _au.pause(); speechSynthesis.cancel(); }catch(e){} VD.speakEnd=0; }
+  function jumpTo(ph){ audioInit(); hush(); clearTimeout(VD.chT); VD.onePhase=false;
+    if(window.NET&&NET.conn&&NET.conn.open){ if(NET.guest){ NET.send({t:'vdstart',ph}); toast('Étape demandée à l\'hôte : '+(ph+1)); return; } NET.send({t:'hush'}); VD.demo=false; }
+    else if(HUD.mode=='demo'){ VD.demo=true; } else if(HUD.mode=='free'){ HUD.mode=VD.role=='PM'?'PM':'PF'; VD.demo=false; }
+    VD.start(ph); if(window.W3D&&W3D.pncReset) W3D.pncReset(); toast('Étape '+(ph+1)+' : '+VDP[ph].n); }
+  window.HUD={mode:'demo',menu,refreshMenu,build,jumpTo,hush};
   const enter0=VD.enter; VD.enter=function(i){ const s=VD.steps[i];
     if(s&&!VD.demo&&(VD.role=='PF'||VD.role=='PM')&&!(window.NET&&NET.conn&&NET.conn.open)&&s.acts&&s.acts.some(a=>/^thr=/.test(a.spec))&&s.r!=VD.role&&(s.r=='PF'||s.r=='PM')){ s.r=VD.role; s._mine=1; }
     return enter0.apply(VD,arguments); };
@@ -125,8 +132,11 @@
   setInterval(()=>{ if(!VD.on||!VD.voice) return; for(let k=VD.i;k<Math.min(VD.steps.length,VD.i+5);k++){ const s=VD.steps[k]; if(s&&s.s){ const c=clip(sayText(s),s.r); if(c) aud(c[0]); } } },400);
   speakDur=function(t){ const c=clip(t,VD.cur()&&VD.cur().r); return c&&VD.voice ? c[1]*1000+1500 : dur0(t); };
   speak=function(txt,who){ const c=VD.voice&&clip(txt,who);
+    { const k=who+'|'+txt, now=performance.now(); if(window._sayK===k&&now-window._sayT<2500) return; window._sayK=k; window._sayT=now; }
     if(!c) return speak0(txt,who);
     if(window.NET&&NET.host&&NET.conn) NET.send({t:'speak',txt,who});
+    // session à deux : le micro est coupé pendant la réplique, sinon le binôme l'entend une 2e fois (écho de ses haut-parleurs)
+    window.VOXBUSY=performance.now()+c[1]*1000+600;
     try{ if(window._au&&window._au!==aud(c[0])) _au.pause(); const au=aud(c[0]); window._au=au; au.currentTime=0;
       VD.speakEnd=performance.now()+c[1]*1000+1500;
       au.onplaying=()=>{ VD.speakEnd=performance.now()+Math.max(0,c[1]-au.currentTime)*1000+120; };
@@ -136,6 +146,13 @@
   // ----- réseau : curseur du collègue, crans, roulage -----
   if(window.NET){ const od=NET.onData; NET.onData=function(m){
       if(m&&m.t=='cur'){ if(window.CK) CK.remote={p:m.p,t:performance.now(),who:m.who||(NET.peerRole||'Collègue'),touch:m.touch}; return; }
+      if(m&&m.t=='hush'){ hush(); return; }
+      if(m&&m.t=='vdstart'&&NET.host){ jumpTo(m.ph); return; }
+      if(m&&m.t=='snap'&&NET.guest){ const ph0=VD.ph, on0=VD.on; const r=od.call(NET,m);
+        try{ const a=S.ac, want=dist(a,BD.arp)<dist(a,BZ.arp)?'LFBD':'LFBZ'; if((want=='LFBD')!=(RWY.thr.x==BD.thr.x)) setAirport(want);
+          const ra=S.fms&&S.fms.ra; const sig=ra&&ra.legs?ra.co+'|'+ra.legs.length+'|'+(ra.star||''):''; if(sig!==NET._rsig){ NET._rsig=sig; ROUTE=ra&&ra.legs?legGeo(ra.legs):[]; }
+          if(VD.ph!==ph0||(VD.on&&!on0)){ hush(); if(window.W3D&&W3D.pncReset) W3D.pncReset(); if(window.W3D&&W3D.snapPax) W3D.snapPax(); } }catch(e){}
+        return r; }
       if(m&&m.t=='vd'&&m.k=='boardOk'&&NET.host){ S.boardOk=true; return; }
       if(m&&m.t=='det'&&NET.host){ CK.setThrDetent(m.n); return; }
       if(m&&m.t=='role'&&NET.host&&m.r==VD.role){ NET.peerRole=m.r; roleConflict(m.r); NET.send({t:'roleConflict',r:m.r}); return; }
@@ -184,10 +201,28 @@
       <path d="M0,-76 l-8,13 h16z" fill="#ffd21a"/><path d="M-62,0 h30 v8 M62,0 h-30 v8" stroke="#ffd21a" stroke-width="5" fill="none" stroke-linejoin="round"/><circle r="4" fill="#ffd21a"/>
       <text y="84" fill="#9aa3ad" font-size="10" text-anchor="middle">ATT</text></svg>`; }
     function asiAng(v){ v=Math.max(40,Math.min(400,v)); return -160+(v<=250?(v-40)/210*220:220+(v-250)/150*100); }
-  function asi(){ let t=''; for(let v=40;v<=400;v+=10){ const a=asiAng(v)*Math.PI/180, big=v%50==0||v<=200&&v%20==0, l=big?13:7; t+=`<line x1="${Math.sin(a)*92}" y1="${-Math.cos(a)*92}" x2="${Math.sin(a)*(92-l)}" y2="${-Math.cos(a)*(92-l)}" stroke="#fff" stroke-width="${big?2.2:1.3}"/>`; }
-    for(const v of [40,60,80,100,120,140,160,180,200,220,250,300,350,400]){ const a=asiAng(v)*Math.PI/180; t+=`<text x="${Math.sin(a)*66}" y="${-Math.cos(a)*66+5}" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">${v}</text>`; }
-    return `<svg viewBox="-110 -110 220 220"><circle r="108" fill="#15171a"/><circle r="98" fill="#060708"/>${t}<text y="34" fill="#9aa3ad" font-size="12" text-anchor="middle">KNOTS</text><text y="-30" fill="#9aa3ad" font-size="11" text-anchor="middle">IAS</text>
-      <g id="sbIas"><path d="M-4,10 L0,-86 L4,10 Z" fill="#f2f2f2"/><circle r="9" fill="#2b2f34" stroke="#888"/></g></svg>`; }
+  function asi(){ const P=(v,r)=>{ const a=asiAng(v)*Math.PI/180; return [Math.sin(a)*r,-Math.cos(a)*r]; }; let t='';
+    // graduations : 5 kt jusqu'à 200, 10 kt au-delà (comme un anémomètre de secours d'avion de ligne)
+    for(let v=40;v<=400;v+=(v<200?5:10)){ const maj=v<=200?v%10==0:v%50==0, mid=v>200&&v%10==0&&!maj, l=maj?14:mid?9:6, [x1,y1]=P(v,93), [x2,y2]=P(v,93-l);
+      t+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#f4f4f0" stroke-width="${maj?2.4:1.2}" stroke-linecap="butt"/>`; }
+    for(const v of [40,60,80,100,120,140,160,200,250,300,350,400]){ const [x,y]=P(v,v<=200?67:69); t+=`<text x="${x.toFixed(1)}" y="${(y+6).toFixed(1)}" fill="#f4f4f0" font-size="${v<100?15:14}" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-weight="700" text-anchor="middle">${v}</text>`; }
+    // pointeur VMO rayé rouge et blanc (340 kt), fixe
+    const vm=asiAng(340); let bp=''; for(let k=0;k<4;k++) bp+=`<rect x="-2.8" y="${-94+k*4.6}" width="5.6" height="4.6" fill="${k%2?'#fff':'#d4141c'}"/>`;
+    const scr=[45,135,225,315].map(a=>{ const r=a*Math.PI/180; return `<g transform="translate(${(Math.sin(r)*103).toFixed(1)} ${(-Math.cos(r)*103).toFixed(1)}) rotate(${a+20})"><circle r="3.6" fill="url(#asScr)" stroke="#0a0a0a" stroke-width=".6"/><line x1="-2.6" x2="2.6" stroke="#1a1a1a" stroke-width="1"/></g>`; }).join('');
+    return `<svg viewBox="-110 -110 220 220"><defs>
+      <radialGradient id="asBez" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#3a3e43"/><stop offset=".7" stop-color="#202327"/><stop offset="1" stop-color="#0c0d0f"/></radialGradient>
+      <radialGradient id="asFace" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#16181b"/><stop offset="1" stop-color="#050506"/></radialGradient>
+      <radialGradient id="asHub" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#6b7178"/><stop offset="1" stop-color="#15171a"/></radialGradient>
+      <radialGradient id="asScr" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#9aa0a6"/><stop offset="1" stop-color="#3a3e43"/></radialGradient>
+      <linearGradient id="asGl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <filter id="asSh" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="1.6" dy="2.2" stdDeviation="1.4" flood-color="#000" flood-opacity=".8"/></filter></defs>
+      <circle r="109" fill="url(#asBez)"/><circle r="97.5" fill="#000" stroke="#4a4f55" stroke-width="1"/><circle r="96" fill="url(#asFace)"/>${scr}
+      ${t}<g transform="rotate(${vm.toFixed(1)})">${bp}</g>
+      <text y="-34" fill="#f4f4f0" font-size="11" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-weight="700" letter-spacing="1.5" text-anchor="middle">AIRSPEED</text>
+      <text y="40" fill="#f4f4f0" font-size="11" font-family="Barlow Condensed,Arial Narrow,Arial,sans-serif" font-weight="700" letter-spacing="1.5" text-anchor="middle">KNOTS</text>
+      <g id="sbIas"><g filter="url(#asSh)"><path d="M-2.6,0 L-1.4,-80 L0,-90 L1.4,-80 L2.6,0 L3.2,22 L-3.2,22 Z" fill="#f6f6f2"/><rect x="-5" y="14" width="10" height="14" rx="2" fill="#1b1d20"/></g>
+        <circle r="8.5" fill="url(#asHub)" stroke="#000" stroke-width="1"/><circle r="2.2" fill="#0a0a0a"/></g>
+      <ellipse cx="-14" cy="-46" rx="74" ry="44" fill="url(#asGl)" transform="rotate(-18)"/></svg>`; }
   function alt(){ let t=''; for(let i=0;i<50;i++){ const a=i*7.2*Math.PI/180, big=i%5==0; t+=`<line x1="${Math.sin(a)*92}" y1="${-Math.cos(a)*92}" x2="${Math.sin(a)*(92-(big?13:7))}" y2="${-Math.cos(a)*(92-(big?13:7))}" stroke="#fff" stroke-width="${big?2.2:1.2}"/>`; }
     for(let i=0;i<10;i++){ const a=i*36*Math.PI/180; t+=`<text x="${Math.sin(a)*68}" y="${-Math.cos(a)*68+6}" fill="#fff" font-size="18" font-weight="700" text-anchor="middle">${i}</text>`; }
     return `<svg viewBox="-110 -110 220 220"><circle r="108" fill="#15171a"/><circle r="98" fill="#060708"/>${t}

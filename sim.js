@@ -326,7 +326,7 @@ function tick(){
     for(let k=0;k<n;k++){ P=elec(); apuTick(h); airTick(); hydTick(h); engTick(h); cfgTick(h); if(S.scripted){ S.fd=fdLogic(); } else flight(h); }
     if(S.scripted && window.VD) VD.envTick(dt);
     if(S.toCfgT>0) S.toCfgT-=dt; if(S.noToCfgT>0) S.noToCfgT-=dt; if(S.apDiscT>0) S.apDiscT-=dt;
-    if(S.chrono.run) S.chrono.t+=dt;
+    if(S.chrono.run) S.chrono.t+=dt; if(S.chronoR&&S.chronoR.run) S.chronoR.t+=dt;
     // alarme configuration à la mise de poussée
     if(S.ac.gnd && (E[0].n1>70||E[1].n1>70) && !toConfigCheck() && S.noToCfgT<=0) S.noToCfgT=4;
     casTick(dt);

@@ -21,7 +21,7 @@ var CK = (function(){
   const pnlBy = (scope,title)=>[...scope.querySelectorAll('.pnl')].find(p=>{ const t=p.querySelector(':scope>.pt'); return t && t.textContent.trim().toUpperCase().startsWith(title); });
   function mirrorClone(src){ const c=src.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id')); c.classList.add('mirror'); MIRRORS.push([src,c]); return c; }
   const MIRRORS=[];
-  function syncMirrors(){ for(const [s,c] of MIRRORS){ if(c._h!==s.innerHTML){ c._h=s.innerHTML; c.innerHTML=s.innerHTML; c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id')); if(c._t){ const t=c.querySelector('.pt'); if(t) t.textContent=c._t; } } } }
+  function syncMirrors(){ for(const [s,c] of MIRRORS){ if(c._h!==s.innerHTML){ c._h=s.innerHTML; c.innerHTML=s.innerHTML; c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id')); if(c._t){ const t=c.querySelector('.pt'); if(t) t.textContent=c._t; } if(c._fix) c._fix(c); } } }
 
   function buildDom(){
     const host=document.createElement('div'); host.id='ckHold'; document.body.appendChild(host);
@@ -29,7 +29,7 @@ var CK = (function(){
     const ovh=$('#v-ovh'); ovh.classList.add('on','p3d'); panels.ovh=ovh;
     // Auvent + FCP, avec l'auvent F/O (copie fonctionnelle)
     const gsSrc=$('#v-main .gs'); const gs=document.createElement('div'); gs.className='p3d gs3d'; gs.appendChild(gsSrc);
-    const auv=pnlBy(gsSrc,'AUVENT'); if(auv){ const c=mirrorClone(auv); c._t='AUVENT OPL'; c.querySelector('.pt').textContent=c._t; gsSrc.querySelector('.row').appendChild(c); }
+    const auv=pnlBy(gsSrc,'AUVENT'); if(auv){ const c=mirrorClone(auv); c._t='AUVENT OPL'; c.querySelector('.pt').textContent=c._t; c._fix=x=>{ const b=x.querySelector('[data-id="chrono"]'); if(b) b.dataset.id='chronoR'; const d=x.querySelector('.chrD'); if(d){ d.dataset.k='chronoR'; const r=S.chronoR; d.textContent=r&&r.shown?String(Math.floor(r.t/60)).padStart(2,'0')+':'+String(Math.floor(r.t)%60).padStart(2,'0'):'CHR'; d.classList.toggle('run',!!(r&&r.run)); } }; c._fix(c); gsSrc.querySelector('.row').appendChild(c); }
     panels.gs=gs;
     // Planche de bord : disposition du poste MAT-FC (photos)
     const mv=$('#v-main');
@@ -52,6 +52,10 @@ var CK = (function(){
     pc.innerHTML='<div class="pcol pC"></div><div class="pcol pD"></div>'; pc.querySelector('.pC').append(man,ecl); pc.querySelector('.pD').append(trm,rtu);
     panels.pc=pc;
     buildQuadrant(man);
+    // frein de parc : poignée en T rouge (tirée et tournée = serré)
+    { const o=pc.querySelector('.ctl[data-id="pbrake"]'); if(o){ o.classList.add('hid3');
+        const h=document.createElement('div'); h.className='pbk3'; h.dataset.tg='pbrake'; h.innerHTML='<div class="pbkW"><div class="pbkH"><i></i></div></div><span>PARKING BRAKE</span><em></em>'; o.parentElement.insertBefore(h,o);
+        h.addEventListener('click',e=>{ e.stopPropagation(); const on=sw('pbrake')=='ON'; route({id:'pbrake',fx:on?0.1:0.9,fy:.5,z:'',v:''}); }); } }
     for(const k in panels) host.appendChild(panels[k]);
   }
 
@@ -81,6 +85,7 @@ var CK = (function(){
   function quadTick(){ const k=$('#qKnob'); if(!k) return; const t=(S.thr[0]+S.thr[1])/2, d=DET.find(x=>x[0]==S.thrDet);
     k.style.top=(d?d[2]:(1-Math.min(t,.92)/0.92)*82+4)+'%';
     $('#qVal').textContent=(S.thrDet||'—')+' · N1 '+Math.round((E[0].n1+E[1].n1)/2)+' %'; $$('.qDet').forEach(b=>b.classList.toggle('on',b.dataset.det==S.thrDet));
+    const pk=document.querySelector('.pbk3'); if(pk){ const on=sw('pbrake')=='ON'; pk.classList.toggle('on',on); pk.querySelector('em').textContent=on?'SERRÉ':'DESSERRÉ'; }
     const sb=document.querySelector('.splr3'); if(sb) sb.classList.toggle('ext',sw('splr')=='EXTENDED'); $$('.fuel3 .fSlot').forEach(f=>f.classList.toggle('open',sw(f.dataset.f)=='OPEN')); }
 
   // ---------- Scène ----------

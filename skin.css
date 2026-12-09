@@ -484,3 +484,7 @@ body.school .pnl>.pt{font-size:15.5px!important;font-weight:600;letter-spacing:.
 .bzDemo{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.bzDemo .ibtn{font-size:15px;padding:9px 16px}
 body.school #v-ovh .pb.vlv:not(.bk) .box{background:linear-gradient(#ecedea,#d9dad6)!important;box-shadow:0 0 0 2px #222,0 0 0 3px #555!important}
 body.school #v-ovh .pb.vlv:not(.bk) .box span{color:#222!important;text-shadow:none!important}
+/* chrono d'auvent (un par côté) : départ → arrêt → remise à zéro */
+.mb.chr .btn{min-width:62px;font-weight:800;letter-spacing:.5px}
+.chrD{align-self:center;font:700 17px "B612 Mono",monospace;color:#ff8a3d;background:#0d0805;border:2px solid #2a2d31;border-radius:4px;padding:3px 7px;min-width:62px;text-align:center;box-shadow:inset 0 0 6px #000}
+.chrD.run{color:#ffb070;text-shadow:0 0 6px #ff7a1f}

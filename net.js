@@ -119,7 +119,7 @@ NET.onData=function(m){
     if(m.t=='hello'){ NET.peerRole=m.role; if(m.role==VD.role){ VD.role=m.role=='PF'?'PM':'PF'; NET.send({t:'role',r:VD.role}); toast('L\'hôte est déjà '+m.role+' : vous êtes '+VD.role); } }
     else if(m.t=='roleBusy'){ VD.role=m.r=='PF'?'PM':'PF'; NET.send({t:'role',r:VD.role}); toast(m.r+' déjà pris : vous êtes '+VD.role); }
     else if(m.t=='snap'){ NET.applySnap(m); }
-    else if(m.t=='speak'){ speak(m.txt,m.who); }
+    else if(m.t=='speak'){ const k=m.who+'|'+m.txt, now=performance.now(); if(NET._lastSay===k&&now-NET._lastSayT<6000) return; NET._lastSay=k; NET._lastSayT=now; speak(m.txt,m.who); }
     else if(m.t=='full'){ netStatus('','Cette session a déjà deux pilotes.'); }
   }
 };
@@ -274,7 +274,7 @@ var RVOX=(function(){
     const c=ctx(); R.src=c.createMediaStreamSource(R.stream); R.proc=c.createScriptProcessor(2048,1,1); const ratio=c.sampleRate/8000; let acc=0, sum=0, n=0;
     R.proc.onaudioprocess=e=>{ const d=e.inputBuffer.getChannelData(0); let lvl=0;
       for(let i=0;i<d.length;i++){ sum+=d[i]; n++; acc+=1; if(acc>=ratio){ acc-=ratio; R.buf.push(enc(sum/n)); sum=0; n=0; } lvl=Math.max(lvl,Math.abs(d[i])); }
-      if(R.buf.length>=1280){ const a=R.buf.splice(0,1280); if(R.on){ let bin=''; for(const b of a) bin+=String.fromCharCode(b); NET.send({t:'au',d:btoa(bin),q:R.seq++}); } }
+      if(R.buf.length>=1280){ const a=R.buf.splice(0,1280); if(R.on&&performance.now()>=(window.VOXBUSY||0)){ let bin=''; for(const b of a) bin+=String.fromCharCode(b); NET.send({t:'au',d:btoa(bin),q:R.seq++}); } }
       R.lvl=lvl; };
     const mute=c.createGain(); mute.gain.value=0; R.src.connect(R.proc); R.proc.connect(mute); mute.connect(c.destination); R.on=true; return true; };
   R.toggle=async function(){ if(!R.proc){ const ok=await R.start(); if(!ok) return; } else R.on=!R.on; NET.micOn=R.on; NET.send({t:'mic',on:R.on}); NET.renderBar&&NET.renderBar(); toast(R.on?'Micro activé (par le relais)':'Micro coupé'); };
@@ -288,3 +288,6 @@ var RVOX=(function(){
 (function(){ const od=NET.onData; NET.onData=function(m){ if(m&&m.t=='au'){ RVOX.play(m.d); return; } return od.apply(NET,arguments); }; })();
 // le son (voix de l'ordinateur et du binôme) est débloqué au premier geste sur la page
 (function(){ const un=()=>{ try{ audioInit(); const C=window.AudioContext||window.webkitAudioContext; if(RVOX&&!RVOX.ctx){ RVOX.ctx=new C(); } RVOX.ctx&&RVOX.ctx.resume&&RVOX.ctx.resume(); const a=new Audio('data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq'); a.volume=0.01; a.play().catch(()=>{}); }catch(e){} removeEventListener('pointerdown',un,true); }; addEventListener('pointerdown',un,true); })();
+
+// anti-écho : micro WebRTC coupé tant qu'une réplique (cordo, mécano, PNC, ATC) est jouée localement
+setInterval(()=>{ if(!NET.stream) return; const on=NET.micOn&&performance.now()>=(window.VOXBUSY||0); NET.stream.getAudioTracks().forEach(t=>{ if(t.enabled!==on) t.enabled=on; }); },100);

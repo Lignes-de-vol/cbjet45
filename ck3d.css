@@ -126,3 +126,14 @@ body.mode3d #vdCard.hudP.cmp{width:auto;max-width:min(760px,calc(100vw - 20px))}
 #vdCard.cmp .cmpB{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 2px}
 #vdCard.cmp .cmpT{font:700 13px Manrope,sans-serif;color:#7a4a74;margin-right:4px}
 #vdCard [data-vd="skip"]{max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud #hJump{font:600 13px Manrope,system-ui,sans-serif;background:#1c2a3dcc;color:#e8eef5;border:1px solid #3a5272;border-radius:8px;padding:6px 8px;max-width:190px}
+.pc3d .flapl{flex-direction:column!important}
+.pbk3{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;padding:6px 10px;margin:4px;border-radius:10px;background:#2a2f35;box-shadow:inset 0 0 0 2px #4a525b}
+.pbk3 .pbkW{position:relative;width:92px;height:62px;border-radius:8px;background:#0e1013;box-shadow:inset 0 0 0 2px #444;display:flex;align-items:center;justify-content:center}
+.pbk3 .pbkH{width:70px;height:22px;border-radius:11px;background:linear-gradient(#ff6b5b,#c01616 60%,#7a0b0b);box-shadow:0 3px 0 #3d0606,0 5px 9px #000c;transition:transform .35s,box-shadow .35s;position:relative}
+.pbk3 .pbkH i{position:absolute;left:31px;top:-12px;width:8px;height:14px;background:#888;border-radius:2px}
+.pbk3.on .pbkH{transform:rotate(90deg) scale(1.12);box-shadow:0 8px 0 #3d0606,0 12px 14px #000d}
+.pbk3 span{font:700 10px "Barlow Condensed",sans-serif;letter-spacing:.1em;color:#e8edf2}
+.pbk3 em{font:700 11px "B612 Mono",monospace;font-style:normal;color:#5dff94}.pbk3.on em{color:#ff5a4a}
+.pbk3.tgt{outline:3px solid #ff2bd6;outline-offset:2px}
+.pc3d .hid3{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;overflow:hidden!important}

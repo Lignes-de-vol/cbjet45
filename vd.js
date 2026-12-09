@@ -405,6 +405,7 @@ function isFr(t){ return /[ÉÈÀÇÊÔÛÎéèàçêôûî]|^(LE |NOUS |TU |BIE
 function speakDur(t){ return VD.voice&&TTS.ok ? 700+t.length*62 : 900+t.length*25; }
 function voiceFor(fr){ const v=speechSynthesis.getVoices(); return fr ? (v.find(x=>/fr[-_]FR/i.test(x.lang))||v.find(x=>/^fr/i.test(x.lang))) : (v.find(x=>/en[-_]GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))); }
 function speak(txt,who){
+  window.VOXBUSY=performance.now()+speakDur(txt)+600;
   if(window.NET&&NET.host&&NET.conn) NET.send({t:'speak',txt,who});
   if(!VD.voice||!TTS.ok) return;
   try{ const fr=isFr(txt), u=new SpeechSynthesisUtterance(txt.replace(/\.\.\./g,', ').toLowerCase()); const v=voiceFor(fr); if(v) u.voice=v; u.lang=fr?'fr-FR':'en-GB';

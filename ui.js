@@ -82,7 +82,7 @@ $('#v-main').innerHTML = `<style>.gs{background:#2f3439;border-radius:10px;paddi
 .big .box{width:58px;height:40px}.tail{font:700 22px "B612 Mono",monospace;background:#e9ecef;color:#111;border-radius:4px;padding:2px 10px;display:inline-block}
 .clock{font:700 20px "B612 Mono",monospace;color:#ff8a3d;background:#110b06;border:4px solid #222;border-radius:50%;width:92px;height:92px;display:grid;place-items:center}</style>
 <div class="gs"><div class="row" style="flex-wrap:nowrap;align-items:stretch;margin:0">
- ${PN('AUVENT CDB',MB('chrono','CHRONO','CHRONO',chronoBtn,'round')+'<span class="big">'+PB('mc','',{top:'MASTER',on:'CAUTION'})+PB('mw','',{top:'MASTER',on:'WARNING'})+'</span>'+PB('stallL','',{top:'STALL',on:''})+PB('gpwsL','',{top:'GPWS',on:''})+PB('gsL','',{top:'G/S',on:''}))}
+ ${PN('AUVENT CDB',MB('chrono','CHRONO','CHRONO',()=>chronoBtn('chrono'),'chr')+'<div class="chrD" data-k="chrono">CHR</div>'+'<span class="big">'+PB('mc','',{top:'MASTER',on:'CAUTION'})+PB('mw','',{top:'MASTER',on:'WARNING'})+'</span>'+PB('stallL','',{top:'STALL',on:''})+PB('gpwsL','',{top:'GPWS',on:''})+PB('gsL','',{top:'G/S',on:''}))}
  ${PN('FLIGHT CONTROL PANEL (FCP)',
   KB('crs1','CRS 1',{v:()=>pad(S.fcp.crs1),d:(s,b)=>S.fcp.crs1=wrap360(S.fcp.crs1+s*(b?10:1)),p:()=>S.fcp.crs1=Math.round(brgTo({x:0,y:0}))})+
   KB('spd','SPEED',{v:()=>S.fcp.mach?'M.'+String(S.fcp.machV||74):pad(S.fcp.spd),d:(s,b)=>{ if(S.fcp.mach) S.fcp.machV=clamp((S.fcp.machV||74)+s,50,85); else S.fcp.spd=clamp(S.fcp.spd+s*(b?10:1),100,340); },p:()=>{S.fcp.mach=!S.fcp.mach; if(S.fcp.mach) S.fcp.machV=Math.round(S.ac.mach*100)||74;}})+
@@ -167,15 +167,17 @@ function ctlAct(el,z,ev){
   if(explore) setTimeout(()=>showPop(el,id,ev),0);
   const r=el.getBoundingClientRect();
   const d={id,z:z||'',v:(ev.target.dataset&&ev.target.dataset.v)||'',fx:ev.clientX?(ev.clientX-r.left)/r.width:.9,fy:ev.clientY?(ev.clientY-r.top)/r.height:.3,shiftKey:!!ev.shiftKey};
+  if(CT[id]&&CT[id].k=='sw'&&ev.button===0&&!el.classList.contains('hid3')) d.dir=1;
   if(el.classList.contains('spring')){ el.classList.add('flick'); setTimeout(()=>el.classList.remove('flick'),350); }
   route(d);
 }
 function route(d){ if(window.NET&&NET.guest){ NET.send({t:'ctl',d}); return; } doCtl(d); if(window.VD) VD.onUser(d.id); }
 function doCtl(d){
   const id=d.id, ct=CT[id];
+  if(id=='flaps'&&(!d.v||d.v==sw('flaps')||d.dir)){ const fl=['0','1','2','3','FULL'], i=fl.indexOf(sw('flaps')); let st=d.dir||1; if(i+st>4||i+st<0) st=-st; d.v=fl[clamp(i+st,0,4)]; }
   if(id=='gear'||id=='flaps'){ if(d.v) leverSet(id,d.v); return; }
   if(!ct) return;
-  if(ct.k=='sw'){ const p=ct.p, i=p.indexOf(sw(id)); const ni=clamp(i+(d.fx<.42?-1:1),0,p.length-1); if(ni!=i){ setC(id,p[ni]); swChange(id,p[i],p[ni]); sound('click'); } }
+  if(ct.k=='sw'){ const p=ct.p, i=p.indexOf(sw(id)); let st=d.dir?d.dir:(d.fx<.42?-1:1); if(d.dir&&(i+st<0||i+st>p.length-1)) st=-st; const ni=clamp(i+st,0,p.length-1); if(ni!=i){ setC(id,p[ni]); swChange(id,p[i],p[ni]); sound('click'); } }
   else if(ct.k=='tg'){ const p=ct.p, i=p.indexOf(sw(id)); const ni = p.length==2 ? 1-i : clamp(i+((ct.h?d.fx<.5:d.fy<.5)?1:-1),0,2); if(ni!=i){ setC(id,p[ni]); swChange(id,p[i],p[ni]); sound('click'); } }
   else if(ct.k=='pb'){ const o=PBX[id]; if(o.act) o.act(); else setC(id,!pb(id)); pbChange(id); sound('click'); }
   else if(ct.k=='mb'){ ACT[id]&&ACT[id](d); }
@@ -192,7 +194,12 @@ document.addEventListener('click',ev=>{
   ctlAct(el, ev.target.dataset.z, ev);
 });
 document.addEventListener('wheel',ev=>{ const el=ev.target.closest('.kn'); if(!el) return; ev.preventDefault(); route({id:el.dataset.id,z:ev.deltaY<0?'+':'-',shiftKey:ev.shiftKey}); showGuide(el.dataset.id); },{passive:false});
-document.addEventListener('contextmenu',ev=>{ const el=ev.target.closest('.sw,.tg'); if(!el) return; ev.preventDefault(); });
+document.addEventListener('contextmenu',ev=>{ const el=ev.target.closest('.ctl[data-id]'); if(!el) return; const id=el.dataset.id, ct=CT[id]; if(!ct&&id!='flaps') return; ev.preventDefault();
+  // clic droit : rotacteur et levier des volets dans l'autre sens, bouton rotatif d'un cran en arrière
+  if(id=='flaps') { audioInit(); route({id,z:'',v:'',dir:-1,fx:.5,fy:.5}); return; }
+  if(ct.k=='sw'){ audioInit(); showGuide(id); route({id,z:'',v:'',dir:-1,fx:.1,fy:.5}); return; }
+  if(ct.k=='kn'){ audioInit(); route({id,z:'-',shiftKey:ev.shiftKey}); return; } });
+document.addEventListener('wheel',ev=>{ const el=ev.target.closest('[data-id="flaps"]'); if(!el) return; ev.preventDefault(); route({id:'flaps',z:'',v:'',dir:ev.deltaY>0?1:-1,fx:.5,fy:.5}); },{passive:false});
 function leverSet(id,v){
   if(id=='gear'){ S.gearLever=v; if(v=='UP'&&S.ac.gnd) toast('Train : verrou sol (avion au sol)'); return; }
   const prev=sw('flaps'); setC('flaps',v);
@@ -243,11 +250,14 @@ function fdStby(){ Object.assign(S.fcp,{lat:'',vert:'',latArm:'',vertArm:'',vert
 function apBtn(){ if(S.fcp.ap){ apOff(true); return; } if(S.ac.gnd){toast('PA : non engageable au sol');return;}
   fdOn(); if(!S.fcp.lat) S.fcp.lat='ROLL'; if(!S.fcp.vert){S.fcp.vert='PITCH';S.fcp.pitchHold=S.ac.pitch;} S.fcp.ap=true; }
 function togaBtn(){ audioInit(); fdOn(); Object.assign(S.fcp,{lat:'TOGA',vert:'TOGA',togaHdg:S.ac.hdg,latArm:''}); S.togaGA=!S.ac.gnd; apOff(false); showGuide('toga'); }
-function chronoBtn(){ const c=S.chrono; if(!c.shown){c.shown=true;c.run=true;c.t=0;} else if(c.run) c.run=false; else {c.shown=false;c.t=0;} }
+function chronoBtn(k){ if(typeof k!='string') k='chrono'; if(!S[k]) S[k]={run:false,t:0,shown:false}; const c=S[k]; if(!c.shown){c.shown=true;c.run=true;c.t=0;} else if(c.run) c.run=false; else {c.shown=false;c.t=0;} }
 function toCfgTest(){ if(toConfigCheck()){ S.toCfgT=6; S.toCfgOk=true; } else { S.noToCfgT=5; S.toCfgOk=false; } }
 function fireTest(){ S.testFireT=3; }
 function brgTo(p){ return wrap360(Math.atan2(p.x-S.ac.x,p.y-S.ac.y)/D2R); }
-function ecpPage(p){ if(p=='PRI'){ S.msgs.filter(m=>m.c=='a').forEach(m=>S.boxA.add(m.t)); return; } if(p=='STAT'&&S.page=='STAT'){ S.msgs.filter(m=>m.c=='w').forEach(m=>S.boxW.add(m.t)); return; } S.page=p; }
+function ecpPage(p){ if(p=='DOOR'&&S.page=='DOOR'){ toggleDoors(); return; } if(p=='PRI'){ S.msgs.filter(m=>m.c=='a').forEach(m=>S.boxA.add(m.t)); return; } if(p=='STAT'&&S.page=='STAT'){ S.msgs.filter(m=>m.c=='w').forEach(m=>S.boxW.add(m.t)); return; } S.page=p; }
+function toggleDoors(){ if(!S.ac.gnd&&!S.doorOpen) return; S.doorOpen=!S.doorOpen; sound('click'); if(typeof toast=='function') toast(S.doorOpen?'Portes OUVERTES':'Portes FERMÉES (passager, service, soute)'); }
+// clic sur le schéma de la page DOORS = même effet que la 2e pression sur DOOR
+document.addEventListener('click',e=>{ const t=e.target&&e.target.closest&&e.target.closest('[data-door]'); if(t) route({id:'eDOOR'}); });
 function selVal(){ const m=sw('selMode'); if(m=='MDA') return 'MDA '+S.dcp.mda; if(m=='DH') return 'DH '+S.dcp.dh; return m+' '+(S.spd[m.toLowerCase()]||'---'); }
 function selAdj(s,b){ const m=sw('selMode'); if(m=='MDA') S.dcp.mda=clamp(S.dcp.mda+s*(b?100:10),0,9990); else if(m=='DH') S.dcp.dh=clamp(S.dcp.dh+s*(b?100:10),0,990); else { const k=m.toLowerCase(); S.spd[k]=clamp((S.spd[k]||120)+s*(b?10:1),80,250); } }
 
@@ -326,6 +336,7 @@ function refreshPanels(){
   const r=S.rtu, row=(k,a,b)=>(r.sel==k?'▶':' ')+k.padEnd(4)+a.padStart(8)+'  '+b.padStart(8);
   $('#rtuScr').textContent = dc ? [row('COM',r.com[0],r.com[1]),row('NAV',r.nav[0],r.nav[1]),row('ADF',r.adf[0],r.adf[1]),(r.sel=='ATC'?'▶':' ')+'ATC'+String(S.xpdr.side).padEnd(2)+S.xpdr.code.padStart(7)+'  '+S.xpdr.mode.padStart(8)].join('\n') : '\n\n\n';
   $('#stick i').style.transform=`translate(${S.stick.x*40}px,${S.stick.y*40}px)`;
+  document.querySelectorAll('.chrD').forEach(e=>{ const c=S[e.dataset.k]; const v=c&&c.shown?pad(Math.floor(c.t/60),2)+':'+pad(Math.floor(c.t)%60,2):'CHR'; if(e.textContent!==v) e.textContent=v; e.classList.toggle('run',!!(c&&c.run)); });
   const ck=$('#clockCdb'); if(ck){ const t=Math.floor(S.chrono.t); ck.textContent=S.chrono.shown?pad(Math.floor(t/60),2)+':'+pad(t%60,2):utcStr().slice(0,5); }
   if(S.cvrT>0) S.cvrT-=.1; if(S.testFireT>0) S.testFireT-=.1; if(S.identT>0) S.identT-=.1;
 }
@@ -891,3 +902,6 @@ function simLayoutTick(){ if(!document.body.classList.contains('ckView')) return
   if(!$('#scrBand').classList.contains('noopl')){ const c1=$('#bsNdR canvas'), c2=$('#bsPfdR canvas'); c1.getContext('2d').drawImage($('#nd'),0,0); c2.getContext('2d').drawImage($('#pfd'),0,0); } }
 { const _sv2=showView; showView=function(v){ _sv2(v); document.body.classList.toggle('tkoView',v=='tko'); placeScreens(); $$('#selector .sp').forEach(b=>b.classList.toggle('on',b.dataset.go==v)); }; }
 showView(curView);
+
+// chrono côté F/O (auvent OPL) : état séparé S.chronoR
+reg('chronoR','mb','CHRONO'); ACT.chronoR=()=>chronoBtn('chronoR');
