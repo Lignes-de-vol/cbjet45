@@ -109,11 +109,19 @@
   const VOX=window.VOX||{}; const norm=t=>String(t).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]+/g,' ').trim();
   const speak0=speak, dur0=speakDur;
   function clip(txt,who){ return VOX[who+'|'+norm(txt)]||VOX['*|'+norm(txt)]; }
-  speakDur=function(t){ const c=clip(t,VD.cur()&&VD.cur().r); return c&&VD.voice ? c[1]*1000+250 : dur0(t); };
+  // les enregistrements sont préchargés quelques étapes à l'avance, et la fin de l'annonce est
+  // calée sur la lecture réelle (début effectif du son), pour que les actions suivent la voix.
+  const AUD=new Map(); function aud(src){ let a=AUD.get(src); if(!a){ a=new Audio(); a.preload='auto'; a.src=src; try{ a.load(); }catch(e){} AUD.set(src,a); if(AUD.size>40){ const k=AUD.keys().next().value; AUD.delete(k); } } return a; }
+  setInterval(()=>{ if(!VD.on||!VD.voice) return; for(let k=VD.i;k<Math.min(VD.steps.length,VD.i+5);k++){ const s=VD.steps[k]; if(s&&s.s){ const c=clip(sayText(s),s.r); if(c) aud(c[0]); } } },400);
+  speakDur=function(t){ const c=clip(t,VD.cur()&&VD.cur().r); return c&&VD.voice ? c[1]*1000+1500 : dur0(t); };
   speak=function(txt,who){ const c=VD.voice&&clip(txt,who);
     if(!c) return speak0(txt,who);
     if(window.NET&&NET.host&&NET.conn) NET.send({t:'speak',txt,who});
-    try{ if(window._au) _au.pause(); const au=new Audio(c[0]); window._au=au; au.onended=()=>{ VD.speakEnd=Math.min(VD.speakEnd,performance.now()); }; au.play().catch(()=>speak0(txt,who)); VD.speakEnd=performance.now()+c[1]*1000+250; }catch(e){ speak0(txt,who); } };
+    try{ if(window._au&&window._au!==aud(c[0])) _au.pause(); const au=aud(c[0]); window._au=au; au.currentTime=0;
+      VD.speakEnd=performance.now()+c[1]*1000+1500;
+      au.onplaying=()=>{ VD.speakEnd=performance.now()+Math.max(0,c[1]-au.currentTime)*1000+120; };
+      au.onended=()=>{ VD.speakEnd=Math.min(VD.speakEnd,performance.now()); };
+      au.play().catch(()=>{ VD.speakEnd=performance.now()+dur0(txt); speak0(txt,who); }); }catch(e){ speak0(txt,who); } };
 
   // ----- réseau : curseur du collègue, crans, roulage -----
   if(window.NET){ const od=NET.onData; NET.onData=function(m){
