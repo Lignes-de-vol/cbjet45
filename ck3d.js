@@ -15,7 +15,7 @@ var CK = (function(){
   };
   let renderer, cssR, scene, camera, acGroup, ckGroup, root, cssRoot, rayPlanes=[], panels={};
   const cam = { seat:'L', yaw:0, pitch:-14, fov:68, tYaw:0, tPitch:-14, tFov:68 };
-  let lastT=0, ready=false;
+  let lastT=0, ready=false; const PERF={acc:0,n:0};
 
   // ---------- Construction des panneaux DOM ----------
   const pnlBy = (scope,title)=>[...scope.querySelectorAll('.pnl')].find(p=>{ const t=p.querySelector(':scope>.pt'); return t && t.textContent.trim().toUpperCase().startsWith(title); });
@@ -260,6 +260,11 @@ var CK = (function(){
   // ---------- Boucle ----------
   function frame(now){
     requestAnimationFrame(frame); const dt=Math.min(.1,(now-lastT)/1000||0.016); lastT=now; if(!ready) return;
+    // qualité adaptative : on baisse la résolution si l'appareil peine, on la remonte s'il est à l'aise
+    PERF.acc+=dt; PERF.n++; if(PERF.acc>2.5){ const ms=PERF.acc/PERF.n*1000; PERF.acc=0; PERF.n=0; X.fps=Math.round(1000/ms);
+      const pr=renderer.getPixelRatio(), max=Math.min(devicePixelRatio||1,1.75);
+      if(ms>38&&pr>0.6){ renderer.setPixelRatio(Math.max(0.6,pr-0.2)); renderer.setSize(innerWidth,innerHeight,false); X.lowQ=true; }
+      else if(ms<20&&pr<max){ renderer.setPixelRatio(Math.min(max,pr+0.1)); renderer.setSize(innerWidth,innerHeight,false); } }
     applyCam(dt);
     if(X.door){ const tgt=X.doorOpen?-1.6:0; X.door.rotation.y+=(tgt-X.door.rotation.y)*Math.min(1,dt*3); }
     if(window.W3D) W3D.update(dt,acGroup,camera);

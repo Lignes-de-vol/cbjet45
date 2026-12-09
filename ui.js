@@ -305,11 +305,16 @@ function refreshPanels(){
       c.b.textContent=bt;
       const bl = test || (dc && (g.b || !!o.off));
       c.b.className='b '+(bl?(g.cls||LIT_ON[bt]||'w'):'');
-      if(o.off && !g.b && dc && !test) c.b.className={b10L:1,b10R:1,b10Iso:1,apuLcv:1}[c.id]?'b':'b w';
+      if(o.off && !g.b && dc && !test) c.b.className='b w';
       c.t.className='t '+((test||(dc&&g.t))?(g.tcls||g.cls||(o.top=='AVAIL'?'g':o.top=='FIRE'?'r':'a')):'');
       // rétroéclairage façon MAT-FC (vidéos) : voyants de position (OPEN / CLSD…) éclairés dès que l'avion est alimenté en courant alternatif
       if(c.ovh===undefined) c.ovh=!!c.el.closest('#v-ovh');
-      if(c.ovh){ const B10={b10L:1,b10R:1,b10Iso:1,apuLcv:1}; const lit = test || (B10[c.id] ? (dc && !!g.b) : o.off ? (P.ac && !(c.id=='b14Iso'&&!g.b)) : (dc && (g.b||g.t) && !['c'].includes(g.cls))) || (c.id=='apuStart'&&dc&&S.apu.st=='start');
+      // robinets de prélèvement (comme au simulateur MAT-FC) : L et R affichent CLSD, allumé quand le robinet est fermé ;
+      // APU LCV et ISOL affichent OPEN, allumé quand le robinet est ouvert
+      const VCL={b10L:1,b10R:1,b14L:1,b14R:1}, VOP={apuLcv:1,b10Iso:1,b14Iso:1};
+      if(VCL[c.id]||VOP[c.id]){ const open=!!g.b; c.b.textContent=VCL[c.id]?'CLSD':'OPEN'; c.b.className='b'; if(c.t) c.t.className='t';
+        const lit3=test||(dc&&(VCL[c.id]?!open:open)); if(c.ovh===undefined) c.ovh=!!c.el.closest('#v-ovh'); if(c.bk!==lit3){ c.bk=lit3; c.el.classList.toggle('bk',lit3); } c.el.classList.add('vlv'); continue; }
+      if(c.ovh){ const lit = test || (o.off ? (P.ac && !(c.id=='b14Iso'&&!g.b)) : (dc && (g.b||g.t) && !['c'].includes(g.cls))) || (c.id=='apuStart'&&dc&&S.apu.st=='start');
         if(c.bk!==lit){ c.bk=lit; c.el.classList.toggle('bk',lit); } } }
     else if(ct.k=='kn'){ c.val.textContent=KN[c.id].v(); }
   }

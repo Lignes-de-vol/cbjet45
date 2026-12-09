@@ -225,3 +225,19 @@
     const want=/_board$/.test(ph)&&S.pncAsk&&!S.boardOk&&performance.now()>hideUntil;
     dlg(want); const st=document.getElementById('pdS'); if(st) st.textContent=S.c.seatBelt!=='OFF'?'En attente de SEAT BELT OFF':''; },400);
 })();
+// ===================== Vignettes d'ambiance (non bloquantes) =====================
+(function(){
+  const seen={}; let tH=null;
+  function show(key,txt){ const D=window.PNC2D; if(!D||!D['sc_'+key]||seen[key]) return; seen[key]=1;
+    let c=document.getElementById('vigCard'); if(!c){ c=document.createElement('div'); c.id='vigCard'; document.body.appendChild(c); c.addEventListener('click',()=>{ c.classList.remove('on'); }); }
+    c.innerHTML=`<img src="${D['sc_'+key]}" alt=""><div>${txt}</div>`; c.classList.add('on'); clearTimeout(tH); tH=setTimeout(()=>c.classList.remove('on'),6500); }
+  let lastPh='';
+  setInterval(()=>{ if(typeof S=='undefined'||!VD.on) return; const ph=VDP[VD.ph]?VDP[VD.ph].id:'';
+    if(ph!==lastPh){ if(/^bd_(cold|meet)$/.test(ph)) for(const k in seen) delete seen[k]; lastPh=ph; if(ph=='bd_crz') show('cote','Croisière au FL 140 le long de la côte landaise'); }
+    if(document.getElementById('pncDlg')) return;
+    if(/_(arr|prep)$/.test(ph)&&S.pncTour&&S.pncAboard!==false) show('insp','L\'hôtesse fait sa ronde de sécurité en cabine');
+    if(S.pncAtDoor&&S.boarding==1) show('acc','Embarquement : l\'hôtesse accueille les passagers');
+    if(/_board$/.test(ph)&&S.pax>=44&&!S.boarding&&!S.pncReady) show('ctl','Contrôle de la cabine après l\'embarquement');
+    if(/_board$/.test(ph)&&S.pncReady) show('rdy','« Commandant, 44 passagers à bord, cabine prête »');
+  },700);
+})();

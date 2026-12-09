@@ -482,3 +482,5 @@ body.school .pnl>.pt{font-size:15.5px!important;font-weight:600;letter-spacing:.
 .ckpt.hz{cursor:grab}.ckpt.hz:active{cursor:grabbing}
 .tkEx{width:100%;margin-bottom:8px;background:#e8f6ee;border-color:#1f8a5a;color:#14532d;font-weight:600}
 .bzDemo{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.bzDemo .ibtn{font-size:15px;padding:9px 16px}
+body.school #v-ovh .pb.vlv:not(.bk) .box{background:linear-gradient(#ecedea,#d9dad6)!important;box-shadow:0 0 0 2px #222,0 0 0 3px #555!important}
+body.school #v-ovh .pb.vlv:not(.bk) .box span{color:#222!important;text-shadow:none!important}

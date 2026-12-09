@@ -5,7 +5,7 @@ var W3D = (function(){
   const NM=1852, FT=0.3048;
   const B={lat0:43.0, lat1:45.35, lon0:-2.25, lon1:0.15};
   let world, ground, sky, clouds=[], cabin, paxObjs=[], hostess, t=0;
-  const RWY3=[], TW=[], APR=[], SHO=[], JETS=[], SEATS=[];
+  const RWY3=[], TW=[], APR=[], SHO=[], JETS=[], SEATS=[], OLDC=[], BLDG=[];
   const toM=(lat,lon)=>{ const p=LL(lat,lon); return new THREE.Vector3(p.x*NM,0,-p.y*NM); };
   const pm=p=>new THREE.Vector3(p.x*NM,0,-p.y*NM);
 
@@ -147,7 +147,7 @@ var W3D = (function(){
     taxiway([taxiN,st.clone().add(new THREE.Vector3(0,0,30))],yz);
     taxiway([off2(mid,0,40),taxiN],yz);
     apron([off2(st,135,140),off2(st,45,140),off2(st,315,170),off2(st,225,170)],yz);
-    building(off2(st,0,95).setY(yz),160,40,14,0,0xd9d6cf,2); tower(off2(st,70,190).setY(yz),26);
+    BLDG.push({k:'bz',m:building(off2(st,0,95).setY(yz),160,40,14,0,0xd9d6cf,2)}); tower(off2(st,70,190).setY(yz),26);
     parkedJet(off2(st,90,60).setY(yz),180,0xf4f4f4); parkedJet(off2(st,270,55).setY(yz),180,0xe8eef8);
     // --- LFBD : 05/23 et 11/29, aérogare à l'est ---
     const bd=NDB.AP.LFBD, a23=pm(bd.rwys['23'].p), a05=pm(bd.rwys['05'].p), a11=pm(bd.rwys['11'].p), a29=pm(bd.rwys['29'].p), yd=bd.rwys['23'].elev*FT;
@@ -183,16 +183,16 @@ var W3D = (function(){
     const hair=new THREE.Mesh(new THREE.SphereGeometry(0.115,12,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:[0x2a1d14,0x5a3d22,0x8a6a3a,0x111111][Math.random()*4|0]})); hair.position.y=0.75*h; g.add(hair); return g; }
   function buildCabin(ck){
     cabin=new THREE.Group(); cabin.position.z=0.95; ck.add(cabin);
-    const shell=new THREE.Mesh(new THREE.CylinderGeometry(1.32,1.32,17,24,1,true,0,Math.PI*2),new THREE.MeshLambertMaterial({color:0xe7e5df,side:THREE.BackSide})); shell.rotation.x=Math.PI/2; shell.position.set(0,0.95,8.5); cabin.add(shell);
+    const shell=new THREE.Mesh(new THREE.CylinderGeometry(1.32,1.32,17,24,1,true,0,Math.PI*2),new THREE.MeshLambertMaterial({color:0xe7e5df,side:THREE.BackSide})); shell.rotation.x=Math.PI/2; shell.position.set(0,0.95,8.5); cabin.add(shell); OLDC.push(shell);
     const cap=new THREE.Mesh(new THREE.CircleGeometry(1.33,24),new THREE.MeshLambertMaterial({color:0xdedcd6,side:THREE.DoubleSide})); cap.position.set(0,0.95,16.95); cabin.add(cap);
     const under=new THREE.Mesh(new THREE.PlaneGeometry(2.7,17),new THREE.MeshLambertMaterial({color:0x2e3135,side:THREE.DoubleSide})); under.rotation.x=-Math.PI/2; under.position.set(0,-0.02,8.5); cabin.add(under);
-    const fl=new THREE.Mesh(new THREE.PlaneGeometry(2.3,17),new THREE.MeshLambertMaterial({color:0x4a4f6a})); fl.rotation.x=-Math.PI/2; fl.position.set(0,0.0,8.5); cabin.add(fl);
-    const aisle=new THREE.Mesh(new THREE.PlaneGeometry(0.42,16),new THREE.MeshLambertMaterial({color:0x7a2f35})); aisle.rotation.x=-Math.PI/2; aisle.position.set(0,0.01,9); cabin.add(aisle);
-    const bins=[-1,1].map(s=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.3,14),new THREE.MeshLambertMaterial({color:0xf2f1ed})); b.position.set(s*0.95,1.65,9.5); cabin.add(b); return b; });
+    const fl=new THREE.Mesh(new THREE.PlaneGeometry(2.3,17),new THREE.MeshLambertMaterial({color:0x4a4f6a})); fl.rotation.x=-Math.PI/2; fl.position.set(0,0.0,8.5); cabin.add(fl); OLDC.push(fl);
+    const aisle=new THREE.Mesh(new THREE.PlaneGeometry(0.42,16),new THREE.MeshLambertMaterial({color:0x7a2f35})); aisle.rotation.x=-Math.PI/2; aisle.position.set(0,0.01,9); cabin.add(aisle); OLDC.push(aisle);
+    const bins=[-1,1].map(s=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.3,14),new THREE.MeshLambertMaterial({color:0xf2f1ed})); b.position.set(s*0.95,1.65,9.5); cabin.add(b); OLDC.push(b); return b; });
     // hublots
-    for(let r=0;r<12;r++) for(const s of [-1,1]){ const w=new THREE.Mesh(new THREE.CircleGeometry(0.12,14),new THREE.MeshBasicMaterial({color:0x9cc4e8})); w.position.set(s*1.25,1.15,3.2+r*0.82); w.rotation.y=-s*Math.PI/2; cabin.add(w); }
+    for(let r=0;r<12;r++) for(const s of [-1,1]){ const w=new THREE.Mesh(new THREE.CircleGeometry(0.12,14),new THREE.MeshBasicMaterial({color:0x9cc4e8})); w.position.set(s*1.25,1.15,3.2+r*0.82); w.rotation.y=-s*Math.PI/2; cabin.add(w); OLDC.push(w); }
     // galley avant et porte passagers (côté gauche)
-    const gal=new THREE.Mesh(new THREE.BoxGeometry(0.7,1.9,0.8),new THREE.MeshLambertMaterial({color:0xcfd2d6})); gal.position.set(0.8,0.95,1.2); cabin.add(gal);
+    const gal=new THREE.Mesh(new THREE.BoxGeometry(0.7,1.9,0.8),new THREE.MeshLambertMaterial({color:0xcfd2d6})); gal.position.set(0.8,0.95,1.2); cabin.add(gal); OLDC.push(gal);
     const doorF=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.75,0.85),new THREE.MeshLambertMaterial({color:0xdcdad4})); doorF.position.set(-1.2,0.9,1.25); cabin.add(doorF); W3D.paxDoor=doorF;
     // sièges 2+2, 11 rangées (44 places)
     const seatM=new THREE.MeshLambertMaterial({color:0x223a6a}), seats=[];
@@ -239,7 +239,7 @@ var W3D = (function(){
       if(tui&&fac) addTowns(tx(fac,1,1),tui); if(pin) addForest(pin);
     });
     // modèles
-    const N=['jet-crj200','turboprop-atr72','siege-cabine','passager-veste','passagere-voyage','pnc-cheffe-cabine','agent-piste','escalier-mobile','pompier-sslia-6x6','escorte-follow-me','tracteur-bagages','chariot-bagages'];
+    const N=['coque-cabine','rangee-quatre-sieges','galley-avant','chariot-cabine','valise-cabine','facade-aerogare','mat-eclairage','cones-et-cales','jet-crj200','turboprop-atr72','siege-cabine','passager-veste','passagere-voyage','pnc-cheffe-cabine','agent-piste','escalier-mobile','pompier-sslia-6x6','escorte-follow-me','tracteur-bagages','chariot-bagages'];
     const gl=n=>new Promise(ok=>{ try{ L.parse(dec(P.glb[n]),'',g=>ok(g),e=>{ console.warn('pack',n,e); ok(null); }); }catch(e){ console.warn('pack',n,e); ok(null); } });
     Promise.all(N.map(n=>P.glb[n]?gl(n):Promise.resolve(null))).then(G=>{ const M={}; N.forEach((n,i)=>M[n]=G[i]);
       // matériaux : pas de métal sans carte d'environnement, et transparence par découpe (évite de voir la bouche et l'intérieur à travers la peau)
@@ -279,6 +279,26 @@ var W3D = (function(){
       // véhicule SSLIA en attente près des pistes : gyrophares au décollage et à l'atterrissage
       if(M['pompier-sslia-6x6']) for(const [k,c,h] of [['bz',off2(pm(BZ.thr),300,480).setY(yz),160],['bd',off2(pm(BD.thr),136,600).setY(yd),46]]){ const o=M['pompier-sslia-6x6'].scene.clone(); o.position.copy(c); o.rotation.y=-h*Math.PI/180; world.add(o);
         const lamps=[]; o.traverse(n=>{ if(/^GYRO_/.test(n.name)) n.traverse(l=>{ if(l.isMesh){ l.material=l.material.clone(); if(l.material.emissive) l.material.emissive.copy(l.material.color); lamps.push(l.material); } }); }); FIRE.push({k,lamps}); }
+      // décor de cabine V3 : coque, rangées 2+2, galley (les 44 places et les passagers restent ceux du scénario)
+      if(M['coque-cabine']&&M['rangee-quatre-sieges']&&cabin){ const dec=new THREE.Group(); const liner=M['coque-cabine'].scene.clone(true); dec.add(liner);
+        for(let r=0;r<11;r++){ const rw=M['rangee-quatre-sieges'].scene.clone(true); rw.position.z=2.9+r*0.84; dec.add(rw); }
+        if(M['galley-avant']){ const g=M['galley-avant'].scene.clone(true); g.position.set(0.80,0,1.20); dec.add(g); }
+        if(M['chariot-cabine']){ const c=M['chariot-cabine'].scene.clone(true); c.position.set(0.72,0,15.4); dec.add(c); }
+        if(M['valise-cabine']){ const v=M['valise-cabine'].scene.clone(true); v.position.set(-0.62,0,15.2); v.rotation.y=0.4; dec.add(v); }
+        const panes=liner.getObjectByName('VITRAGE_HUBLOTS'); if(panes) panes.visible=false;
+        liner.traverse(o=>{ if(/^COFFRE_/.test(o.name)) BINS.push({o,s:o.name.startsWith('COFFRE_G_')?-1:1,a:0}); });
+        // plafond et cloison avant de la cabine (l'avant de la coque est ouvert)
+        { const cm=new THREE.MeshLambertMaterial({color:0xe9e6df,side:THREE.DoubleSide}); const top=new THREE.Mesh(new THREE.PlaneGeometry(2.7,2.4),cm); top.rotation.x=Math.PI/2; top.position.set(0,2.02,1.0); dec.add(top);
+          const fr=new THREE.Shape(); fr.moveTo(-1.4,-0.1); fr.lineTo(1.4,-0.1); fr.lineTo(1.4,2.3); fr.lineTo(-1.4,2.3); fr.lineTo(-1.4,-0.1); const hole=new THREE.Path(); hole.moveTo(-0.34,0); hole.lineTo(0.34,0); hole.lineTo(0.34,1.86); hole.lineTo(-0.34,1.86); hole.lineTo(-0.34,0); fr.holes.push(hole);
+          const fw=new THREE.Mesh(new THREE.ShapeGeometry(fr),cm); fw.position.z=0.02; dec.add(fw); }
+        OLDC.forEach(o=>o.visible=false); SEATS.forEach(x=>x.visible=false); cabin.add(dec); W3D.cabinDecor=dec; }
+      // escale : façades vitrées face aux postes, mâts d'éclairage, cônes et cales devant les avions stationnés
+      if(M['facade-aerogare']){ const line=(c,h,n)=>{ for(let k=0;k<n;k++){ const f=M['facade-aerogare'].scene.clone(true), q=off2(c,h+90,(k-(n-1)/2)*20.6); f.position.copy(q); f.rotation.y=-h*Math.PI/180; world.add(f); } };
+        const zst=pm(BZ.stand).setY(NDB.AP.LFBZ.rwys['27'].elev*FT), dst=pm(BD.stand).setY(NDB.AP.LFBD.rwys['23'].elev*FT);
+        line(off2(zst,0,92),180,7); BLDG.forEach(b=>{ if(b.k=='bz'&&b.m) b.m.visible=false; });
+        line(off2(dst,315,78),135,6);
+        if(M['mat-eclairage']) for(const [c,hs] of [[zst,[45,135,225,315]],[dst,[20,110,200,290]]]) hs.forEach(h=>{ const m=M['mat-eclairage'].scene.clone(true), q=off2(c,h,70); m.position.copy(q); m.rotation.y=-h*Math.PI/180; world.add(m); }); }
+      if(M['cones-et-cales']) JETS.forEach(g=>{ const c=M['cones-et-cales'].scene.clone(true); c.position.set(0,0,-14.6); g.add(c); });
       W3D.packOk=true; }catch(e){ console.warn('pack',e); }
     }); }
   // ---------- Hôtesse (images du pack PNC) : ronde, demande au commandant, accueil ----------
@@ -314,7 +334,7 @@ var W3D = (function(){
     if(PNC.st=='idle'&&!PNC.busy){ pose='repos'; const d=new THREE.Vector3().subVectors(PNC.home,h.position); if(d.length()>0.05&&!S.pncAsk) h.position.addScaledVector(d.normalize(),Math.min(d.length(),dt)); }
     if(pose!==PNC.pose||PNC._fl!==PNC.fl){ PNC.pose=pose; PNC._fl=PNC.fl; sp.material.map=PNC.tex[pose]||PNC.tex.repos; sp.material.needsUpdate=true; sp.scale.x=Math.abs(sp.scale.x)*((pose=='a'||pose=='p'||pose=='b')&&PNC.fl<0?-1:1); }
   }
-  let TRAF=null, acG=null; const PROPS=[], AGENTS=[], FIRE=[];
+  let TRAF=null, acG=null, PAXT=0; const BINS=[]; const PROPS=[], AGENTS=[], FIRE=[];
   function traffic(){ const items=[], P=new THREE.Vector3(), Tg=new THREE.Vector3(); let el=0;
     function add(model,o){ const route=new THREE.CatmullRomCurve3(o.points.map(([x,y,z])=>new THREE.Vector3(x,y,z)),true); route.arcLengthDivisions=400; const length=route.getLength();
       const wheels=[], dirs=[], lamps=[]; model.traverse(n=>{ if(n.name.startsWith('ROUE_')) wheels.push(n); if(n.name.startsWith('DIRECTION_')) dirs.push(n);
@@ -335,7 +355,9 @@ var W3D = (function(){
     if(W3D.pncAv&&hostess.visible){ W3D.pncAv.set(S.boarding?'greet':'idle'); W3D.pncAv.update(dt); }
     if(cabin){ const y=window.CK&&CK.cam?CK.cam.yaw:0, d=Math.abs((((y%360)+540)%360)-180); cabin.visible=d>65; }
     if(cabin&&!cabin.visible) return;
-    paxObjs.forEach(p=>{ if(p.av&&p.o.visible&&(p.st!='sit'||p.av.t<2.5)) p.av.update(dt); }); }
+    { const want=(S.boarding==1||(S.pax>0&&S.pax<44&&S.boardOk&&!S.pncReady&&S.pncAtDoor))?1:0; BINS.forEach(b=>{ b.a+=(want-b.a)*Math.min(1,dt*2); b.o.rotation.z=b.s*0.95*b.a; }); }
+    PAXT+=dt; if(PAXT<0.033) return; const pdt=PAXT; PAXT=0;
+    paxObjs.forEach(p=>{ if(p.av&&p.o.visible&&(p.st!='sit'||p.av.t<2.5)) p.av.update(pdt); }); }
   function rebuildClouds(T){ clouds.forEach(c=>world.remove(c)); clouds.length=0; const R=rng(45);
     for(let g=0;g<170;g++){ const lat=B.lat0+R()*(B.lat1-B.lat0), lon=B.lon0+R()*(B.lon1-B.lon0), p=toM(lat,lon), base=(3600+R()*1600)*FT, n=2+Math.floor(R()*3), strat=R()<.4;
       for(let k=0;k<n;k++){ const t=T[strat&&T[1]?1:(R()<.75?0:T.length-1)], sh=0.9+R()*0.1;
