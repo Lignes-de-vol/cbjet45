@@ -115,3 +115,8 @@ body.mode3d #vdCard.hudP .lh::before{content:"⠿";color:#c026a8;margin-right:4p
 .fuel3 .fSlot.open b{top:4px}
 .fuel3 span{flex-basis:100%;font-size:9.5px}.fuel3 small{font-weight:500;color:#aab4bf}
 .splr3.tgt .sTrack,.fuel3 .fSlot.tgt{outline:3px solid #ff2bd6;outline-offset:2px}
+#pncDlg{position:fixed;right:14px;bottom:14px;z-index:55;width:min(440px,92vw);background:#0f1b2de8;border:2px solid #c026a8;border-radius:14px;overflow:hidden;color:#fff;font:14px Manrope,sans-serif;box-shadow:0 10px 30px #000a}
+#pncDlg img{display:block;width:100%;height:auto}
+#pncDlg .pdT{padding:10px 14px}#pncDlg .pdB{display:flex;gap:8px;padding:0 14px 12px}
+#pncDlg button{flex:1;padding:9px;border-radius:10px;border:1px solid #3a5272;background:#1c2a3d;color:#fff;font:700 13px Manrope,sans-serif;cursor:pointer}
+#pncDlg button.pri{background:#c026a8;border-color:#c026a8}#pncDlg .pdS{padding:0 14px 10px;color:#ffd21a;font-size:12px}

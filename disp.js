@@ -327,22 +327,24 @@ function pageSVG(p){
     s+=vib(100,'VIB  (N1)',vb(0),vb(1))+vib(165,'VIB  (N2)',vb(0),vb(1));
   }
   else if(p=='AIR'){ s+=title('AIR')+sv(672,52,'CABIN  TEMP',CW,13,'middle')+sv(672,70,Math.round(S.cabT||18)+' °C',CW,13,'middle');
-    const pk=[S.air.pkL,S.air.pkR], man=(S.air.pL>0||S.air.pR>0);
+    // sources et circuits : l'APU alimente le collecteur gauche par l'APU LCV, l'ISOL relie gauche et droite
+    const eL=E[0].run&&pb('b10L'), eR=E[1].run&&pb('b10R'), apuO=pb('apuLcv')&&S.apu.st=='avail', iso=pb('b10Iso');
+    const sL=eL||apuO||(iso&&eR), sR=eR||(iso&&(eL||apuO)), man=sL||sR;
+    const pk=[sw('packL')=='ON'&&sL, sw('packR')=='ON'&&sR];
     const v=(x,y,open,col,vert)=>`<circle cx="${x}" cy="${y}" r="11" stroke="${CW}" fill="#000" stroke-width="2.2"/>`+(open?(vert?sl(x,y-11,x,y+11,col,3):sl(x-11,y,x+11,y,col,3)):(vert?sl(x-11,y,x+11,y,CW,2.2):sl(x,y-11,x,y+11,CW,2.2)));
     s+=sv(590,98,'COCKPIT',CW,13,'middle')+sv(760,98,'CABIN',CW,13,'middle')+sv(490,142,'RAM',CW,12)+sv(490,158,'AIR',CW,12);
-    for(const [i,x] of [[0,590],[1,760]]){ const c=pk[i]?CG:CW;
-      s+=sl(x,106,x,300,c,4)+sr(x-36,132,72,26,CW,'#000')+sv(x,150,(pk[i]?80:Math.round(S.cabT||18))+' °C',CW,12,'middle');
-      s+=sr(x-42,212,84,46,pk[i]?CG:CW,'#000')+sv(x,230,'PACK '+(i+1),CW,12,'middle')+sv(x,250,(pk[i]?31:0)+'  PSI',CW,12,'middle'); }
+    for(const [i,x] of [[0,590],[1,760]]){ const c=pk[i]?CG:CW, sup=(i?sR:sL)?CG:CW;
+      s+=sl(x,106,x,212,c,4)+sl(x,258,x,300,sup,4)+sr(x-36,132,72,26,CW,'#000')+sv(x,150,(pk[i]?(i?22:21):Math.round(S.cabT||18))+' °C',CW,12,'middle');
+      s+=sr(x-42,212,84,46,pk[i]?CG:CW,'#000')+sv(x,230,'PACK '+(i+1),pk[i]?CG:CW,12,'middle')+sv(x,250,(pk[i]?31:0)+'  PSI',CW,12,'middle'); }
     s+=sl(502,165,502,190,CW,3)+sl(502,190,540,190,CW,3)+v(548,190,pb('ramAir'),CG)+sl(559,190,590,190,CW,3);
     // collecteur
-    const yM=300, eL=E[0].run&&pb('b10L'), eR=E[1].run&&pb('b10R'), apuO=pb('apuLcv')&&S.apu.st=='avail', iso=pb('b10Iso');
-    const cL=(eL||(apuO&&iso)||(apuO))?CG:CW, cR=(eR||(apuO&&iso))?CG:CW;
-    s+=sl(536,yM,640,yM,cL,4)+sl(700,yM,830,yM,cR,4)+v(670,yM,iso,iso&&man?CG:CW)+sl(640,yM,659,yM,cL,4)+sl(681,yM,700,yM,cR,4);
-    s+=sr(600,yM-18,40,36,CW,'#000')+sv(620,yM-3,String(Math.round(S.air.pL)),CW,12,'middle')+sv(620,yM+12,'PSI',CW,11,'middle');
-    s+=sr(705,yM-18,40,36,CW,'#000')+sv(725,yM-3,String(Math.round(S.air.pR)),CW,12,'middle')+sv(725,yM+12,'PSI',CW,11,'middle');
+    const yM=300, cL=sL?CG:CW, cR=sR?CG:CW;
+    s+=sl(551,yM,640,yM,cL,4)+sl(700,yM,807,yM,cR,4)+v(670,yM,iso,iso&&man?CG:CW)+sl(640,yM,659,yM,cL,4)+sl(681,yM,700,yM,cR,4);
+    s+=sr(600,yM-18,40,36,CW,'#000')+sv(620,yM-3,String(sL?Math.max(30,Math.round(S.air.pL)):0),sL?CG:CW,12,'middle')+sv(620,yM+12,'PSI',CW,11,'middle');
+    s+=sr(705,yM-18,40,36,CW,'#000')+sv(725,yM-3,String(sR?Math.max(30,Math.round(S.air.pR)):0),sR?CG:CW,12,'middle')+sv(725,yM+12,'PSI',CW,11,'middle');
     s+=v(540,yM,eL,CG)+v(818,yM,eR,CG);
     const nac=(x,fl)=>`<path d="M ${x} ${yM-22} h ${fl*34} q ${fl*8} 0 ${fl*8} 14 v 16 q 0 10 ${-fl*10} 12 l ${-fl*4} 22 h ${-fl*20} l ${-fl*4} -22 q ${-fl*8} -2 ${-fl*8} -12 v -16 q 0 -14 ${fl*8} -14 z" stroke="${CW}" fill="none" stroke-width="2"/>`;
-    s+=nac(470,1)+nac(888,-1)+sv(478,yM-6,'SCV',CW,11)+sv(880,yM-6,'SCV',CW,11,'end')+sl(512,yM,529,yM,CW,3)+sl(829,yM,850,yM,CW,3);
+    s+=nac(470,1)+nac(888,-1)+sv(478,yM-6,'SCV',CW,11)+sv(880,yM-6,'SCV',CW,11,'end')+sl(512,yM,529,yM,eL?CG:CW,3)+sl(829,yM,850,yM,eR?CG:CW,3);
     s+=sl(655,yM,655,330,apuO?CG:CW,4)+v(655,342,apuO,CG,true)+sl(655,353,655,372,apuO?CG:CW,4);
     s+=`<path d="M 627 372 h 42 l 14 12 v 14 h -56 z" stroke="#6fb3e6" fill="none" stroke-width="2"/>`+sv(652,392,'APU',CW,12,'middle');
     const pr=(yy,l,vv)=>sv(760,yy,l,CW,12)+sv(870,yy,vv,CG,13,'end');

@@ -77,6 +77,9 @@ function bdPreset(k){
   if(k=='bdparked'){ setAirport('LFBD'); Object.assign(a,{x:BD.stand.x,y:BD.stand.y,hdg:BD.standHdg,gnd:true,alt:BDRWY.elev,v:0}); S.thrDet='IDLE'; }
   if(['bdlineup'].includes(k)) S.thrDet='IDLE';
   if(!['bdcold','bdpwr','bdprepd','bdready','bdeng','bdastart','bdhp','bdlineup'].includes(k)){ S.dcp.qnh=BD.qnh; S.elev=160; S.fcp.crs1=S.fcp.crs2=226; }
+  const pre0=['bdcold','bdpwr','bdprepd'].includes(k);
+  Object.assign(S,{pncTour:k=='bdprepd'?1:pre0?0:1, pncAsk:!pre0, boardOk:!pre0, pncAtDoor:!pre0, pncReady:!pre0});
+  if(window.W3D&&W3D.pncReset) W3D.pncReset();
   if(window.W3D&&W3D.snapPax) W3D.snapPax();
 }
 
@@ -92,6 +95,7 @@ A=function(spec){
    case 'taxi': { const t=TX[v]; return T('roulage : '+t.name,[],()=>!!(S.tx&&S.tx.k==v)||dist(S.ac,t.path[t.path.length-1])<.01,()=>taxiGo(v),'Rouler'); }
    case 'fmsRte': return T('FMS : route BIQBOD1, départ 27 VAVI3W, arrivée VAVI1Z, ILS23, ACTIVATE + EXEC',['MCDU'],()=>{ const r=S.fms.ra; return S.fms.act&&!S.fms.rm&&r&&r.orig=='LFBZ'&&r.dest=='LFBD'; },()=>bdRoute());
    case 'fmsFlt': return T('FMS : FLT NO '+BD.flt,['MCDU'],()=>(S.fms.flt||'').replace(/\s/g,'')==BD.flt,()=>{ S.fms.flt=BD.flt; });
+   case 'boardOk': return T('accord du CDB pour l\'embarquement',[],()=>!!S.boardOk,()=>{ S.boardOk=true; },'Autoriser l\'embarquement');
    case 'pnc': return T('l\'hôtesse monte à bord',[],()=>!!S.pncAboard,()=>{ S.pncAboard=true; },'Faire monter l\'hôtesse');
    case 'meca': return T('le mécanicien quitte l\'avion',[],()=>!S.mecaHere,()=>{ S.mecaHere=false; },'Libérer le mécanicien');
    case 'apt': return T('',[],()=>RWY.thr.x==NDB.AP[v].rwys[v=='LFBD'?'23':'27'].p.x,()=>setAirport(v));
@@ -143,7 +147,18 @@ const BDP=[
    st('PM','MERCI. ON SE MET EN PLACE.') ]},
  fromBZ('bz_arr',{id:'bd_arr',pre:'bdcold',mod:()=>{ S.pncAboard=true; S.mecaHere=true; }}),
  fromBZ('bz_prep',{id:'bd_prep',pre:'bdpwr'}),
- fromBZ('bz_board',{id:'bd_board',pre:'bdprepd'}),
+ (()=>{ const P=fromBZ('bz_board',{id:'bd_board',pre:'bdprepd'}), s=P.steps, PN=()=>!!(window.PNC2D);
+   const i=s.findIndex(x=>x.a&&x.a.includes('board=1'));
+   if(i>=0) s.splice(i,1,
+     st('PM','SEAT BELTS OFF',['seatBelt=OFF'],{n:'Le CDB éteint le signal SEAT BELTS : l\'hôtesse termine sa ronde et vient au poste demander l\'autorisation d\'embarquer.'}),
+     st('PNC',"COMMANDANT, LES VÉRIFICATIONS DE LA CABINE SONT TERMINÉES. M'AUTORISEZ-VOUS À COMMENCER L'EMBARQUEMENT ?",[],{w:()=>!!S.pncAsk||!PN(),wt:'L\'hôtesse vient à la porte du poste',ff:()=>{ S.pncAsk=true; }}),
+     st('PM','OUI, VOUS POUVEZ EMBARQUER LES PASSAGERS',['boardOk'],{n:'Accord du commandant (bouton « Autoriser l\'embarquement »).'}),
+     st('PNC',"TRÈS BIEN, JE LANCE L'EMBARQUEMENT.",[],{w:()=>!!S.pncAtDoor||!PN(),wt:'L\'hôtesse rejoint la porte passagers',ff:()=>{ S.pncAtDoor=true; }}),
+     st('PNC',null,['board=1'],{n:'L\'agent de piste envoie les passagers ; l\'hôtesse les accueille à la porte.'}));
+   const j=s.findIndex(x=>x.r=='PNC'&&typeof x.s=='string'&&/CABINE PRÊTE/.test(x.s));
+   if(j>=0) s[j]=Object.assign({},s[j],{w:()=>S.pax>=BZ.pax&&(S.pncReady||!PN()),wt:'Fin de l\'embarquement et contrôle final de l\'hôtesse',ff:()=>{ S.pax=BZ.pax; S.boarding=0; S.pncReady=true; }});
+   const k2=s.findIndex(x=>x.a&&x.a.includes('door=0')); if(k2>=0) s.splice(k2+1,0,st('PM','SEAT BELTS ON',['seatBelt=ON']));
+   return P; })(),
  fromBZ('bz_bstart',{id:'bd_bstart',pre:'bdready'}),
  fromBZ('bz_start',{id:'bd_start',pre:'bdready',mod:()=>{ S.mecaHere=true; }}),
  fromBZ('bz_astart',{id:'bd_astart',pre:'bdeng',mod:()=>{ S.mecaHere=false; }}),

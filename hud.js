@@ -136,6 +136,7 @@
   // ----- réseau : curseur du collègue, crans, roulage -----
   if(window.NET){ const od=NET.onData; NET.onData=function(m){
       if(m&&m.t=='cur'){ if(window.CK) CK.remote={p:m.p,t:performance.now(),who:m.who||(NET.peerRole||'Collègue'),touch:m.touch}; return; }
+      if(m&&m.t=='vd'&&m.k=='boardOk'&&NET.host){ S.boardOk=true; return; }
       if(m&&m.t=='det'&&NET.host){ CK.setThrDetent(m.n); return; }
       if(m&&m.t=='role'&&NET.host&&m.r==VD.role){ NET.peerRole=m.r; roleConflict(m.r); NET.send({t:'roleConflict',r:m.r}); return; }
       if(m&&m.t=='hello'&&NET.guest&&m.role==VD.role){ NET.peerRole=m.role; roleConflict(m.role); return; }
@@ -205,4 +206,22 @@
     if(L) L.setAttribute('transform',`rotate(${(h%1000)/1000*360})`);
     const d=q('sbAltD'); if(d) d.textContent=Math.round(h/10)*10; const br=q('sbBaro'); if(br) br.textContent=(S.dcp&&S.dcp.std)?'STD':String(baro);
   },100);
+})();
+// ===================== Dialogue de l'hôtesse au seuil du poste =====================
+(function(){
+  let hideUntil=0;
+  function dlg(show){ let d=document.getElementById('pncDlg');
+    if(!show){ if(d) d.remove(); return; }
+    if(d) return; const img=window.PNC2D&&PNC2D.sc_ask||'';
+    d=document.createElement('div'); d.id='pncDlg'; d.innerHTML=`<div class="pdIn">${img?`<img src="${img}" alt="">`:''}<div class="pdT"><b>Hôtesse :</b> « Commandant, les vérifications de la cabine sont terminées. M'autorisez-vous à commencer l'embarquement ? »</div>
+      <div class="pdB"><button class="pri" data-pd="ok">Autoriser l'embarquement</button><button data-pd="wait">Attendre</button></div><div class="pdS" id="pdS"></div></div>`;
+    document.body.appendChild(d); d.addEventListener('pointerdown',e=>e.stopPropagation());
+    d.addEventListener('click',e=>{ const b=e.target.closest('[data-pd]'); if(!b) return;
+      if(b.dataset.pd=='wait'){ hideUntil=performance.now()+25000; dlg(false); toast('L\'hôtesse attend votre accord (elle redemandera)'); return; }
+      const s=VD.cur(), k=s&&s.acts?s.acts.findIndex(a=>a.spec=='boardOk'):-1;
+      if(k>=0) vdCmd('act'+k); else if(window.NET&&NET.guest) NET.send({t:'vd',k:'boardOk'}); else S.boardOk=true;
+      dlg(false); }); }
+  setInterval(()=>{ if(typeof S=='undefined') return; const ph=VD.on&&VDP[VD.ph]?VDP[VD.ph].id:'';
+    const want=/_board$/.test(ph)&&S.pncAsk&&!S.boardOk&&performance.now()>hideUntil;
+    dlg(want); const st=document.getElementById('pdS'); if(st) st.textContent=S.c.seatBelt!=='OFF'?'En attente de SEAT BELT OFF':''; },400);
 })();

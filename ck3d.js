@@ -100,13 +100,12 @@ var CK = (function(){
     const lining=mat(0xb9bcbf), dark=mat(0x25292d), mid=mat(0x3a3f45), floorM=mat(0x2e3135), seatM=mat(0x1f2a3a);
     // plancher, parois, plafond
     const fl=box(2.1,0.04,2.4,floorM); fl.position.set(0,-0.02,-0.1); ckGroup.add(fl);
-    for(const s of [-1,1]){ const w=box(0.06,0.95,2.4,lining); w.position.set(s*1.02,0.47,-0.1); ckGroup.add(w); }
     // console latérale (tablettes)
     for(const s of [-1,1]){ const t=box(0.22,0.06,1.2,mid); t.position.set(s*0.9,0.78,-0.25); ckGroup.add(t); }
     // sièges
     for(const s of [-1,1]){ const sb=box(0.5,0.12,0.5,seatM); sb.position.set(s*0.5,0.45,0.32); ckGroup.add(sb); const bk=box(0.5,0.75,0.12,seatM); bk.position.set(s*0.5,0.85,0.6); bk.rotation.x=-0.18; ckGroup.add(bk); const hd=box(0.3,0.2,0.1,seatM); hd.position.set(s*0.5,1.32,0.66); ckGroup.add(hd); }
     // cloison arrière + porte du poste
-    const back=new THREE.Shape(); back.moveTo(-1.05,0); back.lineTo(1.05,0); back.lineTo(1.05,1.95); back.lineTo(-1.05,1.95); back.lineTo(-1.05,0);
+    const back=new THREE.Shape(); back.moveTo(-1.45,-0.45); back.lineTo(1.45,-0.45); back.lineTo(1.45,2.35); back.lineTo(-1.45,2.35); back.lineTo(-1.45,-0.45);
     const hole=new THREE.Path(); hole.moveTo(-0.33,0.02); hole.lineTo(0.33,0.02); hole.lineTo(0.33,1.85); hole.lineTo(-0.33,1.85); hole.lineTo(-0.33,0.02); back.holes.push(hole);
     const bw=new THREE.Mesh(new THREE.ShapeGeometry(back),mat(0xc4c6c8,{side:THREE.DoubleSide})); bw.position.z=0.95; ckGroup.add(bw);
     const door=new THREE.Group(); door.position.set(-0.33,0,0.95); const dp=box(0.66,1.83,0.04,mat(0xd0d2d4)); dp.position.set(0.33,0.93,0); door.add(dp); const hdl=box(0.04,0.12,0.06,mat(0x777b80)); hdl.position.set(0.6,1.0,-0.03); door.add(hdl);
@@ -125,9 +124,16 @@ var CK = (function(){
       bar([s*1.0,yB,zB],[s*1.0,yB,zR],0.06,0.08);          // appui de fenêtre latérale
       bar([s*xT,yT,zT],[s*0.99,yR,zR],0.06,0.08);          // haut de fenêtre latérale
       bar([s*1.0,yB,zR],[s*0.99,yR,zR],0.08,0.08);         // montant arrière
-      const wl=box(0.05,0.15,1.25,lining); wl.position.set(s*1.02,1.03,-0.42); ckGroup.add(wl);   // paroi sous l'appui
-      const up=box(0.05,0.3,1.6,lining); up.position.set(s*1.0,1.80,0.15); ckGroup.add(up);       // paroi au-dessus de la fenêtre
-      const rw=box(0.05,0.5,0.78,lining); rw.position.set(s*1.02,1.38,0.57); ckGroup.add(rw); }   // paroi derrière la fenêtre
+      // paroi latérale pleine, percée seulement de la fenêtre (aucun jour entre les panneaux)
+      const sh=new THREE.Shape(); sh.moveTo(zB-0.06,-0.05); sh.lineTo(0.97,-0.05); sh.lineTo(0.97,1.98); sh.lineTo(zT-0.06,1.98); sh.lineTo(zT-0.06,yT); sh.lineTo(zB-0.06,yB); sh.lineTo(zB-0.06,-0.05);
+      const hl=new THREE.Path(); hl.moveTo(zB+0.01,yB); hl.lineTo(zR,yB); hl.lineTo(zR,yR); hl.lineTo(zT,yT); hl.lineTo(zB+0.01,yB); sh.holes.push(hl);
+      const sw=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshLambertMaterial({color:0xb9bcbf,side:THREE.DoubleSide})); sw.rotation.y=-Math.PI/2; sw.position.x=s*1.03; ckGroup.add(sw); }
+    // nez sous le pare-brise : plaque entre le bas du pare-brise et le haut de la planche
+    { const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.03,yB-0.01,zB-0.02),new THREE.Vector3(1.03,yB-0.01,zB-0.02),new THREE.Vector3(1.03,0.97,-0.86),new THREE.Vector3(-1.03,yB-0.01,zB-0.02),new THREE.Vector3(1.03,0.97,-0.86),new THREE.Vector3(-1.03,0.97,-0.86)]); g.computeVertexNormals();
+      ckGroup.add(new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x2b3035,side:THREE.DoubleSide}))); }
+    { const fw=box(2.1,0.98,0.04,mid); fw.position.set(0,0.48,-0.88); ckGroup.add(fw); }           // bas de la planche jusqu'au plancher
+    // plafond fermé : bandeau au-dessus du pare-brise et plafond jusqu'à la cloison
+    { const hb=box(2.1,0.42,0.04,lining); hb.position.set(0,1.78,zT-0.03); ckGroup.add(hb); const cl=box(2.12,0.04,1.66,lining); cl.position.set(0,1.97,0.15); ckGroup.add(cl); }
     // plafond avant entre pare-brise et plafonnier
     const cf=box(2.1,0.04,0.25,lining); cf.position.set(0,1.62,-0.55); ckGroup.add(cf);
     // auvent (dessus), surround planche

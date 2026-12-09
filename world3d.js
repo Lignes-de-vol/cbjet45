@@ -184,6 +184,8 @@ var W3D = (function(){
   function buildCabin(ck){
     cabin=new THREE.Group(); cabin.position.z=0.95; ck.add(cabin);
     const shell=new THREE.Mesh(new THREE.CylinderGeometry(1.32,1.32,17,24,1,true,0,Math.PI*2),new THREE.MeshLambertMaterial({color:0xe7e5df,side:THREE.BackSide})); shell.rotation.x=Math.PI/2; shell.position.set(0,0.95,8.5); cabin.add(shell);
+    const cap=new THREE.Mesh(new THREE.CircleGeometry(1.33,24),new THREE.MeshLambertMaterial({color:0xdedcd6,side:THREE.DoubleSide})); cap.position.set(0,0.95,16.95); cabin.add(cap);
+    const under=new THREE.Mesh(new THREE.PlaneGeometry(2.7,17),new THREE.MeshLambertMaterial({color:0x2e3135,side:THREE.DoubleSide})); under.rotation.x=-Math.PI/2; under.position.set(0,-0.02,8.5); cabin.add(under);
     const fl=new THREE.Mesh(new THREE.PlaneGeometry(2.3,17),new THREE.MeshLambertMaterial({color:0x4a4f6a})); fl.rotation.x=-Math.PI/2; fl.position.set(0,0.0,8.5); cabin.add(fl);
     const aisle=new THREE.Mesh(new THREE.PlaneGeometry(0.42,16),new THREE.MeshLambertMaterial({color:0x7a2f35})); aisle.rotation.x=-Math.PI/2; aisle.position.set(0,0.01,9); cabin.add(aisle);
     const bins=[-1,1].map(s=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.3,14),new THREE.MeshLambertMaterial({color:0xf2f1ed})); b.position.set(s*0.95,1.65,9.5); cabin.add(b); return b; });
@@ -215,8 +217,8 @@ var W3D = (function(){
       if(p.st=='leave'){ const o=p.o.position; p.t+=dt; if(Math.abs(o.x)>0.03){ o.x+=(0-o.x)*Math.min(1,dt*3); o.y=0; } else { o.z-=dt*1.7; p.o.rotation.y=0; if(o.z<1.3){ p.st='out'; p.o.visible=false; } } }
     });
     if(W3D.paxDoor){ const open=S.doorOpen; W3D.paxDoor.position.x+=((open?-1.55:-1.2)-W3D.paxDoor.position.x)*Math.min(1,dt*2); }
-    hostess.visible=S.pncAboard!==false;
-    hostess.rotation.y=(W3D.hostessBase!=null?W3D.hostessBase:Math.PI)+Math.sin(t*0.4)*0.25;
+    hostess.visible=S.pncAboard!==false; if(PNC.on&&!W3D.packOk) pncTick(dt);
+    if(!PNC.on) hostess.rotation.y=(W3D.hostessBase!=null?W3D.hostessBase:Math.PI)+Math.sin(t*0.4)*0.25;
   }
 
   // ---------- Pack graphique (modèles glTF et textures embarqués) ----------
@@ -260,7 +262,7 @@ var W3D = (function(){
         vis.traverse(n=>{ if(n.isMesh){ n.frustumCulled=false; } }); return A; };
       if(M['passager-veste']&&M['passagere-voyage']) paxObjs.forEach((p,i)=>{ const A=av(M[i%2?'passagere-voyage':'passager-veste']); const was=p.o.visible; p.o.clear(); p.o.add(A.visual); p.o.visible=was; p.sitY=0; p.av=A;
         p.pose=k=>A.set(k=='sit'?'sit':'walk'); p.pose(p.st=='sit'?'sit':'walk'); if(p.st=='sit') p.o.position.y=0; A.update(0.5); });
-      if(M['pnc-cheffe-cabine']&&hostess){ const A=av(M['pnc-cheffe-cabine']); hostess.clear(); hostess.add(A.visual); W3D.hostessBase=Math.PI/4; W3D.pncAv=A; A.set('idle'); }
+      if(M['pnc-cheffe-cabine']&&hostess&&!window.PNC2D){ const A=av(M['pnc-cheffe-cabine']); hostess.clear(); hostess.add(A.visual); W3D.hostessBase=Math.PI/4; W3D.pncAv=A; A.set('idle'); }
       // agents de piste aux deux postes, escalier mobile à la porte passagers
       if(M['agent-piste']) for(const [st,h] of [[BZ.stand,180],[BD.stand,BD.standHdg]]){ const A=av(M['agent-piste']), w=pm(st), q=off2(w,h,15); A.visual.position.set(q.x,(st===BZ.stand?NDB.AP.LFBZ.rwys['27'].elev:NDB.AP.LFBD.rwys['23'].elev)*FT,q.z); A.visual.rotation.y=-(h+180)*Math.PI/180; world.add(A.visual); A.set('idle'); AGENTS.push(A); }
       if(M['escalier-mobile']&&acG){ const e=M['escalier-mobile'].scene.clone(); e.rotation.y=-Math.PI/2; e.position.set(-1.32-2.42,0,2.2); e.visible=false; acG.add(e); W3D.stairs=e; }
@@ -279,6 +281,39 @@ var W3D = (function(){
         const lamps=[]; o.traverse(n=>{ if(/^GYRO_/.test(n.name)) n.traverse(l=>{ if(l.isMesh){ l.material=l.material.clone(); if(l.material.emissive) l.material.emissive.copy(l.material.color); lamps.push(l.material); } }); }); FIRE.push({k,lamps}); }
       W3D.packOk=true; }catch(e){ console.warn('pack',e); }
     }); }
+  // ---------- Hôtesse (images du pack PNC) : ronde, demande au commandant, accueil ----------
+  const PNC={on:false,st:'idle',path:[],t:0,wait:0,pose:'repos',fl:1,anim:0};
+  function buildPnc(){ const D=window.PNC2D; if(!D||!hostess) return; const tex={}; for(const k in D.s){ const tx=new THREE.TextureLoader().load(D.s[k]); tex[k]=tx; }
+    const m=new THREE.SpriteMaterial({map:tex.repos,transparent:true,alphaTest:0.08,depthWrite:true}); const sp=new THREE.Sprite(m); sp.center.set(0.5,0.015625); sp.scale.set(1.76*320/448,1.76,1);
+    hostess.clear(); hostess.rotation.set(0,0,0); hostess.add(sp); PNC.sp=sp; PNC.tex=tex; PNC.on=true; PNC.home=new THREE.Vector3(0.42,0,1.75); hostess.position.copy(PNC.home); }
+  function pncReset(){ Object.assign(PNC,{st:'idle',path:[],busy:0,steps:null,final:0}); if(hostess&&PNC.home) hostess.position.copy(PNC.home); }
+  function pncGo(pts,next){ PNC.path=pts.map(p=>new THREE.Vector3(p[0],0,p[1])); PNC.next=next; PNC.st='walk'; }
+  const TOUR=[[0,2.4,'insp'],[0,4.6,'insp'],[0,7.8,'insp'],[0,11.0,'insp'],[0,12.6,'up'],[0,6.0,''],[0,1.55,'']];
+  function pncTick(dt){ const h=hostess, sp=PNC.sp; if(!sp) return; const ph=window.VD&&VDP[VD.ph]?VDP[VD.ph].id:'', board=/^b[zd]_board$/.test(ph), prep=/^b[zd]_(arr|prep)$/.test(ph);
+    if(S.pncAboard===false){ PNC.st='idle'; PNC.path=[]; return; }
+    // déclencheurs
+    if(PNC.st=='idle'&&!PNC.busy){
+      if(prep&&!S.pncTour){ S.pncTour=1; PNC.busy=1; PNC.steps=TOUR.slice(); }
+      else if(board&&S.c.seatBelt==='OFF'&&!S.pncAsk&&!S.boardOk){ PNC.busy=1; pncGo([[0,1.5],[0,1.05]],'ask'); }
+      else if(board&&S.boardOk&&S.c.seatBelt==='OFF'&&S.doorOpen&&!S.pncAtDoor){ PNC.busy=1; pncGo([[0,1.4],[-0.7,1.4]],'door'); }
+      else if(board&&S.pncAtDoor&&(S.pax||0)>=44&&!S.boarding&&!S.pncReady){ PNC.busy=1; PNC.steps=[[0,3.5,'insp'],[0,8.5,'insp'],[0,12.4,'insp'],[0,1.1,'']]; PNC.final=1; }
+    }
+    if(PNC.st=='idle'&&PNC.steps&&PNC.steps.length){ const [x,z,k]=PNC.steps.shift(); pncGo([[0,h.position.z],[x,z]],k||'stop'); }
+    else if(PNC.st=='idle'&&PNC.steps&&!PNC.steps.length&&PNC.busy){ PNC.steps=null; PNC.busy=0; if(PNC.final){ PNC.final=0; S.pncReady=true; PNC.st='ask2'; } }
+    // déplacement
+    let pose=PNC.pose;
+    if(PNC.st=='walk'){ const tg=PNC.path[0]; if(!tg){ const k=PNC.next; PNC.st=k=='insp'||k=='up'?'pause':k=='ask'?'asking':k=='door'?'atdoor':'idle'; PNC.wait=k=='insp'?2.2:k=='up'?2.0:0; if(k=='ask') S.pncAsk=true; if(k=='door') S.pncAtDoor=true; if(PNC.st=='idle'&&!PNC.steps) PNC.busy=0; }
+      else { const d=new THREE.Vector3().subVectors(tg,h.position); d.y=0; const L=d.length(); if(L<0.03){ h.position.copy(tg); PNC.path.shift(); }
+        else { const st=Math.min(L,1.05*dt); h.position.addScaledVector(d.normalize(),st); PNC.anim+=dt;
+          const fr=['a','p','b','p'][Math.floor(PNC.anim/0.17)%4];
+          if(Math.abs(d.z)>Math.abs(d.x)) pose=d.z>0?'dos':fr; else { pose=fr; PNC.fl=d.x<0?-1:1; } } } }
+    if(PNC.st=='pause'){ pose=PNC.next=='up'?'insp':'insp'; PNC.wait-=dt; if(PNC.wait<=0){ PNC.st='idle'; } }
+    if(PNC.st=='asking'){ pose='repos'; if(S.boardOk){ PNC.st='idle'; PNC.busy=0; } }
+    if(PNC.st=='atdoor'){ pose=S.boarding?'acc':'repos'; if((S.pax||0)>=44&&!S.boarding){ PNC.st='idle'; PNC.busy=0; } }
+    if(PNC.st=='ask2'){ pose='repos'; if(!board){ PNC.st='idle'; } }
+    if(PNC.st=='idle'&&!PNC.busy){ pose='repos'; const d=new THREE.Vector3().subVectors(PNC.home,h.position); if(d.length()>0.05&&!S.pncAsk) h.position.addScaledVector(d.normalize(),Math.min(d.length(),dt)); }
+    if(pose!==PNC.pose||PNC._fl!==PNC.fl){ PNC.pose=pose; PNC._fl=PNC.fl; sp.material.map=PNC.tex[pose]||PNC.tex.repos; sp.material.needsUpdate=true; sp.scale.x=Math.abs(sp.scale.x)*((pose=='a'||pose=='p'||pose=='b')&&PNC.fl<0?-1:1); }
+  }
   let TRAF=null, acG=null; const PROPS=[], AGENTS=[], FIRE=[];
   function traffic(){ const items=[], P=new THREE.Vector3(), Tg=new THREE.Vector3(); let el=0;
     function add(model,o){ const route=new THREE.CatmullRomCurve3(o.points.map(([x,y,z])=>new THREE.Vector3(x,y,z)),true); route.arcLengthDivisions=400; const length=route.getLength();
@@ -296,6 +331,7 @@ var W3D = (function(){
     if(W3D.stairs) W3D.stairs.visible=!!S.doorOpen&&a.gnd&&(a.v||0)<0.5;
     const ph=window.VD&&VD.on&&VDP[VD.ph]?VDP[VD.ph].id:'', el=performance.now()/1000;
     FIRE.forEach(f=>{ const on=(f.k=='bz'&&/bd_to|bd_bto/.test(ph))||(f.k=='bd'&&/bd_ils/.test(ph)); f.lamps.forEach((m,i)=>{ if(m.emissiveIntensity!=null) m.emissiveIntensity=on&&((el*4+(i%2)*.5)%1)<.24?2.6:0; }); });
+    if(PNC.on) pncTick(dt);
     if(W3D.pncAv&&hostess.visible){ W3D.pncAv.set(S.boarding?'greet':'idle'); W3D.pncAv.update(dt); }
     if(cabin){ const y=window.CK&&CK.cam?CK.cam.yaw:0, d=Math.abs((((y%360)+540)%360)-180); cabin.visible=d>65; }
     if(cabin&&!cabin.visible) return;
@@ -336,8 +372,8 @@ var W3D = (function(){
   function init(scene,acGroup,ckGroup){
     world=new THREE.Group(); scene.add(world); acG=acGroup;
     AP.push({lat:43.4683,lon:-1.5311,h:NDB.AP.LFBZ.rwys['27'].elev*FT,r:2.2},{lat:44.8287,lon:-0.7154,h:NDB.AP.LFBD.rwys['23'].elev*FT,r:3.0});
-    buildSky(scene); buildGround(); buildAirports(); buildCabin(ckGroup);
+    buildSky(scene); buildGround(); buildAirports(); buildCabin(ckGroup); try{ buildPnc(); }catch(e){ console.warn('pnc',e); }
     setTimeout(()=>{ try{ loadPack(); }catch(e){ console.warn('pack',e); } },50);
   }
-  return {init,update,elev,toM};
+  return {init,update,elev,toM,pncReset};
 })();
