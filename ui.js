@@ -234,7 +234,7 @@ const blink=()=>Math.floor(performance.now()/450)%2==0;
 function fdOn(){ if(!S.fcp.fd1&&!S.fcp.fd2){S.fcp.fd1=S.fcp.fd2=true;} }
 function setLat(m){ fdOn(); S.fcp.lat = (S.fcp.lat==m && m!='HDG')?'ROLL':m; if(S.fcp.lat=='HDG'&&S.fcp.latArm!='LOC') S.fcp.latArm=''; }
 function setVert(m,f){ fdOn(); if(S.ac.gnd&&m!='TOGA'){ toast('Mode vertical : avion au sol'); } f&&f(); S.fcp.vert=m; }
-function appBtn(){ fdOn(); S.fcp.latArm='LOC'; S.fcp.vertArm2='GS'; if(!S.scripted) toast('APP armé (LOC/GS) : capture ILS simulée seulement dans l\'entraîneur vol développé'); }
+function appBtn(){ fdOn(); S.fcp.latArm='LOC'; S.fcp.vertArm2='GS'; }
 function navBtn(){ fdOn(); if(S.dcp.navSrc=='FMS'){ if(!S.fms.act){toast('Pas de route FMS active (RTE → ACTIVATE → EXEC)');return;} S.fcp.lat='NAV'; S.fcp.latArm=''; }
   else { S.fcp.latArm='VOR'; toast('NAV sur VOR : armement seul, guidage VOR non simulé'); } }
 function iasBtn(){ const f=S.fcp; if(['IAS','CLB','DES'].includes(f.vert)){ f.vert = S.ac.vs>100?'CLB':'DES'; } else setVert('IAS',()=>f.spd=Math.round(S.ac.ias)); }
@@ -244,7 +244,7 @@ function apBtn(){ if(S.fcp.ap){ apOff(true); return; } if(S.ac.gnd){toast('PA : 
   fdOn(); if(!S.fcp.lat) S.fcp.lat='ROLL'; if(!S.fcp.vert){S.fcp.vert='PITCH';S.fcp.pitchHold=S.ac.pitch;} S.fcp.ap=true; }
 function togaBtn(){ audioInit(); fdOn(); Object.assign(S.fcp,{lat:'TOGA',vert:'TOGA',togaHdg:S.ac.hdg,latArm:''}); S.togaGA=!S.ac.gnd; apOff(false); showGuide('toga'); }
 function chronoBtn(){ const c=S.chrono; if(!c.shown){c.shown=true;c.run=true;c.t=0;} else if(c.run) c.run=false; else {c.shown=false;c.t=0;} }
-function toCfgTest(){ if(toConfigCheck()){ S.toCfgT=6; S.toCfgOk=true; } else { S.noToCfgT=4; S.toCfgOk=false; const r=[]; if(!['1','2'].includes(sw('flaps'))||S.flapPos<9) r.push('volets'); if(!trimOk()) r.push('trim'); if(pb('spDisarm')) r.push('spoilers'); toast('NO T/O CONFIG : '+r.join(', ')); } }
+function toCfgTest(){ if(toConfigCheck()){ S.toCfgT=6; S.toCfgOk=true; } else { S.noToCfgT=5; S.toCfgOk=false; } }
 function fireTest(){ S.testFireT=3; }
 function brgTo(p){ return wrap360(Math.atan2(p.x-S.ac.x,p.y-S.ac.y)/D2R); }
 function ecpPage(p){ if(p=='PRI'){ S.msgs.filter(m=>m.c=='a').forEach(m=>S.boxA.add(m.t)); return; } if(p=='STAT'&&S.page=='STAT'){ S.msgs.filter(m=>m.c=='w').forEach(m=>S.boxW.add(m.t)); return; } S.page=p; }

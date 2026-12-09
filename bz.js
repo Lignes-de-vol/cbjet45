@@ -122,9 +122,9 @@ function bzSkipSid(){ const f=S.fms; if(!f.act||S.ac.gnd) return;
 
 // ---------- Réponses de check-lists propres au vol ----------
 const clResp0=clResp;
-clResp=function(name,r){ if(VD.scn=='bz'){ const n=name.toUpperCase();
+clResp=function(name,r){ if(VD.scn=='bz'||VD.scn=='bd'){ const n=name.toUpperCase();
     const R={'SAFETY ITEMS':'CHECKED','DOCUMENTATION':'ON BOARD, CHECKED','HOLD ITEM LIST':'CHECKED, NO ITEM','FLAPS':()=>sw('flaps')=='0'?'ZERO':sw('flaps'),'GEN (3)':'CHECKED',
-      'EXTERNAL POWER':'NOT AVAILABLE','APU & GEN':'ON, ON','AIR CONDITIONING':'ON APU','CAS':'CHECKED','EXTERIOR INSPECTION':'COMPLETE','GEAR PINS (3)':'REMOVED, ON BOARD','FLIGHT PLAN':'BIQBIQ1, CHECKED','BRIEFING':'COMPLETE',
+      'EXTERNAL POWER':'NOT AVAILABLE','APU & GEN':'ON, ON','AIR CONDITIONING':'ON APU','CAS':'CHECKED','EXTERIOR INSPECTION':'COMPLETE','GEAR PINS (3)':'REMOVED, ON BOARD','FLIGHT PLAN':()=>VD.scn=='bd'?'BIQBOD1, CHECKED':'BIQBIQ1, CHECKED','BRIEFING':'COMPLETE',
       'PARKING BRAKE':()=>sw('pbrake')=='ON'?'SET':'RELEASED','EXTERNAL LIGHTS':'OFF, NAV ON','COCKPIT LIGHTING':'OFF','BATTERY':()=>sw('battery')=='ON'?'ON':'OFF'};
     for(const k in R) if(n==k||(n.startsWith(k)&&k.length>6)){ const x=R[k]; return typeof x=='function'?x():x; } }
   return clResp0(name,r); };
@@ -132,7 +132,7 @@ clResp=function(name,r){ if(VD.scn=='bz'){ const n=name.toUpperCase();
 // ---------- Mouvements au sol, embarquement ----------
 const bzPre0=VD.preTick;
 VD.preTick=function(dt){
-  if(VD.scn=='bz'){
+  if(VD.scn=='bz'||VD.scn=='bd'){
     if(S.boarding==1){ S._bt=(S._bt||0)+dt; if(S._bt>0.45){ S._bt=0; VD.dirty=true; S.pax=Math.min(BZ.pax,(S.pax||0)+1); if(S.pax>=BZ.pax) S.boarding=0; } }
     if(S.boarding==-1){ S._bt=(S._bt||0)+dt; if(S._bt>0.25){ S._bt=0; VD.dirty=true; S.pax=Math.max(0,(S.pax||0)-1); if(S.pax<=0) S.boarding=0; } }
     const t=S.bzTaxi, a=S.ac;
@@ -323,7 +323,7 @@ const BZP=[
 
 // ---------- Bandeau cabine et dossier du vol dans la carte ----------
 const vdCard0=vdCard;
-vdCard=function(){ vdCard0(); const c=$('#vdCard'); if(!c||VD.scn!='bz'||c.style.display=='none') return;
+vdCard=function(){ vdCard0(); const c=$('#vdCard'); if(!c||!(VD.scn=='bz'||VD.scn=='bd')||c.style.display=='none') return;
   const lh=c.querySelector('.lh span, .lh'); if(lh) lh.innerHTML=lh.innerHTML.replace('Vol développé ·','Vol local Biarritz ·'); if(VD.min) return;
   const pax=S.pax||0, door=S.doorOpen, mv=S.boarding==1?' · embarquement…':S.boarding==-1?' · débarquement…':'', tx=S.bzTaxi?' · roulage en cours':'';
   const h=`<div class="bzCab"><span class="bzT">MCC 1 · LFBZ-LFBZ · ${BZ.cs}</span><span class="${door?'bzA':'bzG'}">🚪 Porte ${door?'OUVERTE':'fermée'}</span><span>👥 PAX <b>${pax}</b>/${BZ.pax}${mv}</span><span class="bzBar"><i style="width:${Math.round(pax/BZ.pax*100)}%"></i></span><span>${tx}</span><button class="ibtn" data-bzdoc="1">📁 Dossier du vol</button></div>`;
@@ -370,4 +370,4 @@ if(window.NET){
   nb.insertAdjacentHTML('afterend','<button class="nv" id="navBZ" data-v="vd"><i style="background:#0b6e8a">⌂</i><span>Vol local Biarritz</span><em>MCC 1</em></button>');
   $('#navBZ').onclick=()=>{ if(VD.scn!='bz') setScn('bz'); };
   nb.addEventListener('click',()=>{},true); } })();
-try{ if(localStorage.getItem('cbjScn')=='bz') setScn('bz'); }catch(e){}
+

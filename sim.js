@@ -132,6 +132,16 @@ function fdLogic(){
   else if(f.lat=='TOGA') bank = clamp(angDiff(f.togaHdg,a.hdg)*1.6,-15,15);
   else if(f.lat=='NAV'){ const g=navGuide(); bank = g?clamp(angDiff(g.trk,a.hdg)*1.8,-25,25):0; }
   else if(f.lat=='ROLL') bank = Math.abs(a.bank)<6?0:a.bank;
+  // ILS : capture et tenue du LOC puis du GLIDE (3°) sur la piste en service
+  { const c=RWY.hdg, dx=a.x-RWY.thr.x, dy=a.y-RWY.thr.y, cr=c*D2R, along=-(dx*Math.sin(cr)+dy*Math.cos(cr)), xt=dx*Math.cos(cr)-dy*Math.sin(cr);
+    S.ils={along,xt,gsAlt:RWY.elev+50+along*318};
+    if(f.latArm=='LOC' && along>0.5 && along<30 && Math.abs(angDiff(c,a.hdg))<110){ const lead=0.15+Math.abs(Math.sin(angDiff(c,a.hdg)*D2R))*Math.max(a.gs||a.tas||150,120)/3600*14;
+      if(Math.abs(xt)<lead){ f.lat='LOC*'; f.latArm=''; f.locT=0; } }
+    if(f.lat=='LOC*'||f.lat=='LOC'){ const trk=wrap360(c-clamp(xt*40,-32,32)); bank=clamp(angDiff(trk,a.hdg)*2.0,-25,25);
+      if(f.lat=='LOC*'){ f.locT=(f.locT||0)+.1; if(f.locT>4&&Math.abs(xt)<0.08) f.lat='LOC'; } }
+    if(f.vertArm2=='GS' && (f.lat=='LOC'||f.lat=='LOC*') && along>0.3 && a.alt>=S.ils.gsAlt-60 && a.alt<S.ils.gsAlt+400){ f.vert='GS*'; f.vertArm2=''; f.vertArm=''; f.gsT=0; }
+    if(f.vert=='GS*'){ f.gsT=(f.gsT||0)+.1; if(f.gsT>4) f.vert='GS'; }
+  }
   // armement / capture ALT
   const dAlt = f.alt - a.alt;
   if(['VS','IAS','CLB','DES','TOGA','PITCH'].includes(f.vert)){
@@ -149,6 +159,7 @@ function fdLogic(){
     if(f.vert=='CLB') pitch=Math.max(pitch,vsToPitch(200));
     if(f.vert=='DES') pitch=Math.min(pitch,vsToPitch(-500));
   }
+  else if(f.vert=='GS*'||f.vert=='GS'){ const gsv=-(a.gs||a.tas||140)*5.31; pitch=vsToPitch(clamp(gsv+3.2*((S.ils?S.ils.gsAlt:a.alt)-a.alt),-2200,300)); }
   else if(f.vert=='TOGA') pitch = (a.gnd && a.ias<S.spd.vr-5)? 0 : (S.togaGA?12:15);
   else if(f.vert=='PITCH') pitch = f.pitchHold;
   return {bank:clamp(bank,-30,30), pitch:clamp(pitch,-10,20), on: !!(f.lat||f.vert)};
@@ -224,18 +235,28 @@ function apOff(warn){ if(!S.fcp.ap) return; S.fcp.ap=false; if(warn){ S.apDiscT=
 
 // ---- Configuration décollage ----
 function trimOk(){ const t=S.fms.trim; return t!=null ? Math.abs(S.stab-t)<=.3 : (S.stab>=2.6&&S.stab<=6.2); }
-function toConfigCheck(){ const fl=sw('flaps'); return (fl=='1'||fl=='2') && S.flapPos>=9 && trimOk() && !pb('spDisarm') && sw('splr')!='EXTENDED'; }
+// cas de configuration interdisant le décollage (messages rouges CONFIG …)
+function toConfigFaults(){ const r=[], fl=sw('flaps');
+  if(!((fl=='1'||fl=='2') && S.flapPos>=9)) r.push('CONFIG FLAPS');
+  if(sw('splr')=='EXTENDED'||pb('spDisarm')) r.push('CONFIG SPOILERS');
+  if(!trimOk()) r.push('CONFIG STAB TRIM');
+  if(Math.abs(S.rud||0)>2) r.push('CONFIG RUDDR TRIM');
+  if(S.fcp.ap) r.push('CONFIG AP');
+  if(sw('pbrake')=='ON') r.push('CONFIG PARK BRAKE');
+  return r; }
+function toConfigCheck(){ return toConfigFaults().filter(m=>m!='CONFIG PARK BRAKE').length==0; }
 
 // ---- Messages CAS ----
 function casTick(dt){
   const M=[], add=(t,c)=>M.push({t,c});
   if(!P.dc){ S.msgs=[]; S.mcOn=S.mwOn=false; return; }
   for(let i=0;i<2;i++){ if(S.fail[i?'fireR':'fireL'] && S.btlUsed!==i) add((i?'R':'L')+' ENG FIRE','r'); }
-  if(S.noToCfgT>0) add('NO T/O CONFIG','r');
   if(S.ac.ias>S.ac.vmax+4 && !S.ac.gnd) add('OVERSPEED','r');
   if(S.ac.stall && !S.ac.gnd) add('STALL','r');
   // listes reproduites d'après les vidéos du simulateur MAT-FC (ordre et couleurs de l'EICAS)
   const ac=P.ac, hydOk=S.hyd[0]>1500||S.hyd[1]>1500||S.hyd[2]>1500, engRun=E[0].run||E[1].run;
+  { const thrTO=S.ac.gnd && (S.thr[0]>.7||S.thr[1]>.7) && S.ac.ias<60;
+    if(S.noToCfgT>0||thrTO){ const f=toConfigFaults().filter(m=>thrTO||m!='CONFIG PARK BRAKE'); f.forEach(m=>add(m,'r')); } }
   if(S.doorOpen) add('PASSENGER DOOR','r');
   if(E[0].oilP<25) add('L ENG OIL PRESS','r');
   if(E[1].oilP<25) add('R ENG OIL PRESS','r');
@@ -256,6 +277,7 @@ function casTick(dt){
   if(Math.abs(S.fuel[0]-S.fuel[1])>250) add('FUEL IMBALANCE','a');
   if(S.fail.e2out && !E[1].lit && !S.ac.gnd) add('R ENG FLAME OUT','a');
   // STAT (blanc ; vert pour les états normaux)
+  if(sw('pbrake')=='ON') add('PARKING BRAKE ON','g');
   if(sw('steering')!='ON') add('STEERING OFF','g');
   if((sw('fuelPL')=='ON')) add('L FUEL PUMP ON','g');
   if((sw('fuelPR')=='ON')) add('R FUEL PUMP ON','g');
@@ -263,6 +285,8 @@ function casTick(dt){
   if(S.ac.gnd && E[0].run && S.thr[0]<.05) add('L REV ARMED','g');
   if(S.toCfgT>0) add('T/O CONFIG OK','g');
   if(sw('apr')=='ARM') add('APR ARMED','g');
+  if(pb('b10Iso')&&P.ac) add('10TH ISOL OPEN','w');
+  if(pb('apuLcv')&&S.apu.st=='avail') add('APU LCV OPEN','w');
   if(S.apu.st=='bite') add('APU IN BITE','w');
   if(S.apu.st=='start') add('APU START','w');
   if(sw('emerLt')=='ON') add('EMER LTS ON','w');

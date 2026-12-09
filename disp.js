@@ -267,7 +267,7 @@ function drawECL(){
 function gearBox(x,y,lbl){ const p=S.gearPos, t=p>.99?'DN':p<.01?'UP':'', c=p>.99?CG:p<.01?CW:CA; return (p>.01&&p<.99?sr(x,y,28,20,CA,'#4a3500'):sr(x,y,28,20,c,'#000'))+sv(x+14,y+15,t,c,12,'middle'); }
 function pageSVG(p){
   const X=575; let s='';
-  const title=t=>sv(730,22,t,CW,15,'middle',700);
+  const title=t=>sv(672,26,t,'#d8f0ff',15,'middle',700);
   if(p=='STAT'){
     s+=sl(450,288,898,288,'#9aa',1.5);
     // messages STAT : verts (états) puis blancs, 15 lignes par page
@@ -276,7 +276,7 @@ function pageSVG(p){
     if(pgN>1) s+=sr(540,262,86,19,CW)+sv(583,277,'PAGE '+(S.statPg+1)+'/'+pgN,CW,12,'middle');
     // vol, transpondeur
     s+=sv(730,24,'FLT',CW,13)+sv(775,24,S.fms.flt?S.fms.flt.replace(/^([A-Z]+)(\d+)(.*)$/,'$1 $2 $3').trim():'',CC,13);
-    s+=sv(730,44,'ATC '+S.xpdr.side,CW,13)+(S.xpdr.mode=='STBY'?sv(790,44,'---- ----',CA,13):sv(790,44,S.xpdr.code,CG,13)+sv(840,44,S.xpdr.mode,CG,11));
+    s+=sv(730,44,'ATC '+S.xpdr.side,CW,13)+sr(786,31,44,18,CG,'#000')+sv(808,45,S.xpdr.code,CG,13,'middle')+sv(838,45,S.xpdr.mode=='STBY'?'STBY':S.xpdr.mode,CG,13);
     // gouverne de direction : arc NL / NR
     const cx=770, cy=116, rr=32, P=t=>[cx+rr*Math.cos(t*D2R), cy-rr*Math.sin(t*D2R)], p0=P(-140), p1=P(-40);
     s+=sv(770,96,'RUDDER',CW,12,'middle')+`<path d="M ${p0[0]} ${p0[1]} A ${rr} ${rr} 0 0 0 ${p1[0]} ${p1[1]}" stroke="${CW}" fill="none" stroke-width="2"/>`;
@@ -290,78 +290,141 @@ function pageSVG(p){
     { const yy=sp(S.stab); s+=`<path d="M ${sx+3} ${yy} l 8 -10 h 16 v 20 h -16 z" stroke="${bad?CA:CG}" fill="#000" stroke-width="1.8"/>`+sv(sx+19,yy+5,Math.abs(S.stab).toFixed(0),bad?CA:CG,12,'middle'); }
     // trim d'ailerons (symbole) et volets
     s+=sv(735,218,'XX',CA,10,'middle')+`<rect x="748" y="210" width="44" height="12" rx="6" stroke="${CW}" fill="none" stroke-width="1.5"/>`+sv(805,218,'XX',CA,10,'middle');
-    s+=sv(845,255,'FLAPS',CW,11,'middle')+sr(828,260,34,20,CW,'#000')+sv(845,275,flapLabel(),Math.abs(S.flapPos-FLAPDEG[sw('flaps')])>.5?CA:CG,13,'middle');
+    { const fd=S.flapPos, t=fd*D2R*1.4, x0=800, y0=238, fx=x0+44, ok=Math.abs(S.flapPos-FLAPDEG[sw('flaps')])<.5;
+      s+=`<path d="M ${x0} ${y0} q 0 -10 14 -12 h 30 v 18 h -30 q -14 -1 -14 -6 z" stroke="${CW}" fill="none" stroke-width="2.2"/>`+`<path d="M ${fx} ${y0-12} l ${22*Math.cos(t)} ${10+22*Math.sin(t)} h ${-4} l ${-18*Math.cos(t)} ${-4-18*Math.sin(t)} z" stroke="${ok?CW:CA}" fill="none" stroke-width="2.2"/>`;
+      if(fd>.5) s+=sv(fx+16,y0+30,flapLabel(),ok?CG:CA,12,'middle'); }
     // partie basse : APU, porte, pressurisation, train, carburant
     s+=apuDials()+sv(560,396,'DOOR '+(S.apu.rpm>0||sw('apuPwr')=='ON'?'OPEN':'CLSD'),CW,11,'middle');
     const pr=(yy,l,v,c=CG)=>sv(690,yy,l,CW,12)+sv(790,yy,v,c,12,'end');
     s+=pr(310,'C ALT',String(Math.round(S.cabAlt||0)))+pr(327,'RATE',String(Math.round(S.cabRate||0)))+pr(344,'DIFF P',(S.dp||0).toFixed(1))+pr(361,'ELEV',String(S.elev||0));
-    s+=gearBox(836,330)+gearBox(812,384)+gearBox(860,384)+sv(851,378,'GEAR',CW,11,'middle');
+    s+=gearBox(836,340)+gearBox(806,372)+gearBox(866,372)+sv(851,388,'GEAR',CW,11,'middle');
     s+=sv(470,416,'L',CW,11)+sv(555,416,'FUEL QTY',CW,11,'middle')+sv(640,416,'R',CW,11,'end');
     s+=sv(470,429,String(Math.round(S.fuel[0])),CG,12)+sv(555,429,String(Math.round(S.fuel[0]+S.fuel[1])),CG,12,'middle')+sv(640,429,String(Math.round(S.fuel[1])),CG,12,'end');
-    const bt=x=>sr(x,404,18,22,'#666','#000')+sv(x+9,420,'0',CG,11,'middle');
-    s+=bt(690)+bt(710)+bt(740)+bt(760)+sv(735,398,'BRAKE',CW,9,'middle');
+    const bt=x=>`<path d="M ${x-8} 410 q 8 -7 16 0 M ${x-8} 428 q 8 7 16 0" stroke="${CG}" fill="none" stroke-width="1.8"/>`+sv(x,424,'01',CG,11,'middle');
+    s+=bt(812)+bt(834)+bt(862)+bt(884);
   }
   else if(p=='ENG'){ s+=title('ENGINE');
-    const row=(y,l,a,b,col=CG)=>sv(X,y,l,CW,12)+sv(780,y,a,col,15,'end')+sv(880,y,b,col,15,'end');
-    s+=row(60,'F. USED KG',String(Math.round(E[0].used)),String(Math.round(E[1].used)))+row(85,'VIB N1','0.0','0.0')+row(105,'VIB N2','0.0','0.0');
-    s+=row(140,'OIL QT','12','12')+row(165,'OIL PSI',String(Math.round(E[0].oilP)),String(Math.round(E[1].oilP)),E[0].oilP<25||E[1].oilP<25?CA:CG)+row(190,'OIL °C',String(Math.round(E[0].oilT)),String(Math.round(E[1].oilT)));
-    const ig=sw('engSel'), ign=['A','B','A+B'].includes(ig)?ig.replace('+',''):(sw('manIgn')=='ON'?'AB':'');
-    s+=row(230,'IGN',ign,ign,CG);
-    for(const i of [0,1]){ const x=i?850:750, open=E[i].starter; s+=`<circle cx="${x}" cy="275" r="14" stroke="${open?CG:CW}" fill="none" stroke-width="2"/>`+(open?sl(x,261,x,289,CG,3):sl(x-14,275,x+14,275,CW,3))+sv(x,310,'PSI '+Math.round(i?S.air.stR:S.air.stL),CW,12,'middle'); }
-    s+=sv(X,280,'SCV',CW,12);
+    s+=sl(762,80,762,410,CW,2);
+    // carburant utilisé
+    s+=sv(625,96,'F. USED',CW,13,'middle')+sv(625,114,'KG',CW,11,'middle')+sl(545,110,592,101,CW,2)+sl(658,101,705,110,CW,2)+sv(540,116,String(Math.round(E[0].used)),CG,14,'end')+sv(710,116,String(Math.round(E[1].used)),CG,14);
+    // quantité d'huile (rouge en bas d'échelle), pression (rouge bas, ambre haut)
+    const gd=(cx,cy,v,max,lo,hi,txt,col)=>{ const A0=200,A1=-10, ang=x=>A0-clamp(x,0,max)/max*(A0-A1); let g=`<path d="${arcP(cx,cy,30,A0,A1)}" stroke="${CW}" fill="none" stroke-width="2.2"/>`;
+      if(lo) g+=`<path d="${arcP(cx,cy,30,A0,ang(lo))}" stroke="${CR}" fill="none" stroke-width="5"/>`; if(hi) g+=`<path d="${arcP(cx,cy,30,ang(hi),A1)}" stroke="#ffd21a" fill="none" stroke-width="5"/>`;
+      const t=ang(v)*D2R; g+=sl(cx,cy+6,cx+27*Math.cos(t),cy+6-27*Math.sin(t),col,2.4)+sv(cx+14,cy+24,txt,col,14,'middle'); return g; };
+    const oq=[9.7,9.8];
+    for(const i of [0,1]){ const x=i?700:548, e=E[i], lowP=e.oilP<25;
+      s+=gd(x,180,oq[i],12,3,0,oq[i].toFixed(1),CG)+gd(x,262,e.oilP,120,25,95,String(Math.round(e.oilP)),lowP?CR:CG); }
+    s+=sv(625,160,'OIL',CW,13,'middle')+sv(625,205,'QT',CW,12,'middle')+sv(625,262,'PSI',CW,12,'middle');
+    s+=sv(625,320,'°C',CW,12,'middle')+sl(560,326,600,320,CW,2)+sl(650,320,690,326,CW,2)+sv(555,332,String(Math.round(E[0].oilT)),CG,14,'end')+sv(695,332,String(Math.round(E[1].oilT)),CG,14);
+    // vannes de démarrage (SCV)
+    for(const i of [0,1]){ const x=i?705:545, open=E[i].starter, c=S.air[i?'stR':'stL']>0?CG:CW, vc=open?CG:CW;
+      s+=sl(x-28,380,x-12,380,c,3)+sl(x+12,380,x+30,380,c,3)+(i?sl(x-28,380,x-28,402,c,3):sl(x+30,380,x+30,402,c,3));
+      s+=`<circle cx="${x}" cy="380" r="12" stroke="${vc}" fill="none" stroke-width="2.4"/>`+(open?sl(x-12,380,x+12,380,vc,2.4):sl(x,368,x,392,vc,2.4));
+      s+=i?sv(x-30,418,Math.round(S.air.stR)+' PSI',CG,12):sv(x+30,418,'PSI '+Math.round(S.air.stL),CG,12,'end'); }
+    // vibrations
+    const vib=(y,l,a,b)=>sv(830,y,l,CW,12,'middle')+sl(812,y+8,848,y+8,CW,2)+sl(830,y+8,830,y+18,CW,2)+sv(808,y+26,a,CG,15,'end')+sv(852,y+26,b,CG,15);
+    const vb=i=>E[i].run?(0.2+E[i].n1/400).toFixed(1):'0.0';
+    s+=vib(100,'VIB  (N1)',vb(0),vb(1))+vib(165,'VIB  (N2)',vb(0),vb(1));
   }
-  else if(p=='AIR'){ s+=title('AIR');
-    const v=(x,y,o,l)=>`<circle cx="${x}" cy="${y}" r="12" stroke="${o?CG:CW}" fill="none" stroke-width="2"/>`+(o?sl(x-12,y,x+12,y,CG,3):sl(x,y-12,x,y+12,CW,3))+sv(x,y+28,l,CW,11,'middle');
-    s+=sv(X,60,'10TH STAGE',CW,12)+sl(600,110,870,110,(S.air.pL||S.air.pR)?CG:'#555',3);
-    s+=v(610,110,pb('b10L')&&E[0].run,'L')+v(680,110,pb('apuLcv')&&S.apu.st=='avail','APU LCV')+v(750,110,pb('b10Iso'),'ISOL')+v(850,110,pb('b10R')&&E[1].run,'R');
-    s+=sv(X,190,'PACK L',CW,12)+sv(700,190,S.air.pkL?'ON':'OFF',S.air.pkL?CG:CW,13,'end')+sv(780,190,'PACK R',CW,12)+sv(885,190,S.air.pkR?'ON':'OFF',S.air.pkR?CG:CW,13,'end');
-    s+=sv(X,220,'DUCT L',CW,12)+sv(700,220,Math.round(S.air.pL)+' PSI',CG,13,'end')+sv(780,220,'DUCT R',CW,12)+sv(885,220,Math.round(S.air.pR)+' PSI',CG,13,'end');
-    s+=sv(X,260,'14TH : L '+(pb('b14L')?'OPEN':'CLSD')+'  ISOL '+(pb('b14Iso')?'OPEN':'CLSD')+'  R '+(pb('b14R')?'OPEN':'CLSD'),CW,12);
-    s+=sv(X,300,'C ALT '+Math.round(S.cabAlt||0)+'   RATE '+Math.round(S.cabRate||0),CG,13)+sv(X,320,'DIFF P '+(S.dp||0).toFixed(1)+'   ELEV '+S.elev,CG,13);
-    s+=sv(X,360,'FL250 maxi sur un pack · FL150 maxi sur APU',CW,11);
+  else if(p=='AIR'){ s+=title('AIR')+sv(672,52,'CABIN  TEMP',CW,13,'middle')+sv(672,70,Math.round(S.cabT||18)+' °C',CW,13,'middle');
+    const pk=[S.air.pkL,S.air.pkR], man=(S.air.pL>0||S.air.pR>0);
+    const v=(x,y,open,col,vert)=>`<circle cx="${x}" cy="${y}" r="11" stroke="${CW}" fill="#000" stroke-width="2.2"/>`+(open?(vert?sl(x,y-11,x,y+11,col,3):sl(x-11,y,x+11,y,col,3)):(vert?sl(x-11,y,x+11,y,CW,2.2):sl(x,y-11,x,y+11,CW,2.2)));
+    s+=sv(590,98,'COCKPIT',CW,13,'middle')+sv(760,98,'CABIN',CW,13,'middle')+sv(490,142,'RAM',CW,12)+sv(490,158,'AIR',CW,12);
+    for(const [i,x] of [[0,590],[1,760]]){ const c=pk[i]?CG:CW;
+      s+=sl(x,106,x,300,c,4)+sr(x-36,132,72,26,CW,'#000')+sv(x,150,(pk[i]?80:Math.round(S.cabT||18))+' °C',CW,12,'middle');
+      s+=sr(x-42,212,84,46,pk[i]?CG:CW,'#000')+sv(x,230,'PACK '+(i+1),CW,12,'middle')+sv(x,250,(pk[i]?31:0)+'  PSI',CW,12,'middle'); }
+    s+=sl(502,165,502,190,CW,3)+sl(502,190,540,190,CW,3)+v(548,190,pb('ramAir'),CG)+sl(559,190,590,190,CW,3);
+    // collecteur
+    const yM=300, eL=E[0].run&&pb('b10L'), eR=E[1].run&&pb('b10R'), apuO=pb('apuLcv')&&S.apu.st=='avail', iso=pb('b10Iso');
+    const cL=(eL||(apuO&&iso)||(apuO))?CG:CW, cR=(eR||(apuO&&iso))?CG:CW;
+    s+=sl(536,yM,640,yM,cL,4)+sl(700,yM,830,yM,cR,4)+v(670,yM,iso,iso&&man?CG:CW)+sl(640,yM,659,yM,cL,4)+sl(681,yM,700,yM,cR,4);
+    s+=sr(600,yM-18,40,36,CW,'#000')+sv(620,yM-3,String(Math.round(S.air.pL)),CW,12,'middle')+sv(620,yM+12,'PSI',CW,11,'middle');
+    s+=sr(705,yM-18,40,36,CW,'#000')+sv(725,yM-3,String(Math.round(S.air.pR)),CW,12,'middle')+sv(725,yM+12,'PSI',CW,11,'middle');
+    s+=v(540,yM,eL,CG)+v(818,yM,eR,CG);
+    const nac=(x,fl)=>`<path d="M ${x} ${yM-22} h ${fl*34} q ${fl*8} 0 ${fl*8} 14 v 16 q 0 10 ${-fl*10} 12 l ${-fl*4} 22 h ${-fl*20} l ${-fl*4} -22 q ${-fl*8} -2 ${-fl*8} -12 v -16 q 0 -14 ${fl*8} -14 z" stroke="${CW}" fill="none" stroke-width="2"/>`;
+    s+=nac(470,1)+nac(888,-1)+sv(478,yM-6,'SCV',CW,11)+sv(880,yM-6,'SCV',CW,11,'end')+sl(512,yM,529,yM,CW,3)+sl(829,yM,850,yM,CW,3);
+    s+=sl(655,yM,655,330,apuO?CG:CW,4)+v(655,342,apuO,CG,true)+sl(655,353,655,372,apuO?CG:CW,4);
+    s+=`<path d="M 627 372 h 42 l 14 12 v 14 h -56 z" stroke="#6fb3e6" fill="none" stroke-width="2"/>`+sv(652,392,'APU',CW,12,'middle');
+    const pr=(yy,l,vv)=>sv(760,yy,l,CW,12)+sv(870,yy,vv,CG,13,'end');
+    s+=pr(352,'C  ALT',String(Math.round(S.cabAlt||0)))+pr(370,'RATE',String(Math.round(S.cabRate||0)))+pr(388,'DIFF  P',(S.dp||0).toFixed(1))+pr(406,'ELEV',String(S.elev||0));
   }
   else if(p=='HYD'){ s+=title('HYDRAULIC');
     const sys=['1','3','2'], idx=[0,2,1];
-    idx.forEach((k,j)=>{ const x=620+j*110, pr=S.hyd[k]; s+=sv(x,60,'SYS '+sys[j],CW,13,'middle')+sv(x,90,Math.round(pr/10)*10+' PSI',pr>1500?CG:CA,15,'middle')+sl(x,100,x,200,pr>1500?CG:'#555',4); });
-    s+=sv(620,230,'1A '+(E[0].n2>45?'ON':'OFF'),CW,12,'middle')+sv(620,250,'1B '+sw('h1B'),CW,12,'middle')+sv(730,230,'3A '+sw('h3A'),CW,12,'middle')+sv(730,250,'3B '+sw('h3B'),CW,12,'middle')+sv(840,230,'2A '+(E[1].n2>45?'ON':'OFF'),CW,12,'middle')+sv(840,250,'2B '+sw('h2B'),CW,12,'middle');
-    s+=sv(X,300,'INBD BRAKE '+Math.round(S.hyd[2]),S.hyd[2]>1500?CG:CA,12)+sv(885,300,'OUTBD BRAKE '+Math.round(S.hyd[1]),S.hyd[1]>1500?CG:CA,12,'end');
-    s+=sv(X,340,'RUDDER · ELEVATOR · AILERONS (3 circuits)',CW,11)+sv(X,358,'SPOILERS · LDG GEAR · FLAPS · STEERING',CW,11);
+    idx.forEach((k,j)=>{ const x=560+j*112, pr=S.hyd[k], c=pr>1500?CG:CW; s+=sv(x,62,'SYS '+sys[j],CW,13,'middle')+sr(x-36,70,72,24,c,'#000')+sv(x,87,String(Math.round(pr/50)*50),pr>1500?CG:CA,14,'middle')+sv(x,108,'PSI',CW,11,'middle')+sl(x,115,x,240,c,4); });
+    const pmp=(x,l,on)=>sr(x-22,250,44,30,on?CG:CW,'#000')+sv(x,270,l,on?CG:CW,12,'middle');
+    s+=pmp(540,'1A',E[0].n2>45)+pmp(580,'1B',S.hyd[0]>1500&&sw('h1B')!='OFF')+pmp(652,'3A',sw('h3A')=='ON')+pmp(692,'3B',sw('h3B')!='OFF'&&S.hyd[2]>1500)+pmp(764,'2A',E[1].n2>45)+pmp(804,'2B',sw('h2B')!='OFF'&&S.hyd[1]>1500);
+    s+=sv(560,330,'IB BRAKE',CW,12,'middle')+sv(560,348,String(Math.round(S.hyd[2]/50)*50),S.hyd[2]>1500?CG:CA,13,'middle')+sv(784,330,'OB BRAKE',CW,12,'middle')+sv(784,348,String(Math.round(S.hyd[1]/50)*50),S.hyd[1]>1500?CG:CA,13,'middle');
   }
-  else if(p=='ELAC'){ s+=title('AC ELECTRICAL');
-    const src=(x,l,on,av)=>sr(x-34,250,68,50,on?CG:CW)+sv(x,270,l,CW,12,'middle')+sv(x,290,av?'115 V':'---',av?CG:CW,12,'middle');
-    s+=src(615,'GEN1',P.g1,E[0].run)+src(690,'APU',P.apuG,S.apu.st=='avail')+src(770,'EXT',P.gpu,S.gpuAv)+src(850,'GEN2',P.g2,E[1].run);
-    const bus=(x,y,l,on)=>sr(x-44,y,88,26,on?CG:CA)+sv(x,y+18,l,on?CG:CA,12,'middle');
-    s+=bus(640,60,'UTIL BUS 1',P.ac&&!P.shed)+bus(820,60,'UTIL BUS 2',P.ac&&!P.shed)+bus(730,110,'SERV BUS',P.ac||sw('serv')=='ON')+bus(640,160,'BUS 1',P.ac)+bus(820,160,'BUS 2',P.ac)+bus(730,205,'ESS BUS',P.ac);
+  else if(p=='ELAC'){ s+=title('AC  ELECTRICAL');
+    const ac=P.ac, pill=(cx,y,w,l,on)=>`<rect x="${cx-w/2}" y="${y}" width="${w}" height="24" rx="12" stroke="${on?CG:CW}" fill="#000" stroke-width="2.2"/>`+sv(cx,y+17,l,CW,13,'middle');
+    const ln=(x1,y1,x2,y2,on)=>sl(x1,y1,x2,y2,on?CG:CW,on?4:3);
+    s+=ln(560,108,560,345,ac)+ln(795,108,795,345,ac)+ln(560,345,795,345,ac)+ln(672,345,672,365,P.apuG||P.gpu)+ln(560,365,560,345,P.g1)+ln(795,365,795,345,P.g2);
+    s+=ln(590,193,590,214,ac)+ln(590,214,640,214,ac)+ln(745,214,770,214,ac)+ln(770,214,770,193,ac)+ln(730,158,730,170,ac);
+    s+=pill(560,84,140,'UTIL  BUS  1',ac&&!P.shed)+pill(795,84,140,'UTIL  BUS  2',ac&&!P.shed)+pill(690,134,140,'SERV  BUS',ac||sw('serv')=='ON')+pill(560,170,140,'BUS  1',ac)+pill(795,170,140,'BUS  2',ac)+pill(690,203,140,'ESS  BUS',ac);
+    const box=(cx,on,kva,v,hz)=>sr(cx-34,365,68,52,CW,'#000')+sv(cx+26,382,kva+' KVA',on?CG:CW,11,'end')+sv(cx+26,397,v+'  V',on?CG:CW,11,'end')+sv(cx+26,412,hz+' HZ',on?CG:CW,11,'end');
+    s+=box(560,P.g1,P.g1?12:0,E[0].run?115:0,E[0].run?400:0)+box(672,P.apuG||P.gpu,(P.apuG||P.gpu)?8:0,(S.apu.st=='avail'||S.gpuAv)?115:0,(S.apu.st=='avail'||S.gpuAv)?400:0)+box(795,P.g2,P.g2?12:0,E[1].run?115:0,E[1].run?400:0);
+    s+=sv(560,430,'GEN1',E[0].run?CG:CW,12,'middle')+sv(795,430,'GEN2',E[1].run?CG:CW,12,'middle')+sv(672,430,P.gpu?'EXT':'GEN',P.apuG||P.gpu?CG:CW,12,'middle');
   }
-  else if(p=='ELDC'){ s+=title('DC ELECTRICAL');
-    const box=(x,y,l,v,a)=>sr(x-40,y,80,46,v>0?CG:CW)+sv(x,y+16,l,CW,11,'middle')+sv(x,y+32,v.toFixed(0)+' V  '+a+' A',v>0?CG:CW,11,'middle');
-    const tru=P.ac?28:0; s+=box(615,50,'TRU 1',tru,tru?60:0)+box(700,50,'TRU 2',tru,tru?55:0)+box(785,50,'ESS 1',tru,tru?20:0)+box(865,50,'ESS 2',tru,tru?20:0);
-    s+=box(650,250,'MAIN BAT',P.v,P.ac?-2:2)+box(820,250,'APU BAT',P.v,P.ac?-1:2);
-    s+=sv(X,340,P.bat?(P.v>22?'Tension batterie > 22 V : OK':'Tension batterie faible'):'BATTERY OFF',P.bat?CG:CW,12);
+  else if(p=='ELDC'){ s+=title('DC  ELECTRICAL');
+    const dc=P.ac?28:0, pill=(cx,y,w,l,on)=>`<rect x="${cx-w/2}" y="${y}" width="${w}" height="20" rx="10" stroke="${on?CG:CW}" fill="#000" stroke-width="2"/>`+sv(cx,y+15,l,CW,12,'middle');
+    const ln=(x1,y1,x2,y2,on)=>sl(x1,y1,x2,y2,on?CG:CW,on?4:2.5);
+    const tr=[['AC BUS 1','TRU 1',31,493],['AC BUS 2','TRU 2',40,580],['AC SERV','SERV',11,655],['AC BUS 2','ESS 2',50,730],['AC ESS','ESS 1',50,840]];
+    for(const [h,l,a,x] of tr){ s+=sv(x,52,h.split(' ').slice(0,1)[0],CW,11,'middle')+sv(x,65,h.split(' ').slice(1).join(' '),CW,11,'middle')+sr(x-28,72,56,48,dc?CG:CW,'#000')+sv(x,86,l,CW,11,'middle')+sv(x+22,100,dc+'V',dc?CG:CW,11,'end')+sv(x+22,114,(dc?a:0)+'A',dc?CG:CW,11,'end'); }
+    s+=ln(493,120,493,300,dc)+ln(580,120,580,300,dc)+ln(655,120,655,320,dc||P.bat)+ln(730,120,730,240,dc||P.bat)+ln(840,120,840,240,dc||P.bat);
+    s+=pill(540,150,70,'BUS 1',dc)+pill(540,178,70,'BUS 2',dc)+pill(540,206,70,'UTIL 1',dc)+pill(540,234,70,'UTIL 2',dc)+ln(730,240,840,240,dc||P.bat)+pill(785,150,70,'ESS',dc||P.bat)+pill(785,230,70,'BAT',P.bat);
+    s+=sv(690,262,'ESS',CW,10,'middle')+sv(690,273,'TIE',CW,10,'middle')+sv(505,312,'TIE 1',CW,10,'middle')+sv(575,312,'TIE 2',CW,10,'middle')+ln(493,300,655,300,dc)+pill(735,312,70,'SERV',dc||sw('serv')=='ON');
+    const bat=(y,l,v,a)=>sr(465,y,44,36,P.bat?CG:CW,'#000')+sv(487,y+15,l.split(' ')[0],CW,10,'middle')+sv(487,y+28,'BAT',CW,10,'middle')+ln(509,y+18,600,y+18,P.bat)+sr(600,y,44,36,CW,'#000')+sv(640,y+15,v.toFixed(0)+' V',CG,11,'end')+sv(640,y+29,a+' A',CG,11,'end')+ln(644,y+18,690,y+18,P.bat)+pill(730,y+8,80,l,P.bat)+ln(770,y+18,800,y+18,P.bat);
+    s+=bat(340,'APU BAT',P.bat?P.v+1:0,P.ac?4:2)+bat(385,'MAIN BAT',P.bat?P.v:0,P.ac?8:3)+sl(800,240,800,403,P.bat?CW:'#555',3);
   }
   else if(p=='FUEL'){ s+=title('FUEL');
-    s+=sv(X,60,'TOTAL FUEL',CW,12)+sv(X,80,Math.round(S.fuel[0]+S.fuel[1])+' KG',CG,15)+sv(885,60,'FUEL USED',CW,12,'end')+sv(885,80,Math.round(E[0].used+E[1].used+S.fuelUsedApu)+' KG',CG,15,'end');
-    s+=sr(590,130,120,90,CW)+sr(750,130,120,90,CW)+sv(650,170,Math.round(S.fuel[0])+' KG',CG,15,'middle')+sv(810,170,Math.round(S.fuel[1])+' KG',CG,15,'middle')+sv(650,195,'-15 °C',CW,12,'middle')+sv(810,195,'-15 °C',CW,12,'middle');
-    s+=sv(650,240,'P '+((sw('fuelPL')=='ON')?'ON':'OFF'),(sw('fuelPL')=='ON')?CG:CW,12,'middle')+sv(810,240,'P '+((sw('fuelPR')=='ON')?'ON':'OFF'),(sw('fuelPR')=='ON')?CG:CW,12,'middle')+sv(730,240,pb('fuelX')?'XFLOW':'',CG,12,'middle')+sv(650,280,'APU',CW,12,'middle');
+    s+=sv(560,64,'FUEL QTY',CW,12,'middle')+sv(560,82,Math.round(S.fuel[0]+S.fuel[1])+' KG',CG,15,'middle')+sv(790,64,'F. USED',CW,12,'middle')+sv(790,82,Math.round(E[0].used+E[1].used+S.fuelUsedApu)+' KG',CG,15,'middle');
+    const tk=(x,i)=>`<path d="M ${x-70} 130 h 140 v 90 h -140 z" stroke="${CW}" fill="none" stroke-width="2"/>`+sv(x,170,String(Math.round(S.fuel[i])),CG,16,'middle')+sv(x,196,'-15 °C',CG,12,'middle');
+    s+=tk(560,0)+tk(790,1);
+    const pp=(x,on,l)=>`<circle cx="${x}" cy="260" r="12" stroke="${on?CG:CW}" fill="#000" stroke-width="2.2"/>`+sv(x,290,l,on?CG:CW,12,'middle');
+    s+=pp(560,sw('fuelPL')=='ON','L PUMP')+pp(790,sw('fuelPR')=='ON','R PUMP')+sl(572,260,778,260,pb('fuelX')?CG:CW,pb('fuelX')?4:2)+sv(675,250,'XFLOW',pb('fuelX')?CG:CW,12,'middle');
   }
-  else if(p=='FCTL'){ s+=title('FLIGHT CONTROLS');
-    const ail=S.stick.x*20, elv=-S.stick.y*20;
-    s+=sv(610,60,'AIL',CW,12,'middle')+sv(850,60,'AIL',CW,12,'middle')+sv(610,85,(-ail).toFixed(0),CG,14,'middle')+sv(850,85,ail.toFixed(0),CG,14,'middle');
-    s+=sv(660,150,'ELEV',CW,12,'middle')+sv(800,150,'ELEV',CW,12,'middle')+sv(660,175,elv.toFixed(0),CG,14,'middle')+sv(800,175,elv.toFixed(0),CG,14,'middle');
-    s+=sv(730,230,'RUDDER',CW,12,'middle')+sv(730,255,S.rud.toFixed(1),CG,14,'middle')+sv(X,320,'STAB TRIM '+(S.stab>=0?'NU ':'ND ')+Math.abs(S.stab).toFixed(1),CG,13);
-    s+=sv(X,350,'VOLETS L '+S.flapPos.toFixed(0)+'°   R '+S.flapPos.toFixed(0)+'°',CG,13)+sv(X,370,'Bouger le mini-manche : débattements',CW,11);
+  else if(p=='FCTL'){ s+=title('FLIGHT  CONTROLS');
+    const ail=Math.round(S.stick.x*20), elv=Math.round(-S.stick.y*20), sp=Math.round(S.spoil||0), fl=Math.round(S.flapPos);
+    const ptr=(x,y,v,left)=>left?`<path d="M ${x} ${y} h 22 l 8 10 l -8 10 h -22 z" stroke="${CG}" fill="#000" stroke-width="2"/>`+sv(x+12,y+15,String(Math.abs(v)),CG,12,'middle'):`<path d="M ${x+30} ${y} h -22 l -8 10 l 8 10 h 22 z" stroke="${CG}" fill="#000" stroke-width="2"/>`+sv(x+18,y+15,String(Math.abs(v)),CG,12,'middle');
+    const br=(x,y,h,fl)=>`<path d="M ${x-fl*5} ${y} h ${fl*5} v ${h} h ${-fl*5}" stroke="${CW}" fill="none" stroke-width="2"/>`;
+    s+=sv(500,60,'AIL',CW,12,'middle')+sv(845,60,'AIL',CW,12,'middle')+ptr(470,80-ail/2,ail,true)+br(512,68,44,1)+ptr(842,80+ail/2,ail,false)+br(835,68,44,-1);
+    for(let k=0;k<4;k++){ s+=sl(530+k*28,92-k*6,548+k*28,92-k*6,CW,3)+sl(800-k*28,92-k*6,818-k*28,92-k*6,CW,3); }
+    const wing=fl=>`<path d="M 672 ${118} ${fl<0?'h -18 l -150 64 v 32 l 14 0 l 136 -30 v -66 z':'h 18 l 150 64 v 32 l -14 0 l -136 -30 v -66 z'}" stroke="${CW}" fill="none" stroke-width="2"/>`;
+    s+=wing(-1)+wing(1);
+    const bx=(x,y,v)=>sr(x-14,y,28,18,CG,'#000')+sv(x,y+14,String(v),CG,11,'middle');
+    s+=bx(560,150,sp)+bx(592,138,sp)+bx(624,126,sp)+bx(650,126,sp)+bx(694,126,sp)+bx(720,126,sp)+bx(752,138,sp)+bx(784,150,sp);
+    s+=`<path d="M 580 178 l 70 -14 v 14 l -70 14 z" stroke="${CG}" fill="none" stroke-width="2"/>`+sv(625,182,String(fl),CG,11,'middle')+`<path d="M 764 178 l -70 -14 v 14 l 70 14 z" stroke="${CG}" fill="none" stroke-width="2"/>`+sv(719,182,String(fl),CG,11,'middle');
+    s+=sv(560,252,'ELEV',CW,12,'middle')+sv(785,252,'ELEV',CW,12,'middle')+ptr(530,262+elv/2,elv,true)+br(568,252,38,1)+ptr(786,262+elv/2,elv,false)+br(780,252,38,-1);
+    s+=`<path d="M 600 290 l 72 -30 l 72 30 v 6 h -144 z" stroke="${CW}" fill="none" stroke-width="2"/>`;
+    s+=sv(672,318,'RUDDER',CW,12,'middle')+`<path d="M 650 330 v -6 h 44 v 6" stroke="${CW}" fill="none" stroke-width="2"/>`+`<path d="M 660 338 l 12 -10 l 12 10 v 16 h -24 z" stroke="${CG}" fill="#000" stroke-width="2"/>`+sv(672,350,String(Math.round(Math.abs(S.rud))),CG,12,'middle');
+    const sx=640, y0=372, y1=420, spv=v=>y1-(clamp(v,-2,10)+2)/12*(y1-y0);
+    s+=sv(672,366,'STAB',CW,11,'middle')+sl(sx,y0,sx,y1,CW,2)+sv(sx-6,y0+4,'NU',CW,9,'end')+sv(sx-6,y1+4,'ND',CW,9,'end')+`<path d="M ${sx+2} ${spv(S.stab)} l 6 -8 h 16 v 16 h -16 z" stroke="${CG}" fill="#000" stroke-width="1.8"/>`+sv(sx+16,spv(S.stab)+4,Math.abs(S.stab).toFixed(0),CG,11,'middle');
+    { const cx=800, cy=372, rr=24, P2=t=>[cx+rr*Math.cos(t*D2R), cy-rr*Math.sin(t*D2R)], p0=P2(-140), p1=P2(-40), q=P2(-90+clamp(S.rud,-10,10)*5);
+      s+=sv(800,346,'RUDDER',CW,11,'middle')+sv(772,360,'NL',CW,10,'middle')+sv(828,360,'NR',CW,10,'middle')+`<path d="M ${p0[0]} ${p0[1]} A ${rr} ${rr} 0 0 0 ${p1[0]} ${p1[1]}" stroke="${CW}" fill="none" stroke-width="2"/>`+sl(cx,cy,q[0],q[1],CG,2.4); }
   }
   else if(p=='AICE'){ s+=title('ANTI-ICE');
-    const k=(l,on)=>`<tspan fill="${on?CG:CW}">${l} ${on?'ON':'OFF'}</tspan>`;
-    s+=`<text x="${X}" y="70" font-size="13">${k('CWL L',sw('cowlL')=='ON'&&E[0].run)}  ${k('CWL R',sw('cowlR')=='ON'&&E[1].run)}</text><text x="${X}" y="100" font-size="13">${k('WNG L',sw('wingL')=='ON')}  ${k('WNG R',sw('wingR')=='ON')}</text>`;
-    s+=`<text x="${X}" y="140" font-size="13">${k('WSHLD L',sw('wshL')=='ON')}  ${k('WSHLD R',sw('wshR')=='ON')}</text><text x="${X}" y="170" font-size="13">${k('PROBES L',sw('probL')=='ON')}  ${k('PROBES R',sw('probR')=='ON')}</text>`;
-    s+=sv(X,220,'ISOL 14TH '+(pb('b14Iso')?'OPEN':'CLSD'),CW,12)+sv(X,260,'Dégivrage capot impossible moteur arrêté',CW,11);
+    const wOn=[sw('wingL')=='ON',sw('wingR')=='ON'], cOn=[sw('cowlL')=='ON'&&E[0].run,sw('cowlR')=='ON'&&E[1].run], src=[E[0].run&&pb('b14L'),E[1].run&&pb('b14R')], iso=pb('b14Iso');
+    const v=(x,y,o)=>`<circle cx="${x}" cy="${y}" r="10" stroke="${CW}" fill="#000" stroke-width="2.2"/>`+(o?sl(x-10,y,x+10,y,CG,3):sl(x,y-10,x,y+10,CW,2.2));
+    for(const [i,f] of [[0,-1],[1,1]]){ const c=wOn[i]&&(src[i]||(iso&&src[1-i]))?CG:CW;
+      s+=`<path d="M ${672+f*12} 82 h ${f*22} l ${f*190} 62 v 30 l ${-f*170} -36 h ${-f*42} z" stroke="#6fb3e6" fill="none" stroke-width="2"/>`+sl(672+f*36,92,672+f*196,148,c,4)+sl(672+f*30,92,672+f*30,370,c,3);
+      const x0=672+f*190; s+=`<path d="M ${x0+f*20} 330 h ${-f*30} q ${-f*8} 0 ${-f*8} 12 v 18 q 0 10 ${f*10} 12 l ${f*4} 22 h ${f*16} l ${f*4} -22 q ${f*8} -2 ${f*8} -12 v -18 q 0 -12 ${-f*8} -12 z" stroke="${CW}" fill="none" stroke-width="2"/>`;
+      s+=sl(672+f*168,345,672+f*140,345,cOn[i]?CG:CW,3)+v(672+f*132,345,cOn[i])+sl(672+f*122,345,672+f*112,345,CW,3)+sl(672+f*112,345,672+f*112,370,CW,3);
+      s+=sl(672+f*168,370,672+f*30,370,src[i]?CG:CW,3)+v(672+f*132,370,src[i])+v(672+f*80,370,wOn[i]);
+      s+=sv(672+f*132,330,'CWL',CG,11,'middle')+sv(672+f*80,355,'WNG',CG,11,'middle'); }
+    s+=v(672,370,iso)+sv(672,355,'ISOL',CG,11,'middle');
   }
-  else if(p=='DOOR'){ s+=title('DOORS');
-    s+=`<path d="M730 60 L760 120 L760 330 L740 370 L720 370 L700 330 L700 120 Z" stroke="${CW}" fill="none" stroke-width="2"/>`;
-    s+=sr(682,140,18,30,S.doorOpen?CA:CG,S.doorOpen?'#4a3500':'none')+sv(676,160,'PAX',S.doorOpen?CA:CG,12,'end')+sr(760,170,14,24,CG)+sv(780,186,'SERV',CG,12)+sr(760,280,14,24,CG)+sv(780,296,'CARGO',CG,12);
+  else if(p=='DOOR'){ s+=title('DOORS/OXY');
+    s+=`<path d="M 672 58 q 22 22 24 60 v 162 l 130 70 v 18 l -130 -26 v 60 l 20 18 v 14 h -88 v -14 l 20 -18 v -60 l -130 26 v -18 l 130 -70 v -162 q 2 -38 24 -60 z" stroke="#9fd0f0" fill="none" stroke-width="2"/>`;
+    s+=sr(660,84,24,12,CG)+sr(652,104,10,14,CG)+sr(682,104,10,14,CG)+sr(676,170,18,10,CG);
+    const pd=S.doorOpen, sdv=S.doorOpen;
+    s+=sr(647,128,14,32,pd?CR:CG,pd?CR:'none')+sv(638,148,'PASSENGER',pd?CR:CG,11,'end')+sr(684,128,10,30,sdv?'#ffd21a':CG,sdv?'#ffd21a':'none')+sv(704,148,'SERVICE',sdv?'#ffd21a':CG,11);
+    s+=sr(649,250,9,26,CG,'#1f7a3a')+sr(686,250,9,26,CG,'#1f7a3a')+sr(649,338,9,30,pd?'#ffd21a':CG,pd?'#ffd21a':'none')+sv(640,345,'CARGO',pd?'#ffd21a':CG,11,'end');
+    s+=sv(745,82,'OXY',CW,12)+sv(800,82,'1840',CG,12,'end')+sv(810,82,'PSI',CW,12)+sv(745,100,'RATE',CW,12)+sv(800,100,'0',CG,12,'end');
   }
-  else if(p=='CB'){ s+=title('CB BY ATA')+sv(X,50,'OPEN/TRIPPED CB  1/1',CW,13)+sv(X,80,'AUCUN DISJONCTEUR OUVERT',CG,13); }
+  else if(p=='CB'){ s+=`<rect x="470" y="14" width="400" height="22" fill="#9be02a" stroke="#ccc"/>`+sv(670,31,'CB  BY  ATA','#0b4d0b',14,'middle')+sv(760,62,'OPEN/TRIPPED  CB',CW,12,'middle')+sv(870,62,'1/1',CW,12,'end');
+    if(S.fail&&S.fail.mcdu1){ s+=sv(475,92,'MCDU  1',CW,12)+sv(475,108,'34007',CW,12)+`<rect x="700" y="86" width="16" height="22" fill="#1030d0" stroke="#fff"/><rect x="716" y="86" width="8" height="22" fill="#000" stroke="#fff"/>`+`<path d="M 740 86 h 60 v 22 h -60 l -8 -11 z" stroke="#fff" fill="none" stroke-width="2"/>`+sv(768,102,'INOP',CW,11,'middle')+`<rect x="808" y="86" width="60" height="22" fill="#888" stroke="#ccc"/>`+sv(838,102,'CTRL',CW,12,'middle'); }
+    else s+=sv(672,110,'NO  OPEN / TRIPPED  CB',CG,13,'middle');
+  }
   return s;
 }
 function cabTick(){ const dt=.1*S.rate*(S.paused?0:1), a=S.ac;

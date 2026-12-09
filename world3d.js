@@ -1,0 +1,236 @@
+// ===================== MONDE EXTÉRIEUR 3D : Pays basque → Landes → Bordeaux =====================
+// Carte stylisée (côte, lacs, forêt des Landes, villes, fleuves), relief, aéroports LFBZ et LFBD, nuages,
+// et la cabine passagers (embarquement, hôtesse) derrière la porte du poste.
+var W3D = (function(){
+  const NM=1852, FT=0.3048;
+  const B={lat0:43.0, lat1:45.35, lon0:-2.25, lon1:0.15};
+  let world, ground, sky, clouds=[], cabin, paxObjs=[], hostess, t=0;
+  const toM=(lat,lon)=>{ const p=LL(lat,lon); return new THREE.Vector3(p.x*NM,0,-p.y*NM); };
+  const pm=p=>new THREE.Vector3(p.x*NM,0,-p.y*NM);
+
+  // ---------- Géographie (lat, lon) ----------
+  const COAST=[[43.00,-2.25],[43.30,-2.25],[43.32,-2.05],[43.32,-1.98],[43.37,-1.80],[43.39,-1.67],[43.42,-1.61],[43.47,-1.57],[43.53,-1.525],[43.66,-1.45],[43.95,-1.37],[44.25,-1.30],[44.50,-1.26],[44.62,-1.255],[44.67,-1.245],[44.85,-1.215],[45.10,-1.18],[45.35,-1.16]];
+  const ARCACHON=[[44.62,-1.20],[44.66,-1.17],[44.70,-1.05],[44.74,-1.02],[44.76,-1.10],[44.74,-1.16],[44.70,-1.21],[44.66,-1.235]];
+  const LAKES=[[[45.12,-1.09],[45.22,-1.07],[45.22,-1.04],[45.13,-1.06]],[[44.98,-1.15],[45.04,-1.14],[45.04,-1.10],[44.99,-1.11]],[[44.42,-1.20],[44.56,-1.18],[44.56,-1.14],[44.43,-1.15]],[[44.32,-1.20],[44.38,-1.19],[44.38,-1.14],[44.32,-1.15]]];
+  const RIVERS=[ // fleuves (largeur m)
+    [[45.35,-0.84],[45.25,-0.74],[45.12,-0.66],[45.03,-0.57],[44.95,-0.53],[44.86,-0.55],[44.84,-0.56],[44.80,-0.52],[44.72,-0.43],[44.62,-0.30],[44.55,-0.24]],
+    [[45.03,-0.57],[45.00,-0.45],[44.95,-0.33],[44.91,-0.24],[44.85,-0.10],[44.83,0.10]],
+    [[43.53,-1.52],[43.49,-1.47],[43.52,-1.35],[43.58,-1.22],[43.67,-1.10],[43.72,-1.05],[43.85,-0.80],[43.89,-0.50]]];
+  const RW=[900,600,220];
+  const CITIES=[[43.485,-1.505,6.5],[43.47,-1.56,2.2],[44.84,-0.60,11],[44.86,-0.52,7],[44.65,-1.16,3.2],[43.89,-0.50,3.5],[43.71,-1.05,3.0],[43.31,-1.97,6],[43.38,-1.66,2.2],[44.92,-0.24,2.8],[45.04,-0.70,3]];
+  const RELIEF=[[43.31,-1.63,860,7],[43.17,-1.55,1100,18],[43.15,-1.95,950,20],[43.20,-1.25,900,22],[43.05,-0.9,1500,30],[44.0,-0.9,90,60],[44.6,-0.5,70,40]];
+
+  // ---------- Altitude du sol (m) ----------
+  function inPoly(lat,lon,P){ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const [a1,b1]=P[i],[a2,b2]=P[j]; if(((a1>lat)!=(a2>lat)) && (lon < (b2-b1)*(lat-a1)/(a2-a1)+b1)) c=!c; } return c; }
+  function coastLon(lat){ for(let i=0;i<COAST.length-1;i++){ const [a,b]=COAST[i],[c,d]=COAST[i+1]; if(lat>=a&&lat<=c) return b+(d-b)*(lat-a)/((c-a)||1); } return -1.16; }
+  function isSea(lat,lon){ if(lat<43.31 && lon<-1.98+(lat-43.0)*0.0) return lat<43.30&&lon<-2.0?true:false; return lon<coastLon(lat) || inPoly(lat,lon,ARCACHON); }
+  function noise(x,y){ const s=Math.sin(x*12.9898+y*78.233)*43758.5453; return s-Math.floor(s); }
+  function smooth(x,y){ const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi, u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+    const a=noise(xi,yi), b=noise(xi+1,yi), c=noise(xi,yi+1), d=noise(xi+1,yi+1); return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v; }
+  const fbm=(x,y)=>smooth(x,y)*.55+smooth(x*2.1,y*2.1)*.28+smooth(x*4.3,y*4.3)*.17;
+  const AP=[]; // zones aplanies autour des aéroports
+  function elev(lat,lon){
+    if(isSea(lat,lon)) return -30;
+    const dCoast=Math.max(0,(lon-coastLon(lat))*80);   // km approx
+    let h=20+Math.min(60,dCoast*3)+fbm(lat*40,lon*40)*35;
+    for(const [la,lo,hh,r] of RELIEF){ const d=Math.hypot((lat-la)*111,(lon-lo)*80); h+=hh*Math.exp(-(d*d)/(r*r)); }
+    if(lat<43.4) h+= (43.4-lat)*2600*fbm(lat*25,lon*25);
+    for(const a of AP){ const d=Math.hypot((lat-a.lat)*111,(lon-a.lon)*80); if(d<a.r) h=a.h-0.6; else if(d<a.r*2.2){ const k=(d-a.r)/(a.r*1.2); h=a.h-0.6+(h-a.h)*k*k; } }
+    return h;
+  }
+
+  // ---------- Texture de la carte ----------
+  function mapTexture(){
+    const N=2048, cv=document.createElement('canvas'); cv.width=cv.height=N; const c=cv.getContext('2d');
+    const X=lon=>(lon-B.lon0)/(B.lon1-B.lon0)*N, Y=lat=>(1-(lat-B.lat0)/(B.lat1-B.lat0))*N;
+    const poly=(P,fill)=>{ c.beginPath(); P.forEach(([la,lo],i)=>i?c.lineTo(X(lo),Y(la)):c.moveTo(X(lo),Y(la))); c.closePath(); c.fillStyle=fill; c.fill(); };
+    c.fillStyle='#5f7f3e'; c.fillRect(0,0,N,N);
+    // champs et bocage (Pays basque, Gironde)
+    for(let i=0;i<9000;i++){ const x=Math.random()*N, y=Math.random()*N, w=4+Math.random()*14, h=4+Math.random()*14; const g=110+Math.random()*60|0;
+      c.fillStyle=`rgb(${g-30+Math.random()*30|0},${g+Math.random()*25|0},${g-60|0})`; c.globalAlpha=.55; c.fillRect(x,y,w,h); }
+    c.globalAlpha=1;
+    // forêt des Landes (pins, pare-feu en damier)
+    const landes=[[43.62,-1.40],[44.60,-1.22],[44.70,-0.95],[44.72,-0.62],[44.45,-0.25],[43.90,-0.20],[43.62,-0.70]];
+    poly(landes,'#2f4a26');
+    c.save(); c.beginPath(); landes.forEach(([la,lo],i)=>i?c.lineTo(X(lo),Y(la)):c.moveTo(X(lo),Y(la))); c.clip();
+    for(let i=0;i<5000;i++){ const x=Math.random()*N, y=Math.random()*N; c.fillStyle=Math.random()<.5?'#3a5a2e':'#263e20'; c.fillRect(x,y,10+Math.random()*16,10+Math.random()*16); }
+    c.strokeStyle='#5c6a48'; c.globalAlpha=.5; c.lineWidth=1; for(let x=0;x<N;x+=22){ c.beginPath(); c.moveTo(x,0); c.lineTo(x+40,N); c.stroke(); } for(let y=0;y<N;y+=26){ c.beginPath(); c.moveTo(0,y); c.lineTo(N,y+30); c.stroke(); }
+    c.restore(); c.globalAlpha=1;
+    // vignoble bordelais
+    for(let i=0;i<900;i++){ const la=44.6+Math.random()*0.7, lo=-0.75+Math.random()*0.7; c.fillStyle=Math.random()<.5?'#7d8a4a':'#6e7a3e'; c.fillRect(X(lo),Y(la),6+Math.random()*8,4+Math.random()*6); }
+    // relief basque
+    for(let i=0;i<1600;i++){ const la=43.0+Math.random()*0.42, lo=-2.25+Math.random()*1.6; c.fillStyle=Math.random()<.5?'#486a33':'#3a5a2b'; c.globalAlpha=.6; c.beginPath(); c.arc(X(lo),Y(la),4+Math.random()*10,0,7); c.fill(); }
+    c.globalAlpha=1;
+    // villes
+    for(const [la,lo,r] of CITIES){ const px=r/((B.lon1-B.lon0)*80)*N; const g=c.createRadialGradient(X(lo),Y(la),0,X(lo),Y(la),px); g.addColorStop(0,'#9a958c'); g.addColorStop(.7,'#8b877d'); g.addColorStop(1,'rgba(139,135,125,0)'); c.fillStyle=g; c.beginPath(); c.arc(X(lo),Y(la),px,0,7); c.fill();
+      for(let k=0;k<r*40;k++){ const a=Math.random()*7, d=Math.random()*px*.8; c.fillStyle=Math.random()<.5?'#b4ada1':'#77736b'; c.fillRect(X(lo)+Math.cos(a)*d,Y(la)+Math.sin(a)*d,2+Math.random()*3,2+Math.random()*3); } }
+    // routes principales
+    c.strokeStyle='#a39e93'; c.lineWidth=2.2; const road=P=>{ c.beginPath(); P.forEach(([la,lo],i)=>i?c.lineTo(X(lo),Y(la)):c.moveTo(X(lo),Y(la))); c.stroke(); };
+    road([[43.48,-1.50],[43.72,-1.10],[44.10,-0.80],[44.50,-0.65],[44.80,-0.60]]); road([[43.48,-1.50],[43.89,-0.50]]); road([[44.84,-0.60],[44.66,-1.16]]); road([[43.48,-1.50],[43.31,-1.97]]);
+    // fleuves, lacs, mer
+    c.lineCap='round'; RIVERS.forEach((R,i)=>{ c.strokeStyle='#3d6f8e'; c.lineWidth=Math.max(2,RW[i]/((B.lon1-B.lon0)*80000)*N*1.2); road(R); });
+    LAKES.forEach(L=>poly(L,'#356b8c')); poly(ARCACHON,'#3f7b96');
+    const sea=[[B.lat0-1,B.lon0-1]].concat(COAST.map(p=>p)).concat([[B.lat1+1,COAST[COAST.length-1][1]],[B.lat1+1,B.lon0-1]]);
+    poly(sea,'#2c5f86');
+    // plages
+    c.strokeStyle='#d8c99a'; c.lineWidth=3; road(COAST.filter(p=>p[0]>43.47));
+    const tx=new THREE.CanvasTexture(cv); tx.anisotropy=8; return tx;
+  }
+
+  // ---------- Sol ----------
+  function buildGround(){
+    const NX=180, NY=200, g=new THREE.BufferGeometry(), pos=[], uv=[], idx=[], col=[];
+    for(let j=0;j<=NY;j++) for(let i=0;i<=NX;i++){ const lat=B.lat0+(B.lat1-B.lat0)*j/NY, lon=B.lon0+(B.lon1-B.lon0)*i/NX, p=toM(lat,lon), h=elev(lat,lon);
+      pos.push(p.x,Math.max(-25,h),p.z); uv.push(i/NX,j/NY); }
+    for(let j=0;j<NY;j++) for(let i=0;i<NX;i++){ const a=j*(NX+1)+i, b=a+1, c=a+NX+1, d=c+1; idx.push(a,b,c,b,d,c); }
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx); g.computeVertexNormals();
+    ground=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:mapTexture()})); world.add(ground);
+    const sea=new THREE.Mesh(new THREE.PlaneGeometry(900000,900000),new THREE.MeshLambertMaterial({color:0x2c5f86})); sea.rotation.x=-Math.PI/2; sea.position.y=-1; world.add(sea);
+  }
+
+  // ---------- Aéroports ----------
+  function rwyTexture(len,num1,num2){
+    const W=256, H=Math.round(256*len/45/4), cv=document.createElement('canvas'); cv.width=W; cv.height=Math.min(8192,H); const c=cv.getContext('2d'), sc=cv.height/len;
+    c.fillStyle='#3b3d40'; c.fillRect(0,0,W,cv.height);
+    for(let i=0;i<4000;i++){ c.fillStyle=Math.random()<.5?'#46484b':'#333538'; c.fillRect(Math.random()*W,Math.random()*cv.height,2,2); }
+    c.fillStyle='#e9e9e9'; c.fillRect(6,0,4,cv.height); c.fillRect(W-10,0,4,cv.height);
+    for(let y=60*sc;y<cv.height-60*sc;y+=50*sc) c.fillRect(W/2-2,y,4,30*sc);
+    const ends=(y0,dir,num)=>{ for(let k=0;k<8;k++){ c.fillRect(16+k*14,y0,8,dir*30*sc); c.fillRect(W-24-k*14,y0,8,dir*30*sc); }
+      c.save(); c.translate(W/2,y0+dir*48*sc); if(dir<0) c.rotate(Math.PI); c.font=`bold ${Math.round(22*sc)}px sans-serif`; c.textAlign='center'; c.textBaseline='top'; c.fillText(num,0,0); c.restore();
+      for(const d of [150,300,450]){ const yy=y0+dir*d*sc; c.fillRect(40,yy,14,dir*22*sc); c.fillRect(W-54,yy,14,dir*22*sc); }
+      c.fillRect(30,y0+dir*300*sc,34,dir*45*sc); c.fillRect(W-64,y0+dir*300*sc,34,dir*45*sc); };
+    ends(4,1,num1); ends(cv.height-4,-1,num2);
+    const tx=new THREE.CanvasTexture(cv); tx.anisotropy=8; return tx;
+  }
+  function strip(p0,p1,w,y,m){ const d=new THREE.Vector3().subVectors(p1,p0), L=d.length(); const ms=new THREE.Mesh(new THREE.PlaneGeometry(w,L),m);
+    ms.rotation.order='YXZ'; ms.rotation.set(-Math.PI/2,Math.atan2(-d.x,-d.z),0); ms.position.copy(p0).add(p1).multiplyScalar(.5); ms.position.y=y; return ms; }
+  function runway(thrA,thrB,num1,num2,y){ const L=thrA.distanceTo(thrB)+120, m=new THREE.MeshLambertMaterial({map:rwyTexture(L,num1,num2)});
+    const d=new THREE.Vector3().subVectors(thrB,thrA).normalize(), a=thrA.clone().addScaledVector(d,-60), b=thrB.clone().addScaledVector(d,60);
+    const r=strip(b,a,45,y,m); world.add(r);
+    const sh=strip(b.clone().addScaledVector(d,80),a.clone().addScaledVector(d,-80),75,y-0.15,new THREE.MeshLambertMaterial({color:0x6d7a52})); world.add(sh);
+    // feux de bord de piste et d'approche
+    const lm=new THREE.MeshBasicMaterial({color:0xfff2c0}), lg=new THREE.BoxGeometry(0.6,0.5,0.6), n=Math.floor(L/60);
+    const side=new THREE.Vector3(-d.z,0,d.x);
+    for(let k=0;k<=n;k++){ for(const s of [-1,1]){ const p=a.clone().addScaledVector(d,k*L/n).addScaledVector(side,s*24); const l=new THREE.Mesh(lg,lm); l.position.set(p.x,y+0.3,p.z); world.add(l); } }
+    for(let k=1;k<=10;k++){ const p=thrA.clone().addScaledVector(d,-k*60); for(let s=-3;s<=3;s++){ const l=new THREE.Mesh(lg,new THREE.MeshBasicMaterial({color:0xfff6d8})); const q=p.clone().addScaledVector(side,s*3); l.position.set(q.x,y+0.6,q.z); world.add(l); } }
+    // rampe PAPI à gauche du seuil d'atterrissage
+    for(let k=0;k<4;k++){ const p=thrA.clone().addScaledVector(d,300).addScaledVector(side,-(32+k*9)); const l=new THREE.Mesh(new THREE.BoxGeometry(1.5,1,1.5),new THREE.MeshBasicMaterial({color:k<2?0xff3020:0xffffff})); l.position.set(p.x,y+0.6,p.z); world.add(l); }
+  }
+  const twM=()=>new THREE.MeshLambertMaterial({color:0x48494c}), ylM=new THREE.MeshBasicMaterial({color:0xe6c23a});
+  function taxiway(P,y,w=23){ for(let i=0;i<P.length-1;i++){ world.add(strip(P[i],P[i+1],w,y-0.03,twM())); world.add(strip(P[i],P[i+1],0.4,y+0.02,ylM)); }
+    for(const p of P){ const c=new THREE.Mesh(new THREE.CircleGeometry(w/2,20),twM()); c.rotation.x=-Math.PI/2; c.position.set(p.x,y-0.03,p.z); world.add(c); } }
+  function apron(P,y){ const sh=new THREE.Shape(); P.forEach((p,i)=>i?sh.lineTo(p.x,-p.z):sh.moveTo(p.x,-p.z)); const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshLambertMaterial({color:0x6f7174})); m.rotation.x=-Math.PI/2; m.position.y=y-0.05; world.add(m); }
+  function winTex(w,h,floors){ const cv=document.createElement('canvas'); cv.width=256; cv.height=128; const c=cv.getContext('2d'); c.fillStyle='#d9d6cf'; c.fillRect(0,0,256,128);
+    for(let f=0;f<floors;f++){ c.fillStyle='#3b5368'; c.fillRect(4,8+f*(120/floors),248,(120/floors)*.55); } const tx=new THREE.CanvasTexture(cv); return tx; }
+  function building(p,w,d,h,rot,col=0xd9d6cf,floors=2){ const mats=[new THREE.MeshLambertMaterial({map:winTex(w,h,floors)}),new THREE.MeshLambertMaterial({map:winTex(w,h,floors)}),new THREE.MeshLambertMaterial({color:0x8d8f92}),new THREE.MeshLambertMaterial({color:col}),new THREE.MeshLambertMaterial({map:winTex(w,h,floors)}),new THREE.MeshLambertMaterial({map:winTex(w,h,floors)})];
+    const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mats); b.position.set(p.x,p.y+h/2,p.z); b.rotation.y=rot; world.add(b); return b; }
+  function tower(p,h){ const s=new THREE.Mesh(new THREE.CylinderGeometry(2.5,3.5,h,12),new THREE.MeshLambertMaterial({color:0xe2e0da})); s.position.set(p.x,p.y+h/2,p.z); world.add(s);
+    const cab=new THREE.Mesh(new THREE.CylinderGeometry(6,5,5,8),new THREE.MeshLambertMaterial({color:0x2c4456})); cab.position.set(p.x,p.y+h+2.5,p.z); world.add(cab); }
+  function parkedJet(p,hdg,col=0xffffff){ const g=new THREE.Group(), m=new THREE.MeshLambertMaterial({color:col});
+    const f=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.4,26,12),m); f.rotation.x=Math.PI/2; f.position.y=3; g.add(f);
+    const w=new THREE.Mesh(new THREE.BoxGeometry(22,0.4,4),m); w.position.set(0,2.4,1); g.add(w); const tl=new THREE.Mesh(new THREE.BoxGeometry(0.4,5,3),m); tl.position.set(0,6,12); g.add(tl);
+    const st=new THREE.Mesh(new THREE.BoxGeometry(8,0.3,2.2),m); st.position.set(0,8.4,12.5); g.add(st);
+    g.position.copy(p); g.rotation.y=-hdg*Math.PI/180; world.add(g); }
+  const off2=(p,brg,m)=>p.clone().add(new THREE.Vector3(Math.sin(brg*Math.PI/180)*m,0,-Math.cos(brg*Math.PI/180)*m));
+
+  function buildAirports(){
+    // --- LFBZ : piste 09/27, aérogare au nord ---
+    const bz=NDB.AP.LFBZ, t27=pm(bz.rwys['27'].p), t09=pm(bz.rwys['09'].p), yz=bz.rwys['27'].elev*FT;
+    runway(t27,t09,'27','09',yz);
+    const st=pm(BZ.stand), hp=pm(BZ.hp27);
+    const mid=t27.clone().lerp(t09,.5);
+    const taxiN=off2(mid,358,200);
+    taxiway([hp,off2(t27,330,160),off2(t27,300,160).lerp(taxiN,.2),taxiN],yz);
+    taxiway([off2(t27,0,0).lerp(t09,.04),hp],yz);
+    taxiway([taxiN,st.clone().add(new THREE.Vector3(0,0,30))],yz);
+    taxiway([off2(mid,0,40),taxiN],yz);
+    apron([off2(st,135,140),off2(st,45,140),off2(st,315,170),off2(st,225,170)],yz);
+    building(off2(st,0,95).setY(yz),160,40,14,0,0xd9d6cf,2); tower(off2(st,70,190).setY(yz),26);
+    parkedJet(off2(st,90,60).setY(yz),180,0xf4f4f4); parkedJet(off2(st,270,55).setY(yz),180,0xe8eef8);
+    // --- LFBD : 05/23 et 11/29, aérogare à l'est ---
+    const bd=NDB.AP.LFBD, a23=pm(bd.rwys['23'].p), a05=pm(bd.rwys['05'].p), a11=pm(bd.rwys['11'].p), a29=pm(bd.rwys['29'].p), yd=bd.rwys['23'].elev*FT;
+    runway(a23,a05,'23','05',yd); runway(a29,a11,'29','11',yd);
+    const sb=pm(BD.stand), ex=pm(BD.exitTw), tw1=pm(BD.tw1), tw2=pm(BD.tw2);
+    taxiway([ex,tw1,tw2,sb.clone().add(new THREE.Vector3(0,0,-30))],yd);
+    taxiway([a23.clone().lerp(a05,.22),ex],yd);
+    apron([off2(sb,120,260),off2(sb,40,220),off2(sb,330,200),off2(sb,230,230)],yd);
+    building(off2(sb,95,120).setY(yd),60,280,16,-0.35,0xd6d3cc,2); building(off2(sb,150,180).setY(yd),120,60,13,0.3,0xcdd2d6,2);
+    tower(off2(sb,20,330).setY(yd),36);
+    for(const k of [1,2,3,4]) parkedJet(off2(sb,200,60*k).setY(yd),290,k%2?0xf4f4f4:0xe0e6ef);
+  }
+
+  // ---------- Ciel et nuages ----------
+  function buildSky(scene){
+    const g=new THREE.SphereGeometry(150000,32,16), cols=[], p=g.attributes.position;
+    for(let i=0;i<p.count;i++){ const y=p.getY(i)/150000, c=new THREE.Color().lerpColors(new THREE.Color(0xcfe0ef),new THREE.Color(0x3d78c6),Math.max(0,Math.min(1,y*2.2))); cols.push(c.r,c.g,c.b); }
+    g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+    sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})); scene.add(sky);
+    scene.fog=new THREE.Fog(0xc7d7e6,9000,95000);
+    const cv=document.createElement('canvas'); cv.width=cv.height=128; const c=cv.getContext('2d');
+    for(let i=0;i<14;i++){ const x=30+Math.random()*68, y=40+Math.random()*48, r=18+Math.random()*26; const gr=c.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,'rgba(255,255,255,.9)'); gr.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=gr; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); }
+    const tx=new THREE.CanvasTexture(cv);
+    for(let i=0;i<420;i++){ const lat=B.lat0+Math.random()*(B.lat1-B.lat0), lon=B.lon0+Math.random()*(B.lon1-B.lon0), p=toM(lat,lon);
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,opacity:.85,depthWrite:false,color:0xf6f8fb})); const sz=900+Math.random()*1800;
+      s.scale.set(sz,sz*.55,1); s.position.set(p.x,(3600+Math.random()*1800)*FT,p.z); world.add(s); clouds.push(s); }
+  }
+
+  // ---------- Cabine passagers ----------
+  const SHIRTS=[0x2f5d8c,0x8c2f2f,0x3d7a4a,0xc9a227,0x6b4c8c,0x444444,0xd0d0d0,0x8a5a3c,0x2e8c8c,0xb05a7a];
+  function person(col,skin=0xe0b899,h=1.0){ const g=new THREE.Group(); const b=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.2,0.62*h,10),new THREE.MeshLambertMaterial({color:col})); b.position.y=0.31*h; g.add(b);
+    const hd=new THREE.Mesh(new THREE.SphereGeometry(0.11,12,10),new THREE.MeshLambertMaterial({color:skin})); hd.position.y=0.73*h; g.add(hd);
+    const hair=new THREE.Mesh(new THREE.SphereGeometry(0.115,12,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:[0x2a1d14,0x5a3d22,0x8a6a3a,0x111111][Math.random()*4|0]})); hair.position.y=0.75*h; g.add(hair); return g; }
+  function buildCabin(ck){
+    cabin=new THREE.Group(); cabin.position.z=0.95; ck.add(cabin);
+    const shell=new THREE.Mesh(new THREE.CylinderGeometry(1.32,1.32,17,24,1,true,0,Math.PI*2),new THREE.MeshLambertMaterial({color:0xe7e5df,side:THREE.BackSide})); shell.rotation.x=Math.PI/2; shell.position.set(0,0.95,8.5); cabin.add(shell);
+    const fl=new THREE.Mesh(new THREE.PlaneGeometry(2.3,17),new THREE.MeshLambertMaterial({color:0x4a4f6a})); fl.rotation.x=-Math.PI/2; fl.position.set(0,0.0,8.5); cabin.add(fl);
+    const aisle=new THREE.Mesh(new THREE.PlaneGeometry(0.42,16),new THREE.MeshLambertMaterial({color:0x7a2f35})); aisle.rotation.x=-Math.PI/2; aisle.position.set(0,0.01,9); cabin.add(aisle);
+    const bins=[-1,1].map(s=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.3,14),new THREE.MeshLambertMaterial({color:0xf2f1ed})); b.position.set(s*0.95,1.65,9.5); cabin.add(b); return b; });
+    // hublots
+    for(let r=0;r<12;r++) for(const s of [-1,1]){ const w=new THREE.Mesh(new THREE.CircleGeometry(0.12,14),new THREE.MeshBasicMaterial({color:0x9cc4e8})); w.position.set(s*1.25,1.15,3.2+r*0.82); w.rotation.y=-s*Math.PI/2; cabin.add(w); }
+    // galley avant et porte passagers (côté gauche)
+    const gal=new THREE.Mesh(new THREE.BoxGeometry(0.7,1.9,0.8),new THREE.MeshLambertMaterial({color:0xcfd2d6})); gal.position.set(0.8,0.95,1.2); cabin.add(gal);
+    const doorF=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.75,0.85),new THREE.MeshLambertMaterial({color:0xdcdad4})); doorF.position.set(-1.2,0.9,1.25); cabin.add(doorF); W3D.paxDoor=doorF;
+    // sièges 2+2, 11 rangées (44 places)
+    const seatM=new THREE.MeshLambertMaterial({color:0x223a6a}), seats=[];
+    for(let r=0;r<11;r++) for(const x of [-0.82,-0.36,0.36,0.82]){ const z=2.9+r*0.84; const s=new THREE.Group();
+      const c=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.12,0.45),seatM); c.position.y=0.45; s.add(c); const bk=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.7,0.1),seatM); bk.position.set(0,0.82,0.24); s.add(bk);
+      s.position.set(x,0,z); cabin.add(s); seats.push(new THREE.Vector3(x,0.2,z)); }
+    // passagers (embarquement de l'avant vers l'arrière)
+    const order=[...seats.keys()].sort((a,b)=>seats[b].z-seats[a].z+(Math.random()-.5)*1.2);
+    paxObjs=order.map((k,i)=>{ const p=person(SHIRTS[i%SHIRTS.length],[0xe0b899,0xc58c63,0x8d5a3b,0xf1d2b6][i%4]); p.visible=false; p.position.copy(seats[k]); p.rotation.y=Math.PI; cabin.add(p); return {o:p,seat:seats[k],st:'out',t:0}; });
+    hostess=person(0x1d2a4f,0xf1d2b6,1.08); hostess.position.set(0.1,0,1.5); hostess.rotation.y=Math.PI; cabin.add(hostess);
+    const scarf=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.06,0.05),new THREE.MeshLambertMaterial({color:0xc8102e})); scarf.position.set(0,0.62,-0.17); hostess.add(scarf);
+    const lamp=new THREE.PointLight(0xfff6e8,0.7,12); lamp.position.set(0,1.8,6); cabin.add(lamp);
+  }
+  function cabinTick(dt){
+    if(!cabin) return; const n=Math.round(S.pax||0), doorPos=new THREE.Vector3(-0.9,0,1.3);
+    paxObjs.forEach((p,i)=>{ const want=i<n;
+      if(want&&p.st=='out'){ p.st='walk'; p.t=0; p.o.visible=true; p.o.position.copy(doorPos); }
+      if(!want&&(p.st=='sit'||p.st=='walk')){ p.st='leave'; p.t=0; }
+      if(p.st=='walk'){ p.t+=dt; const tgtA=new THREE.Vector3(0,0,p.seat.z); const o=p.o.position;
+        if(Math.abs(o.z-p.seat.z)>0.05){ o.x+=(0-o.x)*Math.min(1,dt*4); o.z+=Math.sign(p.seat.z-o.z)*Math.min(Math.abs(p.seat.z-o.z),dt*1.6); p.o.rotation.y=Math.PI; o.y=Math.abs(Math.sin(p.t*8))*0.03; }
+        else { o.x+=(p.seat.x-o.x)*Math.min(1,dt*3); o.y=0.2; if(Math.abs(o.x-p.seat.x)<0.03){ p.st='sit'; p.o.rotation.y=0; } } }
+      if(p.st=='leave'){ const o=p.o.position; p.t+=dt; if(Math.abs(o.x)>0.03){ o.x+=(0-o.x)*Math.min(1,dt*3); o.y=0; } else { o.z-=dt*1.7; p.o.rotation.y=0; if(o.z<1.3){ p.st='out'; p.o.visible=false; } } }
+    });
+    if(W3D.paxDoor){ const open=S.doorOpen; W3D.paxDoor.position.x+=((open?-1.55:-1.2)-W3D.paxDoor.position.x)*Math.min(1,dt*2); }
+    hostess.visible=S.pncAboard!==false;
+    hostess.rotation.y=Math.PI+Math.sin(t*0.4)*0.25;
+  }
+
+  // ---------- Mise à jour par image ----------
+  const tmpQ=new THREE.Quaternion();
+  function update(dt,acGroup,camera){
+    t+=dt; const a=S.ac;
+    const x=a.x*NM, z=-a.y*NM, y=(a.gnd?(a.alt):a.alt)*FT;
+    world.position.set(-x,-y,-z);
+    acGroup.rotation.order='YXZ'; acGroup.rotation.set((a.pitch||0)*Math.PI/180,-(a.hdg||0)*Math.PI/180,-(a.bank||0)*Math.PI/180);
+    if(sky) sky.position.set(0,0,0);
+    cabinTick(dt);
+  }
+  function init(scene,acGroup,ckGroup){
+    world=new THREE.Group(); scene.add(world);
+    AP.push({lat:43.4683,lon:-1.5311,h:NDB.AP.LFBZ.rwys['27'].elev*FT,r:2.2},{lat:44.8287,lon:-0.7154,h:NDB.AP.LFBD.rwys['23'].elev*FT,r:3.0});
+    buildSky(scene); buildGround(); buildAirports(); buildCabin(ckGroup);
+  }
+  return {init,update,elev,toM};
+})();

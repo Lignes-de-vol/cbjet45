@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CBJET-45 MCC Sim</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f1b2d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Barlow+Condensed:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -19,7 +20,6 @@ body{background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-
 button{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f1b2d">
 </head>
 <body>
 <style>
@@ -384,6 +384,9 @@ body.free #freeBanner{display:block}
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="ibtn pri" id="wGo">Commencer par la leçon 1</button><button class="ibtn" id="wFree">Explorer librement</button></div>
 </div></div>
 <link rel="stylesheet" href="skin.css">
+<link rel="stylesheet" href="ck3d.css">
+<div id="ck3d"><canvas id="gl3d"></canvas><div id="css3d"></div><div id="rCur"><i></i><b>Collègue</b></div></div>
+<script src="three3d.js"></script>
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script src="sim.js"></script>
@@ -398,6 +401,11 @@ body.free #freeBanner{display:block}
 <script src="aural.js"></script>
 <script src="tko.js"></script>
 <script src="bz.js"></script>
+<script src="world3d.js"></script>
+<script src="ck3d.js"></script>
+<script src="flight.js"></script>
+<script src="vox.js"></script>
+<script src="hud.js"></script>
 <script>if("serviceWorker" in navigator && location.protocol=="https:") navigator.serviceWorker.register("sw.js");</script>
 </body>
 </html>
