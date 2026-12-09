@@ -7,7 +7,7 @@ var CK = (function(){
   const EYE = { L:new THREE.Vector3(-0.34,1.16,0.10), R:new THREE.Vector3(0.34,1.16,0.10) };
   const VIEWS = {
     seat:   {yaw:0,   pitch:-14, fov:68},
-    ovh:    {yaw:0,   pitch:62,  fov:58},
+    ovh:    {yaw:16,  pitch:60,  fov:64},
     main:   {yaw:0,   pitch:-22, fov:50},
     ped:    {yaw:30,  pitch:-50, fov:56},     // depuis la place gauche (inversé à droite)
     out:    {yaw:0,   pitch:2,   fov:66},
@@ -76,13 +76,13 @@ var CK = (function(){
   function mat(c,o={}){ return new THREE.MeshLambertMaterial(Object.assign({color:c},o)); }
   function box(w,h,d,m){ return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); }
   // place un panneau DOM : coin haut-gauche en (x,y,z), orienté par une rotation X (et Y)
-  function placePanel(el,key,tl,rx,ry=0,center=false){
-    const w=el.offsetWidth, h=el.offsetHeight; el.style.width=w+'px'; el.style.height=h+'px';
+  function placePanel(el,key,tl,rx,ry=0,center=false,sc=1){
+    const w=el.offsetWidth, h=el.offsetHeight, P=PX*sc; el.style.width=w+'px'; el.style.height=h+'px';
     const g=new THREE.Group(); g.position.copy(tl); g.rotation.set(rx,ry,0,'YXZ');
-    const o=new CSS3DObject(el); o.scale.set(PX,PX,PX); o.position.set(center?0:w*PX/2, center?0:-h*PX/2, 0.0005); g.add(o);
-    const back=new THREE.Mesh(new THREE.PlaneGeometry(w*PX+0.012,h*PX+0.012), mat(0x2c3136)); back.position.set(center?0:w*PX/2, center?0:-h*PX/2, -0.002); g.add(back);
-    back.userData.panel=key; rayPlanes.push(back); el.dataset.p3d=key; el._g=g; el._c=center; el._w=w; el._h=h;
-    ckGroup.add(g); g.updateMatrixWorld(true); return {g,w:w*PX,h:h*PX};
+    const o=new CSS3DObject(el); o.scale.set(P,P,P); o.position.set(center?0:w*P/2, center?0:-h*P/2, 0.0005); g.add(o);
+    const back=new THREE.Mesh(new THREE.PlaneGeometry(w*P+0.012,h*P+0.012), mat(0x2c3136)); back.position.set(center?0:w*P/2, center?0:-h*P/2, -0.002); g.add(back);
+    back.userData.panel=key; rayPlanes.push(back); el.dataset.p3d=key; el._g=g; el._c=center; el._w=w; el._h=h; el._s=sc;
+    ckGroup.add(g); g.updateMatrixWorld(true); return {g,w:w*P,h:h*P};
   }
 
   function buildShell(){
@@ -113,7 +113,7 @@ var CK = (function(){
     // plafond avant entre pare-brise et plafonnier
     const cf=box(2.1,0.04,0.25,lining); cf.position.set(0,1.62,-0.55); ckGroup.add(cf);
     // auvent (dessus), surround planche
-    const gl=box(1.95,0.03,0.30,dark); gl.position.set(0,1.105,-0.93); ckGroup.add(gl);
+    const gl=box(1.95,0.03,0.22,dark); gl.position.set(0,1.065,-1.05); ckGroup.add(gl);
     const sur=box(2.0,0.62,0.06,mid); sur.position.set(0,0.66,-0.86); ckGroup.add(sur);
     // pupitre (caisson)
     const pd=box(0.70,0.55,0.95,mid); pd.position.set(0,0.27,-0.42); ckGroup.add(pd);
@@ -126,8 +126,9 @@ var CK = (function(){
     const mpw=W('mp'), mph=H('mp');
     placePanel(panels.mp,'main',new THREE.Vector3(-mpw/2,0.985,-0.83),-0.16);
     // auvent : face avant du glareshield, au-dessus de la planche
-    const gsw=W('gs'), gsh=H('gs');
-    placePanel(panels.gs,'gs',new THREE.Vector3(-gsw/2,1.105,-0.80),-0.42);
+    // auvent réduit (×0.8), posé au-dessus de la planche et très incliné pour ne plus masquer les écrans
+    const gsS=0.8, gsw=W('gs')*gsS, gsh=H('gs')*gsS, gA=-0.95, gBot=new THREE.Vector3(-gsw/2,0.985+0.012,-0.86);
+    placePanel(panels.gs,'gs',gBot.clone().add(new THREE.Vector3(0,gsh*Math.cos(gA),gsh*Math.sin(gA))),gA,0,false,gsS);
     // plafonnier : face vers le bas et vers l'arrière, bas du dessin côté pare-brise
     const ow=W('ovh'), oh=H('ovh'), th=1.36; // ~78°
     const frontEdge=new THREE.Vector3(-ow/2,1.60,-0.56);
@@ -139,7 +140,8 @@ var CK = (function(){
     const r=placePanel(panels.pu,'pu',puTop,a);
     const dn=new THREE.Vector3(0,-Math.cos(a),Math.sin(a)*-1); // direction "bas du panneau"
     const puBot=puTop.clone().add(new THREE.Vector3(0,-Math.cos(-a)*r.h,Math.sin(-a)*r.h));
-    const pcw=W('pc'); placePanel(panels.pc,'pc',new THREE.Vector3(-pcw/2,puBot.y-0.005,puBot.z+0.01),-Math.PI/2);
+    // console : réduite et légèrement relevée pour rester entièrement devant les yeux (évite les défauts d'affichage)
+    const pcS=0.78, pcw=W('pc')*pcS, pcA=-1.32; placePanel(panels.pc,'pc',new THREE.Vector3(-pcw/2,puBot.y-0.005,puBot.z+0.01),pcA,0,false,pcS);
     const pedTopY=puBot.y; const pdM=ckGroup.children.find(m=>m.geometry&&m.geometry.parameters&&m.geometry.parameters.depth==0.95);
     if(pdM){ pdM.scale.set(Math.max(puw,pcw)/0.70+0.05,(pedTopY-0.02)/0.55,1); pdM.position.y=(pedTopY-0.02)/2; pdM.position.z=puBot.z+0.33; }
   }
@@ -153,16 +155,31 @@ var CK = (function(){
     camera.rotation.set(cam.pitch*Math.PI/180, cam.yaw*Math.PI/180*-1, 0,'YXZ');
     if(Math.abs(camera.fov-cam.fov)>.01){ camera.fov=cam.fov; camera.updateProjectionMatrix(); }
   }
-  function setView(v){ const p=VIEWS[v]; if(!p) return; cam.view=v; const flip=(cam.seat=='R'&&v=='ped')?-1:1;
+  function setView(v){ const p=VIEWS[v]; if(!p) return; cam.view=v; const flip=(cam.seat=='R'&&(v=='ped'||v=='ovh'))?-1:1;
     cam.tYaw=p.yaw*flip+(cam.seat=='R'&&v=='seat'?0:0); cam.tPitch=p.pitch; cam.tFov=p.fov;
     if(v=='cabin'&&X.door) openDoor(true);
     $$('#vBar [data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view==v)); }
   function setSeat(s){ cam.seat=s; }
+  // rendu CSS 3D à l'échelle ×1000 : les navigateurs coupent les plans trop proches de l'œil quand
+  // les distances sont exprimées en très petites unités ; on agrandit le monde, pas la caméra.
+  const CSSK=1000, _cp=new THREE.Vector3(), _cq=new THREE.Quaternion(), _S=new THREE.Matrix4().makeScale(CSSK,CSSK,CSSK); let cssCam=null; const _saved=[];
+  function cssRender(){ if(!cssCam) cssCam=new THREE.PerspectiveCamera(camera.fov,camera.aspect,0.1,1e7);
+    camera.getWorldPosition(_cp); camera.getWorldQuaternion(_cq); cssCam.position.copy(_cp).multiplyScalar(CSSK); cssCam.quaternion.copy(_cq);
+    cssCam.fov=camera.fov; cssCam.aspect=camera.aspect; cssCam.updateProjectionMatrix(); cssCam.updateMatrixWorld(true);
+    _saved.length=0; scene.traverse(o=>{ if(o.isCSS3DObject){ _saved.push([o,o.matrixWorld.clone()]); o.matrixWorld.premultiply(_S); } });
+    const au=scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate=false;
+    try{ cssR.render(scene,cssCam); } finally { scene.matrixWorldAutoUpdate=au; for(const [o,m] of _saved) o.matrixWorld.copy(m); } }
+  // un panneau qui passe derrière la caméra est masqué (les navigateurs l'affichent mal)
+  const _v=new THREE.Vector3();
+  function cullPanels(){ camera.updateMatrixWorld(); const inv=camera.matrixWorldInverse;
+    for(const k in panels){ const el=panels[k]; if(!el._g) continue; const Q=PX*(el._s||1), w=el._w*Q, h=el._h*Q; let behind=0;
+      for(const [x,y] of [[0,0],[w,0],[0,-h],[w,-h]]){ _v.set(x,y,0); el._g.localToWorld(_v); _v.applyMatrix4(inv); if(_v.z>-0.01) behind++; }
+      el._behind=behind; const hide=behind>=4; if(el._hid!==hide){ el._hid=hide; el._g.children[0].visible=!hide; } } }
   // vise un élément DOM placé en 3D (commande à montrer)
   function aimEl(el,fov){ const root=el&&el.closest('[data-p3d]'); if(!root||!root._g) return false;
     let x=el.offsetWidth/2, y=el.offsetHeight/2, n=el; while(n&&n!==root){ x+=n.offsetLeft; y+=n.offsetTop; n=n.offsetParent; }
     if(n!==root){ const r=el.getBoundingClientRect(), rr=root.getBoundingClientRect(); if(!rr.width) return false; x=(r.left+r.width/2-rr.left)/rr.width*root._w; y=(r.top+r.height/2-rr.top)/rr.height*root._h; }
-    const lp=root._c?new THREE.Vector3(x*PX-root._w*PX/2,-y*PX+root._h*PX/2,0):new THREE.Vector3(x*PX,-y*PX,0);
+    const Q=PX*(root._s||1), lp=root._c?new THREE.Vector3(x*Q-root._w*Q/2,-y*Q+root._h*Q/2,0):new THREE.Vector3(x*Q,-y*Q,0);
     root._g.updateMatrixWorld(true); const wp=root._g.localToWorld(lp), p=ckGroup.worldToLocal(wp.clone()), e=camera.position, dx=p.x-e.x, dy=p.y-e.y, dz=p.z-e.z;
     cam.tYaw=Math.atan2(dx,-dz)/D2R; cam.tPitch=Math.atan2(dy,Math.hypot(dx,dz))/D2R; cam.tFov=fov||38; cam.view=''; return true; }
   function openDoor(o){ X.doorOpen=o; }
@@ -172,15 +189,19 @@ var CK = (function(){
     const isCtl=t=>t.closest('.ctl,button,input,select,label,.mcdu,[data-k],[data-l],[data-det],#hud,.hudP,[data-g]');
     box.addEventListener('pointerdown',e=>{ pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(pts.size==2){ const [a,b]=[...pts.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y),f:cam.tFov}; drag=null; return; }
-      if(isCtl(e.target)) return; drag={x:e.clientX,y:e.clientY,yaw:cam.tYaw,pitch:cam.tPitch,m:false,id:e.pointerId}; e.stopPropagation(); },true);
+      if(e.pointerType=='mouse' && e.button!==0) return; if(isCtl(e.target)) return; drag={x:e.clientX,y:e.clientY,yaw:cam.tYaw,pitch:cam.tPitch,m:false,id:e.pointerId}; e.stopPropagation(); },true);
     box.addEventListener('pointerdown',e=>shareCursor(e),true);
     box.addEventListener('pointermove',e=>{ if(pts.has(e.pointerId)) pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
       shareCursor(e);
       if(pinch&&pts.size==2){ const [a,b]=[...pts.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); cam.tFov=clamp(pinch.f*pinch.d/Math.max(20,d),18,80); return; }
       if(!drag||drag.id!==e.pointerId) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>4) drag.m=true;
       if(drag.m){ const s=cam.fov/innerHeight; cam.tYaw=drag.yaw-dx*s*1.1; cam.tPitch=clamp(drag.pitch+dy*s*1.1,-80,85); cam.yaw=cam.tYaw; cam.pitch=cam.tPitch; cam.view=''; } },true);
-    const end=e=>{ pts.delete(e.pointerId); if(pts.size<2) pinch=null; if(drag&&drag.id===e.pointerId){ if(drag.m){ box.addEventListener('click',ev=>{ ev.stopPropagation(); ev.preventDefault(); },{capture:true,once:true}); } drag=null; } };
-    box.addEventListener('pointerup',end,true); box.addEventListener('pointercancel',end,true);
+    const end=e=>{ pts.delete(e.pointerId); if(pts.size<2) pinch=null; if(drag&&drag.id===e.pointerId){ if(drag.m){ const kill=ev=>{ ev.stopPropagation(); ev.preventDefault(); }; addEventListener('click',kill,{capture:true,once:true}); setTimeout(()=>removeEventListener('click',kill,true),60); } drag=null; } };
+    // relâcher n'importe où (bandeau, carte, hors fenêtre) termine toujours le glisser
+    addEventListener('pointerup',end,true); addEventListener('pointercancel',end,true);
+    addEventListener('blur',()=>{ pts.clear(); pinch=null; drag=null; });
+    addEventListener('pointermove',e=>{ if(e.pointerType=='mouse' && e.buttons==0){ if(drag) drag=null; pts.delete(e.pointerId); if(pts.size<2) pinch=null; } },true);
+    document.addEventListener('mouseleave',()=>{ drag=null; pts.clear(); pinch=null; });
     box.addEventListener('wheel',e=>{ if(e.target.closest('.kn')) return; e.preventDefault(); e.stopPropagation();
       const f0=cam.tFov, f1=clamp(f0*Math.exp(clamp(e.deltaY,-120,120)*0.0022),16,80);
       if(f1<f0){ const d=screenDir(e.clientX,e.clientY).applyQuaternion(ckGroup.getWorldQuaternion(new THREE.Quaternion()).invert()), yaw=Math.atan2(d.x,-d.z)*180/Math.PI, pitch=Math.asin(d.y)*180/Math.PI, k=1-f1/f0;
@@ -218,7 +239,7 @@ var CK = (function(){
     applyCam(dt);
     if(X.door){ const tgt=X.doorOpen?-1.6:0; X.door.rotation.y+=(tgt-X.door.rotation.y)*Math.min(1,dt*3); }
     if(window.W3D) W3D.update(dt,acGroup,camera);
-    renderer.render(scene,camera); cssR.render(scene,camera);
+    cullPanels(); renderer.render(scene,camera); cssRender();
     screensTick(now); remoteTick();
   }
   function resize(){ const w=innerWidth, h=innerHeight; renderer.setSize(w,h); cssR.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix(); }

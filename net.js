@@ -2,16 +2,17 @@
 // L'hôte fait tourner la simulation et envoie l'état ; l'invité envoie ses actions.
 // Chaque binôme a son propre code : plusieurs sessions tournent en parallèle sans se voir.
 var NET={host:false,guest:false,conn:null,peer:null,code:'',peerRole:'',status:'',dirtyThr:false,lastThr:0,rStick:null,lastSnap:0,stream:null,calls:[],err:''};
-const PEER_PREFIX='cbjet45mcc-', PEERJS_URL='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const PEER_PREFIX='mchacha-bd1-', PEERJS_URL='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 function loadPeer(){ return new Promise((ok,ko)=>{ if(window.Peer) return ok(); const s=document.createElement('script'); s.src=PEERJS_URL; s.onload=()=>ok(); s.onerror=()=>ko(new Error('Impossible de charger PeerJS (connexion Internet ?)')); document.head.appendChild(s); }); }
 function newCode(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c=''; for(let i=0;i<6;i++) c+=A[Math.floor(Math.random()*A.length)]; return c; }
-function netStatus(t,err){ NET.status=t; NET.err=err||''; if(curView=='net') renderNet(); const n=$('#nNet'); if(n) n.textContent=NET.conn?(NET.host?'hôte':'invité')+' ●':''; }
+function netStatus(t,err){ NET.status=t; NET.err=err||''; if(curView=='net'||(window.HUD&&HUD.mode=='net')) renderNet(); if(window.HUD&&HUD.refreshMenu) setTimeout(HUD.refreshMenu,0); const n=$('#nNet'); if(n) n.textContent=NET.conn?(NET.host?'hôte':'invité')+' ●':''; }
 
 NET.create=async function(){
   try{ await loadPeer(); }catch(e){ netStatus('',e.message); return; }
   NET.leave(true); NET.code=newCode(); NET.host=true; netStatus('Création de la session…');
   const p=new Peer(PEER_PREFIX+NET.code,{debug:0}); NET.peer=p;
-  p.on('open',()=>netStatus('En attente de votre binôme…'));
+  p.on('open',()=>netStatus('En attente de votre binôme… (gardez cette page ouverte)'));
+  p.on('disconnected',()=>{ try{ if(!p.destroyed) p.reconnect(); }catch(e){} });
   p.on('error',e=>{ if(e.type=='unavailable-id'){ NET.create(); return; } netStatus('', 'Erreur réseau : '+(e.type||e.message)); });
   p.on('connection',c=>{ if(NET.conn&&NET.conn.open){ c.on('open',()=>{ c.send({t:'full'}); setTimeout(()=>c.close(),300); }); return; } NET.bind(c); });
   p.on('call',NET.onCall);
@@ -21,8 +22,13 @@ NET.join=async function(code){
   try{ await loadPeer(); }catch(e){ netStatus('',e.message); return; }
   NET.leave(true); NET.code=code; NET.guest=true; netStatus('Connexion à la session '+code+'…');
   const p=new Peer({debug:0}); NET.peer=p;
-  p.on('open',()=>{ const c=p.connect(PEER_PREFIX+code,{reliable:true}); NET.bind(c); setTimeout(()=>{ if(!NET.conn||!NET.conn.open){ netStatus('','Session introuvable : vérifiez le code et que l\'hôte a bien la page ouverte.'); } },9000); });
-  p.on('error',e=>netStatus('', e.type=='peer-unavailable'?'Session '+code+' introuvable.':'Erreur réseau : '+(e.type||e.message)));
+  let tries=0;
+  const go=()=>{ tries++; netStatus('Connexion à la session '+code+'… (essai '+tries+'/4)'); const c=p.connect(PEER_PREFIX+code,{reliable:true}); NET.bind(c);
+    setTimeout(()=>{ if(NET.guest&&(!NET.conn||!NET.conn.open)){ if(tries<4) go(); else netStatus('','Connexion impossible avec la session '+code+'. Vérifiez : même version de l\'appli des deux côtés, page de l\'hôte ouverte et au premier plan, réseau qui n\'est pas trop filtré (essayez le partage de connexion du téléphone).'); } },12000); };
+  p.on('open',go);
+  p.on('disconnected',()=>{ try{ if(!p.destroyed) p.reconnect(); }catch(e){} });
+  p.on('error',e=>{ if(e.type=='peer-unavailable'){ if(tries<4){ netStatus('Session '+code+' pas encore visible, nouvel essai…'); } else netStatus('','Session '+code+' introuvable : vérifiez le code, que l\'hôte a cliqué sur « Créer une session » et garde la page ouverte, et que vous avez la même version de l\'appli.'); }
+    else netStatus('', 'Erreur réseau : '+(e.type||e.message)); });
   p.on('call',NET.onCall);
 };
 NET.bind=function(c){
