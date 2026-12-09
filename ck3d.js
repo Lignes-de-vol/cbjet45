@@ -4,7 +4,7 @@
 var CK = (function(){
   const X={};
   const PX = 0.00068;               // mètres par pixel de maquette (échelle commune à tous les panneaux)
-  const EYE = { L:new THREE.Vector3(-0.34,1.16,0.10), R:new THREE.Vector3(0.34,1.16,0.10) };
+  const EYE = { L:new THREE.Vector3(-0.46,1.16,0.10), R:new THREE.Vector3(0.46,1.16,0.10) };
   const VIEWS = {
     seat:   {yaw:0,   pitch:-14, fov:68},
     ovh:    {yaw:16,  pitch:60,  fov:64},
@@ -180,7 +180,7 @@ var CK = (function(){
     if(Math.abs(camera.fov-cam.fov)>.01){ camera.fov=cam.fov; camera.updateProjectionMatrix(); }
   }
   function setView(v){ const p=VIEWS[v]; if(!p) return; cam.view=v; const flip=(cam.seat=='R'&&(v=='ped'||v=='ovh'))?-1:1;
-    cam.tYaw=p.yaw*flip+(cam.seat=='R'&&v=='seat'?0:0); cam.tPitch=p.pitch; cam.tFov=p.fov;
+    cam.tYaw=p.yaw*flip+(v=='seat'||v=='main'||v=='out'?(cam.seat=='R'?-6:6):0); cam.tPitch=p.pitch; cam.tFov=p.fov;
     if(v=='cabin'&&X.door) openDoor(true);
     $$('#vBar [data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view==v)); }
   function setSeat(s){ cam.seat=s; }

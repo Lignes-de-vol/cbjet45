@@ -241,3 +241,29 @@
     if(/_board$/.test(ph)&&S.pncReady) show('rdy','« Commandant, 44 passagers à bord, cabine prête »');
   },700);
 })();
+// ===================== Niveau confirmé : pas de voix pour les pilotes, carte réduite, étape suivante =====================
+(function(){
+  const sp0=speak; speak=function(txt,who){ if(VD.lvl=='conf'&&!VD.demo&&(who=='PF'||who=='PM')){ VD.speakEnd=performance.now()+500; return; } return sp0(txt,who); };
+  const sd0=speakDur; speakDur=function(t){ const s=VD.cur(); if(VD.lvl=='conf'&&!VD.demo&&s&&(s.r=='PF'||s.r=='PM')) return 500; return sd0(t); };
+  const vc0=vdCmd; vdCmd=function(k){
+    if(k=='skip'){ if(window.NET&&NET.guest){ NET.send({t:'vd',k:'skip'}); return; } const s=VD.cur(); if(!s||!VD.on) return;
+      if(s.w&&!s.w()){ if(s.ff) s.ff(); }
+      if(VD.env&&!VD.env.done){ VD.env.t=VD.env.d; }
+      s.acts&&s.acts.forEach((a,i)=>{ if(!VD.latch[i]){ try{ if(!a.check()) a.doit(); }catch(e){} VD.latch[i]=true; } });
+      if(s.clItem){ try{ const [id,k2]=s.clItem; if(!S.ecl.list||S.ecl.list.id!=id) eclOpen(id); S.ecl.st[k2]='ok'; }catch(e){} }
+      VD.saidF=true; VD.next(); VD.dirty=true; vdCard(); return; }
+    if(k=='help'){ VD.hiShow=!VD.hiShow; if(VD.hiShow) VD.hints++; VD.dirty=true; vdCard(); return; }
+    return vc0(k); };
+  function nextLbl(){ const n=VD.steps[VD.i+1]; if(!n) return 'fin de l\'étape'; const t=n.s?sayText(n):''; return (ROLEFR[n.r]||n.r||'')+(t?' « '+String(t).slice(0,42)+(String(t).length>42?'…':'')+' »':(n.acts&&n.acts[0]?' : '+n.acts[0].txt:(n.wt?' : '+n.wt:''))); }
+  const card1=vdCard; vdCard=function(){ card1(); const c=$('#vdCard'); if(!c||c.style.display=='none'||!VD.on) return;
+    const s=VD.cur(), mine=s&&seatOf(s.r)=='me';
+    const skip=`<button class="ibtn" data-vd="skip" title="Si le déclencheur ne passe pas tout seul">⏭ Étape suivante : ${esc(nextLbl())}</button>`;
+    if(VD.lvl=='conf'&&!VD.demo&&!VD.hiShow){ const P=VDP[VD.ph]; c.classList.add('cmp');
+      c.innerHTML=`<div class="lh"><span>▶ ${esc(P.n)}</span><span class="lhr">confirmé · vous êtes <b>${VD.role}</b> · ${VD.i+1}/${VD.steps.length}</span></div>
+        <div class="vbtns cmpB">${mine&&s.s&&!VD.saidF?'<button class="ibtn pri" data-vd="said">J\'ai annoncé ✓ <kbd>Espace</kbd></button>':''}
+        ${mine?'<span class="cmpT">À vous</span>':'<span class="cmpT">'+(VD.waiting?'⏳ '+esc(s.wt||''):(ROLEFR[s&&s.r]||''))+'</span>'}
+        <button class="ibtn" data-vd="help">? Aide</button>${skip}<button class="ibtn" data-vd="pause">${S.paused?'▶':'❚❚'}</button></div>`; return; }
+    c.classList.remove('cmp'); const v=c.querySelector('.vside')||c.querySelector('.vbtns'); if(v&&!c.querySelector('[data-vd="skip"]')) v.insertAdjacentHTML('beforeend',skip);
+    if(VD.lvl=='conf'&&VD.hiShow&&!c.querySelector('[data-vd="help"]')&&v) v.insertAdjacentHTML('beforeend','<button class="ibtn" data-vd="help">Masquer l\'aide</button>'); };
+  if(window.NET){ const od=NET.onData; NET.onData=function(m){ if(m&&m.t=='vd'&&(m.k=='skip'||m.k=='help')&&NET.host){ vdCmd(m.k); return; } return od.apply(NET,arguments); }; }
+})();

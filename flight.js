@@ -157,6 +157,7 @@ const BDP=[
      st('PNC',null,['board=1'],{n:'L\'agent de piste envoie les passagers ; l\'hôtesse les accueille à la porte.'}));
    const j=s.findIndex(x=>x.r=='PNC'&&typeof x.s=='string'&&/CABINE PRÊTE/.test(x.s));
    if(j>=0) s[j]=Object.assign({},s[j],{w:()=>S.pax>=BZ.pax&&(S.pncReady||!PN()),wt:'Fin de l\'embarquement et contrôle final de l\'hôtesse',ff:()=>{ S.pax=BZ.pax; S.boarding=0; S.pncReady=true; }});
+   const ag=s.findIndex(x=>x.r=='AGENT'); if(ag>=0) s[ag]=Object.assign({},s[ag],{w:()=>!!S.cordoHere||!(window.W3D&&W3D.packOk),wt:'Le coordinateur monte au poste avec le devis de masse et centrage',ff:()=>{ S.cordoHere=true; }});
    const k2=s.findIndex(x=>x.a&&x.a.includes('door=0')); if(k2>=0) s.splice(k2+1,0,st('PM','SEAT BELTS ON',['seatBelt=ON']));
    return P; })(),
  fromBZ('bz_bstart',{id:'bd_bstart',pre:'bdready'}),

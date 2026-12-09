@@ -72,7 +72,7 @@ var RELAY=(function(){
   return R; })();
 
 NET.bind=function(c){
-  c.on('open',()=>{ if(NET.conn&&NET.conn.open&&NET.conn!==c){ try{ c.close(); }catch(e){} return; } NET.conn=c; if(VD.role=='BOTH') VD.role='PF'; netStatus('Connecté'); toast('Binôme connecté ✓');
+  c.on('open',()=>{ if(NET.conn&&NET.conn.open&&NET.conn!==c){ try{ c.close(); }catch(e){} return; } NET.conn=c; VD.voice=true; if(VD.role=='BOTH') VD.role='PF'; netStatus('Connecté'); toast('Binôme connecté ✓');
     if(NET.guest){ c.send({t:'role',r:VD.role}); curLes=null; highlight([]); renderLesBar(); }
     else { c.send({t:'hello',role:VD.role}); NET.push(true); } });
   c.on('data',NET.onData);
@@ -83,7 +83,7 @@ NET.send=function(m){ if(NET.conn&&NET.conn.open) try{ NET.conn.send(m); }catch(
 NET.leave=function(silent){
   try{ NET.calls.forEach(c=>c.close()); }catch(e){} NET.calls=[];
   if(NET.stream){ NET.stream.getTracks().forEach(t=>t.stop()); NET.stream=null; }
-  try{ if(NET.conn) NET.conn.close(); }catch(e){} try{ if(NET.peer) NET.peer.destroy(); }catch(e){} RELAY.stop();
+  try{ if(NET.conn) NET.conn.close(); }catch(e){} try{ if(NET.peer) NET.peer.destroy(); }catch(e){} RELAY.stop(); try{ RVOX.stop(); }catch(e){}
   Object.assign(NET,{host:false,guest:false,conn:null,peer:null,peerRole:'',micOn:false,peerMic:false,code:silent?NET.code:''});
   if(!silent){ netStatus(''); if(VD.on) VD.seatsUpdate(); }
 };
@@ -264,4 +264,27 @@ function renderNet(){
   if(q('#nLeave2')) q('#nLeave2').onclick=()=>{ NET.leave(); renderNet(); };
 }
 // en mode relais, pas de micro intégré (il passe par WebRTC)
-(function(){ const tm=NET.toggleMic; NET.toggleMic=function(){ if(NET.conn&&NET.conn.relay){ toast('Micro indisponible en mode relais : parlez-vous par téléphone ou Teams'); return; } return tm.apply(NET,arguments); }; })();
+// ---------- Micro par le relais : voix compressée (8 kHz, µ-law) envoyée par petits paquets ----------
+var RVOX=(function(){
+  const R={on:false,ctx:null,src:null,proc:null,buf:[],seq:0,playT:0,stream:null};
+  const enc=x=>{ x=Math.max(-1,Math.min(1,x)); const s=x<0?0x80:0; let m=Math.min(32635,Math.abs(x)*32767)+132, e=7; for(let k=0x4000;!(m&k)&&e>0;k>>=1) e--; const mt=(m>>(e+3))&0x0f; return ~(s|(e<<4)|mt)&0xff; };
+  const dec=u=>{ u=~u&0xff; const s=u&0x80, e=(u>>4)&7, mt=u&0x0f; let m=((mt<<3)+132)<<e; m-=132; return (s?-m:m)/32768; };
+  function ctx(){ if(!R.ctx){ const C=window.AudioContext||window.webkitAudioContext; R.ctx=new C(); } if(R.ctx.state=='suspended') R.ctx.resume(); return R.ctx; }
+  R.start=async function(){ try{ R.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}); }catch(e){ toast('Micro refusé ou indisponible : autorisez le micro dans le navigateur'); return false; }
+    const c=ctx(); R.src=c.createMediaStreamSource(R.stream); R.proc=c.createScriptProcessor(2048,1,1); const ratio=c.sampleRate/8000; let acc=0, sum=0, n=0;
+    R.proc.onaudioprocess=e=>{ const d=e.inputBuffer.getChannelData(0); let lvl=0;
+      for(let i=0;i<d.length;i++){ sum+=d[i]; n++; acc+=1; if(acc>=ratio){ acc-=ratio; R.buf.push(enc(sum/n)); sum=0; n=0; } lvl=Math.max(lvl,Math.abs(d[i])); }
+      if(R.buf.length>=1280){ const a=R.buf.splice(0,1280); if(R.on){ let bin=''; for(const b of a) bin+=String.fromCharCode(b); NET.send({t:'au',d:btoa(bin),q:R.seq++}); } }
+      R.lvl=lvl; };
+    const mute=c.createGain(); mute.gain.value=0; R.src.connect(R.proc); R.proc.connect(mute); mute.connect(c.destination); R.on=true; return true; };
+  R.toggle=async function(){ if(!R.proc){ const ok=await R.start(); if(!ok) return; } else R.on=!R.on; NET.micOn=R.on; NET.send({t:'mic',on:R.on}); NET.renderBar&&NET.renderBar(); toast(R.on?'Micro activé (par le relais)':'Micro coupé'); };
+  R.play=function(b64){ const c=ctx(); const bin=atob(b64), f=new Float32Array(bin.length); for(let i=0;i<bin.length;i++) f[i]=dec(bin.charCodeAt(i));
+    const ab=c.createBuffer(1,f.length,8000); ab.getChannelData(0).set(f); const s=c.createBufferSource(); s.buffer=ab; s.connect(c.destination);
+    const now=c.currentTime; if(R.playT<now+0.05||R.playT>now+1.2) R.playT=now+0.25; s.start(R.playT); R.playT+=ab.duration; NET.peerMic=true; };
+  R.stop=function(){ try{ R.stream&&R.stream.getTracks().forEach(t=>t.stop()); R.proc&&R.proc.disconnect(); }catch(e){} R.proc=null; R.on=false; };
+  return R; })();
+(function(){ const tm=NET.toggleMic; NET.toggleMic=function(){ if(NET.conn&&NET.conn.relay) return RVOX.toggle(); return tm.apply(NET,arguments); }; })();
+// réception des paquets de voix (hôte et invité)
+(function(){ const od=NET.onData; NET.onData=function(m){ if(m&&m.t=='au'){ RVOX.play(m.d); return; } return od.apply(NET,arguments); }; })();
+// le son (voix de l'ordinateur et du binôme) est débloqué au premier geste sur la page
+(function(){ const un=()=>{ try{ audioInit(); const C=window.AudioContext||window.webkitAudioContext; if(RVOX&&!RVOX.ctx){ RVOX.ctx=new C(); } RVOX.ctx&&RVOX.ctx.resume&&RVOX.ctx.resume(); const a=new Audio('data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq'); a.volume=0.01; a.play().catch(()=>{}); }catch(e){} removeEventListener('pointerdown',un,true); }; addEventListener('pointerdown',un,true); })();
