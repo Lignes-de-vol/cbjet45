@@ -231,6 +231,7 @@ PBX.gpwsL.get=()=>({t:false,b:false}); PBX.gsL.get=()=>({t:false,b:false});
 PBX.navSrc.act=()=>{ S.dcp.navSrc=S.dcp.navSrc=='FMS'?'VOR':'FMS'; if(S.fcp.lat=='NAV') setLat('HDG'); }; PBX.navSrc.get=()=>({t:false,b:true,txt:S.dcp.navSrc=='FMS'?'FMS':'VOR 1',cls:'c'});
 for(const [id,list] of [['brg1',['OFF','VOR 1','ADF 1']],['brg2',['OFF','VOR 2','ADF 2']]]){ PBX[id].act=()=>{ const i=list.indexOf(S.c[id]); S.c[id]=list[(i+1)%3]; }; PBX[id].get=()=>({b:S.c[id]!='OFF',txt:S.c[id]=='OFF'?'':S.c[id],cls:'c'}); }
 PBX.tcasBtn.act=()=>S.dcp.tcas=!S.dcp.tcas; PBX.tcasBtn.get=()=>({b:S.dcp.tcas,cls:'c'});
+reg('terrR','pb','TERR',null,false); PBX.terrR={on:'TERR',act:()=>S.dcp.terrR=!S.dcp.terrR,get:()=>({b:!!S.dcp.terrR,cls:'c'})};
 PBX.terr.act=()=>S.dcp.terr=!S.dcp.terr; PBX.terr.get=()=>({b:S.dcp.terr,cls:'c'});
 PBX.bFD1.get=()=>({b:S.fcp.fd1,cls:'g'}); PBX.bFD1.act=()=>{S.fcp.fd1=!S.fcp.fd1;};
 PBX.bFD2.get=()=>({b:S.fcp.fd2,cls:'g'}); PBX.bFD2.act=()=>{S.fcp.fd2=!S.fcp.fd2;};
@@ -666,7 +667,7 @@ function renderIOS(){
   B.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ S.fail[b.dataset.f]=true; toast('Panne injectée : regardez l\'auvent et l\'EICAS'); });
   $('#iGpu').onclick=()=>{S.gpuAv=!S.gpuAv;renderIOS();}; $('#iDoor').onclick=()=>{S.doorOpen=!S.doorOpen;renderIOS();};
   $('#iClr').onclick=()=>{S.fail={fireL:false,fireR:false,gen1:false,e2out:false};S.btl=[true,true];};
-  $('#iMute').onclick=()=>{S.mute=!S.mute;renderIOS();}; $('#iPause').onclick=()=>{togglePause();renderIOS();};
+  $('#iMute').onclick=()=>{S.mute=!S.mute; VD.voice=!S.mute; const hv=$('#hVoice'); if(hv) hv.textContent=VD.voice?'🔊':'🔇'; if(S.mute){ try{speechSynthesis.cancel();}catch(e){} if(window._au) _au.pause(); } renderIOS();}; $('#iPause').onclick=()=>{togglePause();renderIOS();};
 }
 $('#v-help').innerHTML=`<button class="ibtn pri" id="hWel" style="margin-bottom:14px">Revoir l'écran d'accueil</button><div class="card"><h3>Commandes du cockpit <span class="pill p-r">À savoir</span></h3><p><b>Sélecteurs rotatifs</b> : clic sur la moitié gauche = position précédente, moitié droite = suivante.</p><p><b>Boutons-poussoirs</b> : un clic bascule l'état ; le voyant du haut est l'annonce (AVAIL, FIRE, ARM…), celui du bas l'état (ON, OPEN, CLSD…).</p><p><b>Boutons rotatifs</b> (FCP, DCP, RTU) : ‹ et › ou molette, Shift = grand pas, clic au centre = appui (centrer le cap, STD, Mach/IAS…).</p></div>
 <div class="card"><h3>MCDU</h3><p>Cliquez dans le MCDU pour taper au clavier dans le bloc-notes (Échap pour sortir). Saisie, puis touche de ligne (LSK) pour insérer. CLR efface.</p></div>
@@ -687,7 +688,7 @@ $('#mcduBox').addEventListener('click',e=>{ S.mcduFocus=true; $('#mcduBox').styl
 document.addEventListener('click',e=>{ if(!e.target.closest('#mcduBox')&&S.mcduFocus){ S.mcduFocus=false; $('#mcduBox').style.outline=''; } });
 
 // ---------- Situations (presets) ----------
-function preset(k){ window.PAXQ=performance.now()+1500;
+function preset(k){ window.PAXQ=performance.now()+1500; S.cabinOk=false; S.cabLdgT=0;
   for(const id in CT){ if(CT[id].i!==undefined) S.c[id]=CT[id].i; }
   Object.assign(S,{page:'STAT',thr:[0,0],tilt:0,gain:0,stab:0,rud:0,elev:0,gpuAv:false,doorOpen:true,gearLever:'DOWN',gearPos:1,flapPos:0,flap1F:true,
     apu:{st:'off',rpm:0,egt:20,t:0},hyd:[0,0,0],fuel:[2200,2200],fuelUsedApu:0,toCfgOk:false,toCfgT:0,noToCfgT:0,mcOn:false,mwOn:false,crash:'',fireH:[false,false],btl:[true,true],
@@ -910,7 +911,7 @@ function simLayoutTick(){ if(!document.body.classList.contains('ckView')) return
   $$('#selector .wcb.mw').forEach(b=>b.classList.toggle('lit',!!S.mwOn&&bl)); $$('#selector .wcb.mc').forEach(b=>b.classList.toggle('lit',!!S.mcOn&&bl));
   $$('#selector [data-pw]').forEach(r=>{ if(document.activeElement!==r) r.value=S.thr[+r.dataset.pw]; });
   const pk=$('#selector [data-pk]'); if(pk) pk.classList.toggle('on',sw('pbrake')=='ON');
-  if(!$('#scrBand').classList.contains('noopl')){ const c1=$('#bsNdR canvas'), c2=$('#bsPfdR canvas'); c1.getContext('2d').drawImage($('#nd'),0,0); c2.getContext('2d').drawImage($('#pfd'),0,0); } }
+  if(!$('#scrBand').classList.contains('noopl')){ const c1=$('#bsNdR canvas'), c2=$('#bsPfdR canvas'); c1.getContext('2d').drawImage($('#ndR')||$('#nd'),0,0); c2.getContext('2d').drawImage($('#pfd'),0,0); } }
 { const _sv2=showView; showView=function(v){ _sv2(v); document.body.classList.toggle('tkoView',v=='tko'); placeScreens(); $$('#selector .sp').forEach(b=>b.classList.toggle('on',b.dataset.go==v)); }; }
 showView(curView);
 

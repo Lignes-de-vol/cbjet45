@@ -62,6 +62,8 @@ function rebuild(r){
   r.legs=L; return r;
 }
 function legGeo(L){ let prev=null; return L.map(l=>{ if(l.disc){ prev=null; return Object.assign({},l); } const o=Object.assign({},l); if(prev){ o.crs=Math.round(wrap360(Math.atan2(l.p.x-prev.x,l.p.y-prev.y)/D2R)); o.d=Math.hypot(l.p.x-prev.x,l.p.y-prev.y); } else { o.crs=null; o.d=0; } prev=l.p; return o; }); }
+// point centré par MAP CTR STEP (page LEGS ↔ ND en FMS PLAN) : même liste de points que la page LEGS
+window.fmsCtrPt=function(){ const f=S.fms; if(f.ctr==null) return null; const r=f.rm||f.ra||(typeof curRte=='function'&&curRte()); if(!r||!r.legs) return null; const l=legGeo(r.legs)[f.ctr]; return l&&!l.disc&&l.p?l:null; };
 function setActive(r){ S.fms.ra=r; S.fms.act=true; S.fms.dest=r.dest; S.fms.orig=r.orig; ROUTE=legGeo(r.legs); }
 function curRte(){ return S.fms.rm||S.fms.ra||S.fms.rx; }        // affichée : modifiée > active > en cours de saisie
 function editRte(){ const f=S.fms; if(f.ra){ if(!f.rm){ f.rm=cloneRte(f.ra); f.mwi=f.wi; } f.pend=true; return f.rm; } if(!f.rx) f.rx=newRte(); return f.rx; }
@@ -240,7 +242,7 @@ function legsPage(){
     Lr.push([crs+'  '+dst+(l.hold||((f.holdM||f.hold)&&(f.holdM||f.hold).fix==l.n)?'  HOLD':''),l.n+ctr,isAct?'c-m':'']);
     Rr.push(['',(spd||'---')+'/'+(alt||'-----'),l.spd&&l.alt?'':cls]); }
   Lr.push(['------------------------',f.rm?'<ERASE':'<RTE 2 LEGS']); Rr.push(['',S.dcp.nd==3?'MAP CTR STEP>':'RTE DATA>']);
-  const k={L6:()=>{ if(f.rm) erase(); },R6:()=>{ if(S.dcp.nd!=3) return bad('SELECT FMS PLAN ON ND'); const L=legGeo((f.rm||f.ra||r).legs); let i=(f.ctr??start-1)+1; while(i<L.length&&L[i].disc) i++; if(i>=L.length) i=start; f.ctr=i; }};
+  const k={L6:()=>{ if(f.rm) erase(); },R6:()=>{ if(S.dcp.nd!=3) return bad('SELECT FMS PLAN ON ND'); const L=legGeo((f.rm||f.ra||r).legs); let i=(f.ctr??start-1)+1; while(i<L.length&&L[i].disc) i++; if(i>=L.length) i=start; f.ctr=i; f.sub=Math.floor(Math.max(0,i-start)/per)+1; }};
   for(let i=0;i<per;i++){ const li=off0+i, gi=start+li;
     k['L'+(i+1)]=v=>legLsk(gi,i==0&&pg==1,v);
     k['R'+(i+1)]=v=>{ const x=editRteFrom(); const l=x.legs[gi]; if(!l||l.disc) return bad(); if(v=='DELETE'){ delete l.spd; delete l.alt; return; } const c=parseCstr(v); if(!c) return bad(); Object.assign(l,c); }; }

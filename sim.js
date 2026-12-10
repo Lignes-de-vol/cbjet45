@@ -105,7 +105,8 @@ function engTick(dt){
     const ittT = e.lit ? (e.run ? 470 + (e.n1-22)*4.3 : e.peak*(e.n2<25?1:1-(e.n2-25)/33*.25)) : 20;
     e.itt += (ittT-e.itt)*Math.min(1,dt*(e.lit&&!e.run?.9:.35));
     e.ff = e.lit ? (e.run ? 290 + Math.pow(Math.max(0,(e.n1-22)/76),1.6)*1500 : 180) : 0;
-    e.oilP += (Math.min(45,e.n2*.62)-e.oilP)*Math.min(1,dt*1.5);
+    // pression d'huile : faible pendant l'entraînement par le démarreur, passe dans le vert peu après l'allumage (ITT qui monte), bien avant la coupure du STARTER à 40 % N2
+    e.oilP += (Math.min(45, e.lit ? 20+e.n2*.75 : e.n2*.9)-e.oilP)*Math.min(1,dt*1.5);
     e.oilT += ((e.run?72:15)-e.oilT)*dt*.01;
     if(e.ff>0){ const kg=e.ff*dt/3600; S.fuel[i]=Math.max(0,S.fuel[i]-kg); e.used+=kg; }
   }
@@ -303,6 +304,7 @@ function casTick(dt){
   if(!ac || P.shed) { add('AC UTIL 2 OFF','w'); add('AC UTIL 1 OFF','w'); }
   if(!ac){ add('MFC 1 INOP','w'); add('FDR FAIL','w'); }
   if(sw('seatBelt')=='ON') add('SEAT BELT','w');
+  if(S.cabinOk) add('OK CABIN','w');
   if(sw('noSmk')=='ON') add('NO SMOKING','w');
   S.msgs=M;
   const A=new Set(M.filter(m=>m.c=='a').map(m=>m.t)), R=new Set(M.filter(m=>m.c=='r').map(m=>m.t));
@@ -321,7 +323,7 @@ function tick(){
   try{ paxSignWatch(); }catch(e){}
   if(window.NET && NET.guest){ readKeys(); P=elec(); airTick(); if(S.mwOn) mwBeep(dt); }
   else if(!S.paused && !S.crash){
-    S.simT+=dt;
+    S.simT+=dt; try{ cabinWatch(dt); }catch(e){}
     readKeys(); if(window.NET&&NET.host) NET.mergeInput();
     if(window.VD&&VD.on) VD.preTick(dt);
     if(window.RP&&RP.on) RP.tick(dt);
@@ -349,6 +351,7 @@ function readKeys(){
     if(!x && Math.abs(S.stick.x)<.03) S.stick.x=0; if(!y && Math.abs(S.stick.y)<.03) S.stick.y=0;
   }
   // palonnier : W à gauche, X à droite (retour au neutre au relâchement)
+  if(S.botPedal){ if(k.x||k.w) S.botPedal=false; else { S.pedal=(S.pedal||0)+((S.pedalT||0)-(S.pedal||0))*.12; if(!S.pedalT&&Math.abs(S.pedal)<.02){ S.pedal=0; S.botPedal=false; } } }
   if(!S.botPedal){ const p=(k.x?1:0)-(k.w?1:0); S.pedal=(S.pedal||0)+(p-(S.pedal||0))*.25; if(!p&&Math.abs(S.pedal)<.03) S.pedal=0; }
   S.brakes=!!k.b;
   // au sol, la page FLIGHT CONTROLS s'affiche dès qu'on bouge le manche ou le palonnier
@@ -365,6 +368,10 @@ function paxChime(){ if(!AC||S.mute) return; const t=AC.currentTime+.01, m=AC.cr
   const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=4200; m.connect(lp).connect(AC.destination);
   [[1,1,1.9],[2.01,.32,1.1],[2.76,.14,.7],[4.07,.06,.4],[.5,.12,1.4]].forEach(([r,g,d])=>{ const o=AC.createOscillator(), v=AC.createGain(); o.type='sine'; o.frequency.value=698*r;
     v.gain.setValueAtTime(0,t); v.gain.linearRampToValueAtTime(g,t+.006); v.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(v).connect(m); o.start(t); o.stop(t+d+.05); }); }
+function cabinWatch(dt){ const a=S.ac; if(!a) return;
+  if(S.cabinOk&&!a.gnd&&sw('seatBelt')=='OFF') S.cabinOk=false;
+  if(!S.cabinOk&&!a.gnd&&sw('seatBelt')=='ON'&&(a.vs||0)<-200&&a.alt<11000){ S.cabLdgT=(S.cabLdgT||0)+dt; if(S.cabLdgT>40){ S.cabinOk=true; S.cabLdgT=0; } } else if(S.cabinOk||a.gnd) S.cabLdgT=0;
+  if(S.cabinOk&&a.gnd&&(a.v||0)<0.5&&sw('seatBelt')=='OFF') S.cabinOk=false; }
 function paxSignWatch(){ const k=(S.c.seatBelt||'')+'|'+(S.c.noSmk||''), p=!!(P&&P.dc);
   if(S._paxK!==undefined && k!==S._paxK && p && !(window.PAXQ&&performance.now()<PAXQ)) paxChime(); S._paxK=k; }
 function sound(k){ if(!AC||S.mute) return;

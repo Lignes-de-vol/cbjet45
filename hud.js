@@ -17,7 +17,7 @@
     hud.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>CK.setView(b.dataset.view));
     $('#hRate').onclick=()=>{ S.rate=S.rate==1?2:S.rate==2?4:1; $('#hRate').textContent='×'+S.rate; };
     $('#hPause').onclick=()=>{ togglePause(); $('#hPause').textContent=S.paused?'▶':'❚❚'; };
-    $('#hVoice').onclick=()=>{ VD.voice=!VD.voice; $('#hVoice').textContent=VD.voice?'🔊':'🔇'; if(!VD.voice){ try{speechSynthesis.cancel();}catch(e){} if(window._au) _au.pause(); } };
+    $('#hVoice').onclick=()=>{ VD.voice=!VD.voice; S.mute=!VD.voice; $('#hVoice').textContent=VD.voice?'🔊':'🔇'; if(!VD.voice){ try{speechSynthesis.cancel();}catch(e){} if(window._au) _au.pause(); } };
     $('#hMenuB').onclick=()=>menu(true);
     const J=$('#hJump'); J.innerHTML+=PH().map((p,i)=>`<option value="${i}">${i+1}. ${esc(p.n)}</option>`).join('');
     J.onchange=()=>{ const v=J.value; J.value=''; if(v==='') return; jumpTo(+v); };
@@ -65,7 +65,7 @@
   }
   function menu(show){ const m=$('#hMenu'); if(!m) return; m.style.display=show?'flex':'none'; if(show) refreshMenu(); }
   function startFlight(ph,one){
-    audioInit(); VD.voice=true; $('#hVoice').textContent='🔊';
+    audioInit(); VD.voice=!S.mute; $('#hVoice').textContent=VD.voice?'🔊':'🔇';
     VD.onePhase=!!one; clearTimeout(VD.chT);
     if(HUD.mode=='free'){ try{ VD.stop(); }catch(e){} VD.finished=false; VD.role=VD.role=='PM'?'PM':'PF'; bdPreset($('#hmFree').value); S.paused=false; VD.render(true); CK.setView('seat'); menu(false); toast('Cockpit libre : toutes les commandes sont actives'); const ph=$('#hPh'); if(ph) ph.textContent='· cockpit libre'; return; }
     if(HUD.mode=='demo'){ VD.role='BOTH'; VD.demo=true; }
@@ -142,7 +142,7 @@
     // on l'utilise à la place de la voix enregistrée, nettement meilleure
     const sv=VD.voice&&window.speechSynthesis&&!/^(ATC|ATIS|AVION)$/.test(who)&&(isFr(txt)||/^(PNC|MECA|AGENT)$/.test(who))?frSysVoice(who):null;
     if(sv){ if(window.NET&&NET.host&&NET.conn) NET.send({t:'speak',txt,who}); try{ if(window._au) _au.pause(); speechSynthesis.cancel();
-        const u=new SpeechSynthesisUtterance(txt.replace(/\.\.\./g,', ').toLowerCase().replace(/(^|[.!?]\s+)([a-zàâéèêîôûç])/g,(m,a,b)=>a+b.toUpperCase()));
+        const u=new SpeechSynthesisUtterance(txt.replace(/\s*\([^)]*\)/g,'').replace(/\.\.\./g,', ').toLowerCase().replace(/(^|[.!?]\s+)([a-zàâéèêîôûç])/g,(m,a,b)=>a+b.toUpperCase()));
         u.voice=sv; u.lang=sv.lang; u.rate=1.0; const d=dur0(txt); VD.speakEnd=performance.now()+d+1200; window.VOXBUSY=performance.now()+d+600;
         u.onend=()=>{ VD.speakEnd=Math.min(VD.speakEnd,performance.now()+150); window.VOXBUSY=performance.now()+300; }; speechSynthesis.speak(u); return; }catch(e){} }
     if(!c) return speak0(txt,who);

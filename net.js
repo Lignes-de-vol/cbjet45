@@ -72,7 +72,7 @@ var RELAY=(function(){
   return R; })();
 
 NET.bind=function(c){
-  c.on('open',()=>{ if(NET.conn&&NET.conn.open&&NET.conn!==c){ try{ c.close(); }catch(e){} return; } NET.conn=c; VD.voice=true; if(VD.role=='BOTH') VD.role='PF'; netStatus('Connecté'); toast('Binôme connecté ✓');
+  c.on('open',()=>{ if(NET.conn&&NET.conn.open&&NET.conn!==c){ try{ c.close(); }catch(e){} return; } NET.conn=c; VD.voice=!S.mute; if(VD.role=='BOTH') VD.role='PF'; netStatus('Connecté'); toast('Binôme connecté ✓');
     if(NET.guest){ c.send({t:'role',r:VD.role}); curLes=null; highlight([]); renderLesBar(); }
     else { c.send({t:'hello',role:VD.role}); NET.push(true); } });
   c.on('data',NET.onData);
@@ -147,7 +147,7 @@ NET.applySnap=function(m){
   if(m.rp&&window.RP){ const wasP=RP.playing; Object.assign(RP,m.rp); if(curView=='tko'&&wasP!=RP.playing) rpRender(); }
   const keepThr = performance.now()-NET.lastThr<600 ? S.thr.slice() : null;
   for(const k in m.S){ const v=m.S[k];
-    if(k=='stickShow') continue;
+    if(k=='stickShow'||k=='mute') continue;   // le son coupé reste propre à chaque poste
     if(v&&v.__set) S[k]=new Set(v.__set);
     else if(k=='ecl') S.ecl=Object.assign({},v,{list:v.list?CL.find(c=>c.id==v.list):null});
     else S[k]=v; }

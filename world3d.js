@@ -223,7 +223,7 @@ var W3D = (function(){
       if(p.st=='leave'){ const o=p.o.position; p.t+=dt; if(Math.abs(o.x)>0.03){ o.x+=(0-o.x)*Math.min(1,dt*3); o.y=0; } else { o.z-=dt*1.7; p.o.rotation.y=0; if(o.z<1.3){ p.st='out'; p.o.visible=false; } } }
     });
     if(W3D.paxDoor){ const open=S.doorOpen; W3D.paxDoor.position.x+=((open?-1.55:-1.2)-W3D.paxDoor.position.x)*Math.min(1,dt*2); }
-    hostess.visible=S.pncAboard!==false; if(PNC.on&&!W3D.packOk) pncTick(dt);
+    hostess.visible=S.pncAboard!==false&&!(S.cabinOk&&PNCSEAT); if(PNC.on&&!W3D.packOk) pncTick(dt);
     if(!PNC.on) hostess.rotation.y=(W3D.hostessBase!=null?W3D.hostessBase:Math.PI)+Math.sin(t*0.4)*0.25;
   }
 
@@ -240,13 +240,13 @@ var W3D = (function(){
         RWY3.forEach(r=>{ r.m.material.map=rwyTexture(r.L,r.num1,r.num2); r.m.material.needsUpdate=true; });
         TW.forEach(o=>{ o.m.material=new THREE.MeshLambertMaterial({map:tx(asph,o.w/7,o.L/7),color:0xc4c4c4}); }); }
       if(bet) W3D.betIm=bet;
-      if(bet) APR.forEach(m=>{ m.material=new THREE.MeshLambertMaterial({map:tx(bet,1/6,1/12),color:0xd8d8d8}); });
+      if(bet) APR.forEach(m=>{ m.material=new THREE.MeshLambertMaterial({map:tx(bet,1/7.5,1/7.5),color:0xe2e2e2}); });
       if(herb) SHO.forEach(o=>{ o.m.material=new THREE.MeshLambertMaterial({map:tx(herb,75/16,o.L/16)}); });
       if(cu||sc) rebuildClouds([cu,sc].filter(Boolean).map(i=>{ const t=new THREE.Texture(i); t.needsUpdate=true; return t; }));
       if(tui&&fac) addTowns(tx(fac,1,1),tui); if(pin) addForest(pin);
     });
     // modèles
-    const N=['coque-cabine','rangee-quatre-sieges','galley-avant','chariot-cabine','valise-cabine','facade-aerogare','mat-eclairage','cones-et-cales','jet-crj200-anime','turboprop-atr72','siege-cabine','passager-adulte','passagere-adulte','passager-chemise','passagere-veste-prune','passager-manteau','passagere-tenue-sport','passager-tshirt','passagere-tenue-sauge','coordonnateur','mecanicien','agent-piste','escalier-mobile','pompier-sslia-6x6','escorte-follow-me','tracteur-bagages','chariot-bagages'];
+    const N=['pilote-binome','pilote-pf','hotesse-pnc','coque-cabine','rangee-quatre-sieges','galley-avant','chariot-cabine','valise-cabine','facade-aerogare','mat-eclairage','cones-et-cales','jet-crj200-anime','turboprop-atr72','siege-cabine','passager-adulte','passagere-adulte','passager-chemise','passagere-veste-prune','passager-manteau','passagere-tenue-sport','passager-tshirt','passagere-tenue-sauge','coordonnateur','mecanicien','agent-piste','escalier-mobile','pompier-sslia-6x6','escorte-follow-me','tracteur-bagages','chariot-bagages'];
     const gl=n=>new Promise(ok=>{ try{ L.parse(dec(P.glb[n]),'',g=>ok(g),e=>{ console.warn('pack',n,e); ok(null); }); }catch(e){ console.warn('pack',n,e); ok(null); } });
     Promise.all(N.map(n=>P.glb[n]?gl(n):Promise.resolve(null))).then(G=>{ const M={}; N.forEach((n,i)=>M[n]=G[i]);
       // matériaux : pas de métal sans carte d'environnement, et transparence par découpe (évite de voir la bouche et l'intérieur à travers la peau)
@@ -273,7 +273,25 @@ var W3D = (function(){
       // V5 : hôtesse photoréaliste (poses photographiques projetées en 2,5D, vue de face, de dos ou de profil selon la caméra)
       if(P.pnc&&hostess){ try{ const A=mkPhotoPnc(P.pnc); hostess.clear(); hostess.rotation.set(0,0,0); hostess.add(A.object); PNC.av3=A; PNC.sp=null; PNC.on=true; if(!PNC.home) PNC.home=new THREE.Vector3(0.42,0,1.75); hostess.position.copy(PNC.home); }catch(e){ console.warn('pnc v5',e); } }
       // V4 : mécanicien sur le tarmac, devant le nez côté gauche (visible depuis le poste)
-      if(M['mecanicien']&&acG){ const A=mkActor(M['mecanicien']); A.place([-6.5,0,-9],Math.atan2(-6,-7.4)); A.play('Observer'); A.object.visible=false; acG.add(A.object); MECH.A=A; }
+      // équipage au poste : PM (homme) en place gauche, PF (pilote blonde) en place droite, assis dans les sièges du poste
+      if(M['pilote-binome']&&M['pilote-pf']&&ckG){ for(const [k,n] of [['L','pilote-binome'],['R','pilote-pf']]){ const A=mkActor(M[n]); A.visual.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; } });
+          A.place(PILPOS[k],0); A.play('VeillePoste',{loop:true}); ckG.add(A.object); PIL[k]=A; } PIL.t=0; }
+      // hôtesse assise sur son strapontin, harnais attaché (cabine prête : OK CABIN), face au poste
+      if(M['hotesse-pnc']&&M['passagere-adulte']&&cabin){ const g=new THREE.Group(); g.position.set(JSP[0],0,JSP[2]); cabin.add(g);
+        const grey=new THREE.MeshStandardMaterial({color:0x5b6068,roughness:.6}), dark=new THREE.MeshStandardMaterial({color:0x22262c,roughness:.7}), strap=new THREE.MeshStandardMaterial({color:0x3b3f47,roughness:.8}), buckle=new THREE.MeshStandardMaterial({color:0xb8bcc2,metalness:.7,roughness:.3});
+        const B=(w,h,d,m,x,y,z,rx)=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); b.position.set(x,y,z); if(rx) b.rotation.x=rx; g.add(b); return b; };
+        B(.5,1.25,.05,grey,0,.72,.2);              // panneau d'appui
+        B(.46,.06,.36,dark,0,.44,.02);             // assise rabattue
+        B(.44,.5,.06,dark,0,.8,.155);              // dossier
+        B(.3,.16,.06,dark,0,1.16,.155);            // appui-tête
+        for(const x of [-.24,.24]){ B(.03,.06,.3,grey,x,.44,.02); }
+        const asis=M['passagere-adulte'].animations.find(c=>c.name=='Assis'); const A=mkActor({scene:M['hotesse-pnc'].scene,animations:M['hotesse-pnc'].animations.concat(asis?[asis]:[])}); A.visual.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; }); A.place([0,0.05,JSOFF-0.02],0); A.play('Assis',{loop:true}); g.add(A.object);
+        const H=new THREE.Group(); g.add(H);           // harnais : 2 bretelles + ceinture ventrale + boucle
+        const S2=(w,h,d,m,x,y,z,rx,rz)=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); b.position.set(x,y,z); b.rotation.set(rx||0,0,rz||0); H.add(b); return b; };
+        for(const x of [-.085,.085]) S2(.05,.46,.012,strap,x,.83,-.1+JSH,-.12,x<0?.12:-.12);
+        S2(.36,.05,.012,strap,0,.6,-.12+JSH); S2(.07,.07,.02,buckle,0,.61,-.13+JSH);
+        PNCSEAT={g,A,H}; g.visible=false; }
+      if(M['mecanicien']&&acG){ const A=mkActor(M['mecanicien']); A.place([-7.2,0,-4.5],0); A.play('Observer'); A.object.visible=false; acG.add(A.object); MECH.A=A; }
       if(M['pnc-cheffe-cabine']&&hostess&&!window.PNC2D&&!PNC.av3){ const A=av(M['pnc-cheffe-cabine']); hostess.clear(); hostess.add(A.visual); W3D.hostessBase=Math.PI/4; W3D.pncAv=A; A.set('idle'); }
       // agents de piste aux deux postes, escalier mobile à la porte passagers
       if(M['agent-piste']) for(const [st,h] of [[BZ.stand,180],[BD.stand,BD.standHdg]]){ const A=av(M['agent-piste']), w=pm(st), q=off2(w,h,15); A.visual.position.set(q.x,(st===BZ.stand?NDB.AP.LFBZ.rwys['27'].elev:NDB.AP.LFBD.rwys['23'].elev)*FT,q.z); A.visual.rotation.y=-(h+180)*Math.PI/180; world.add(A.visual); A.set('idle'); AGENTS.push(A); }
@@ -455,12 +473,24 @@ var W3D = (function(){
         if(p.ph=='assise'&&p.el>=1.37){ p.ph='assis'; seated.seat(p.i,p.s); p.ag.dispose(); p.ag=null; } } }
     return {people,seated,align,update,allSeated:()=>people.length===wanted&&people.every(p=>p.ph=='assis')}; }
   const MECH={A:null}; const CORX={A:null};
+  let PNCSEAT=null; const JSP=[0.05,0,1.86], JSOFF=0.03, JSH=0.0;
+  function pncSeatTick(dt){ if(!PNCSEAT) return; const on=!!S.cabinOk&&S.pncAboard!==false; PNCSEAT.g.visible=on; if(hostess) hostess.visible=!on&&S.pncAboard!==false; if(on) PNCSEAT.A.update(dt); }
+  const PIL={}, PILPOS={L:[-.49,.03,.225],R:[.49,.03,.225]}, PILLOOK={L:'EchangeVersDroite',R:'EchangeVersGauche'};
+  // le pilote de la place où se trouve la caméra n'est pas dessiné (c'est vous) ; l'autre parle, agit ou surveille selon le scénario
+  function pilotTick(dt){ if(!PIL.L) return; PIL.t+=dt; const ck=window.CK&&CK.cam, camSeat=ck?ck.seat:'L', cabin=ck&&ck.view=='cabin';
+    const s=window.VD&&VD.on&&VD.cur(), spk=s&&(performance.now()<(VD.speakEnd||0)+300||VD.waitSay)?s.r:'', act=s&&s.acts&&s.acts.length&&!s.done?s.r:'';
+    const rt=window.CK&&CK.remote&&performance.now()-CK.remote.t<1500&&CK.remote.touch;
+    for(const k of ['L','R']){ const A=PIL[k], role=k=='L'?'PM':'PF'; A.object.visible=cabin||camSeat!==k;
+      let c=((PIL.t+(k=='L'?0:7))%18)>12?'LectureInstruments':'VeillePoste';
+      if(spk==role||(spk=='CDB'&&k=='L')) c=PILLOOK[k]; else if(act==role||(rt&&window.NET&&NET.peerRole==role)) c='Commandes';
+      if(A.cur!==c) A.play(c,{loop:true,fade:.35});
+      if(A.object.visible) A.update(dt); } }
   function phId(){ return window.VD&&VDP[VD.ph]?VDP[VD.ph].id:''; }
   // mécanicien : au casque devant le nez ; pour la mise en route il va surveiller le moteur 2 (droite), puis le moteur 1 (gauche),
   // puis il passe à droite devant l'avion, fait le signal visuel au pilote et s'en va par la droite.
   // repère avion : nez vers -z, droite = +x ; moteurs arrière de fuselage vers z ≈ +19, x ≈ ±2.6
-  const MP={nose:[-6.5,0,-9], e2:[7.5,0,9], e1:[-7.5,0,9], sig:[7.5,0,-7.5], out:[30,0,-10]},
-    LOOK={nose:[0,1.4,-3], e2:[2.6,2.4,19.5], e1:[-2.6,2.4,19.5], sig:[0,2.2,-1.5]};
+  const MP={nose:[-7.2,0,-4.5], e2:[7.5,0,9], e1:[-7.5,0,9], sig:[7.2,0,-4.5], out:[30,0,-6]},
+    LOOK={nose:[-0.5,3.8,0], e2:[2.6,2.4,19.5], e1:[-2.6,2.4,19.5], sig:[0.5,3.8,0]};
   function mWalk(A,pts,cb){ A.follow(pts.map(p=>({position:p,speed:2.1})),cb); }
   function mFace(A,k){ const p=A.object.position, t=LOOK[k]; A.object.rotation.y=Math.atan2(-(t[0]-p.x),-(t[2]-p.z)); }
   function mechTick(dt){ const A=MECH.A; if(!A) return; const a=S.ac, ph=phId();
@@ -469,14 +499,14 @@ var W3D = (function(){
     A.object.visible=want; if(!want) return;
     const E2=typeof E!=='undefined'?E:[{},{}], r2=E2[1]&&E2[1].run, r1=E2[0]&&E2[0].run, sp2=E2[1]&&(E2[1].starter||E2[1].n2>1), sp1=E2[0]&&(E2[0].starter||E2[0].n2>1);
     if(!MECH.st){ MECH.st='nose'; A.place(MP.nose,0); mFace(A,'nose'); }
-    if(/^bd_(park|deb)$/.test(ph)&&MECH.st!='nose'&&!A.moving()&&MECH.st!='toNose'){ MECH.st='toNose'; mWalk(A,[[ -9,0,-12 ],MP.nose],()=>{ MECH.st='nose'; mFace(A,'nose'); }); }
+    if(/^bd_(park|deb)$/.test(ph)&&MECH.st!='nose'&&!A.moving()&&MECH.st!='toNose'){ MECH.st='toNose'; mWalk(A,[[-9,0,-2],MP.nose],()=>{ MECH.st='nose'; mFace(A,'nose'); }); }
     const startPh=/^bd_(start|astart)$/.test(ph);
     if(startPh){
-      if(MECH.st=='nose'&&!r2) { MECH.st='toE2'; mWalk(A,[[-3,0,-11.5],[5,0,-10.5],[9,0,-2],MP.e2],()=>{ MECH.st='e2'; mFace(A,'e2'); }); }
+      if(MECH.st=='nose'&&!r2) { MECH.st='toE2'; mWalk(A,[[-6,0,-10],[5,0,-10.5],[9,0,-2],MP.e2],()=>{ MECH.st='e2'; mFace(A,'e2'); }); }
       else if(MECH.st=='nose'&&r2&&!r1){ MECH.st='e2'; }
       if(MECH.st=='e2'&&r2&&!A.moving()&&(MECH.t2=(MECH.t2||0)+dt)>2.5){ MECH.t2=0; MECH.st='toE1'; mWalk(A,[[9,0,-2],[5,0,-10.5],[-5,0,-10.5],[-9,0,-2],MP.e1],()=>{ MECH.st='e1'; mFace(A,'e1'); }); }
-      if(MECH.st=='e1'&&r1&&r2&&!A.moving()&&(MECH.t1=(MECH.t1||0)+dt)>2.5){ MECH.t1=0; MECH.st='toSig'; mWalk(A,[[-9,0,-2],[-5,0,-10.5],[3,0,-10.5],MP.sig],()=>{ MECH.st='sig'; MECH.sigT=0; mFace(A,'sig'); }); }
-      if(MECH.st=='sig'){ MECH.sigT+=dt; if(MECH.sigT>A.dur('SignalVisuel')+0.6){ MECH.st='leave'; mWalk(A,[[14,0,-9],MP.out],()=>{ MECH.st='gone'; A.object.visible=false; }); } }
+      if(MECH.st=='e1'&&r1&&r2&&!A.moving()&&(MECH.t1=(MECH.t1||0)+dt)>2.5){ MECH.t1=0; MECH.st='toSig'; mWalk(A,[[-9,0,-2],[-5,0,-10.5],[5,0,-10],MP.sig],()=>{ MECH.st='sig'; MECH.sigT=0; mFace(A,'sig'); }); }
+      if(MECH.st=='sig'){ MECH.sigT+=dt; if(MECH.sigT>A.dur('SignalVisuel')+0.6){ MECH.st='leave'; mWalk(A,[[14,0,-5],MP.out],()=>{ MECH.st='gone'; A.object.visible=false; }); } }
     }
     const s=window.VD&&VD.on&&VD.cur(), talk=!!(s&&s.r=='MECA');
     if(!A.moving()){
@@ -498,7 +528,7 @@ var W3D = (function(){
         else C.st='out'; },.95); }
     if(C.st=='here'){ C.t+=dt; if(C.k==0&&C.t>A.dur('FrapperPorte')){ C.k=1; A.play('ConsulterDossier',{restart:true}); } if(C.k==1&&C.t>A.dur('FrapperPorte')+2.4){ C.k=2; A.play('RemettreDossier',{restart:true}); } }
     if(A.object.visible) A.update(dt); if(X&&X.object.visible) X.update(dt); }
-  let TRAF=null, acG=null, PAXT=0; const BINS=[]; const CORDO={st:'out',path:[]};
+  let ckG=null, TRAF=null, acG=null, PAXT=0; const BINS=[]; const CORDO={st:'out',path:[]};
   function cordoTick(dt){ const A=CORDO.A; if(!A) return; const s=window.VD&&VD.on&&VD.cur(), want=!!(s&&(s.r=='AGENT'||(typeof s.s=='string'&&/LOAD SHEET/.test(s.s)))), o=A.visual;
     if(CORDO.v4) return cordo4(dt,want);
     if(CORDO.st=='out'&&want){ CORDO.st='come'; o.visible=true; o.position.set(-0.95,0,1.3); CORDO.path=[new THREE.Vector3(-0.15,0,1.3),new THREE.Vector3(0,0,0.55)]; A.set('walk'); }
@@ -523,7 +553,7 @@ var W3D = (function(){
     if(W3D.apronP) W3D.apronP.visible=!!S.doorOpen&&a.gnd&&(a.v||0)<0.5;
     const ph=window.VD&&VD.on&&VDP[VD.ph]?VDP[VD.ph].id:'', el=performance.now()/1000;
     FIRE.forEach(f=>{ const on=(f.k=='bz'&&/bd_to|bd_bto/.test(ph))||(f.k=='bd'&&/bd_ils/.test(ph)); f.lamps.forEach((m,i)=>{ if(m.emissiveIntensity!=null) m.emissiveIntensity=on&&((el*4+(i%2)*.5)%1)<.24?2.6:0; }); });
-    if(PNC.on) pncTick(dt); cordoTick(dt); mechTick(dt); if(W3D.tunnel) W3D.tunnel.visible=!!S.doorOpen;
+    if(PNC.on) pncTick(dt); cordoTick(dt); mechTick(dt); pilotTick(dt); pncSeatTick(dt); if(W3D.tunnel) W3D.tunnel.visible=!!S.doorOpen;
     if(W3D.pncAv&&hostess.visible){ W3D.pncAv.set(S.boarding?'greet':'idle'); W3D.pncAv.update(dt); }
     if(cabin){ const y=window.CK&&CK.cam?CK.cam.yaw:0, d=Math.abs((((y%360)+540)%360)-180); cabin.visible=d>65; }
     if(W3D.pax){ W3D.paxT=(W3D.paxT||0)+dt; if(W3D.paxT>=0.033){ W3D.pax.align(Math.round(S.pax||0)); W3D.pax.update(W3D.paxT); W3D.paxT=0; } }
@@ -565,10 +595,10 @@ var W3D = (function(){
     cabinTick(dt); try{ packTick(dt); }catch(e){}
   }
   function init(scene,acGroup,ckGroup){
-    world=new THREE.Group(); scene.add(world); acG=acGroup;
+    world=new THREE.Group(); scene.add(world); acG=acGroup; ckG=ckGroup;
     AP.push({lat:43.4683,lon:-1.5311,h:NDB.AP.LFBZ.rwys['27'].elev*FT,r:2.2},{lat:44.8287,lon:-0.7154,h:NDB.AP.LFBD.rwys['23'].elev*FT,r:3.0});
     buildSky(scene); buildGround(); buildAirports(); buildCabin(ckGroup); try{ buildPnc(); }catch(e){ console.warn('pnc',e); }
     setTimeout(()=>{ try{ loadPack(); }catch(e){ console.warn('pack',e); } },50);
   }
-  return {init,update,elev,toM,pncReset,snapPax,_dbg:{CORDO,PNC,MECH}};
+  return {init,update,elev,toM,pncReset,snapPax,_dbg:{CORDO,PNC,MECH,PIL}};
 })();

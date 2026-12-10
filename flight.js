@@ -54,7 +54,7 @@ function taxiTick(dt){ const t=S.tx, a=S.ac; if(!t||!a.gnd) return;
 
 // ---------- Situations de départ (presets) ----------
 const vdPresetBZ=vdPreset;
-vdPreset=function(k){ if(/^bd/.test(k)) bdPreset(k); else vdPresetBZ(k); };
+vdPreset=function(k){ S.cabinOk=false; if(/^bd/.test(k)) bdPreset(k); else vdPresetBZ(k); if(/(hp|lineup)$/.test(k)) S.cabinOk=true; };
 function bdFms(){ S.fms.flt=BD.flt; bdRoute(); }
 function bdPreset(k){
   S.tx=null;

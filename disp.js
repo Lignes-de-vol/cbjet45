@@ -2,12 +2,14 @@
 window.cplChrono=function(){ const f=S.fcp||{}; const ch=S[f.cpl=='L'?'chrono':'chronoR']; if(!ch||!ch.shown) return null; const t=Math.floor(ch.t); return {txt:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),run:ch.run}; };
 // ===== Écrans : PFD, ND, EICAS =====
 const CG='#3dff7a', CC='#36d7ff', CA='#ffb000', CR='#ff3b3b', CW='#ffffff', CM='#ff5cf0', FONT='"B612 Mono",monospace';
-const pfd=$('#pfd').getContext('2d'), nd=$('#nd').getContext('2d');
+const pfd=$('#pfd').getContext('2d'); let nd=$('#nd').getContext('2d');
+// ND OPL : son propre écran (TERR propre à chaque côté). Même dessin que le ND CDB, seul le réglage TERR change.
+const ndRc=(()=>{ let c=document.getElementById('ndR'); if(!c){ c=document.createElement('canvas'); c.id='ndR'; c.width=c.height=520; c.style.display='none'; document.body.appendChild(c); } return c; })(), ndL=nd, ndR=ndRc.getContext('2d');
 function T(c,x,y,s,col=CW,sz=16,al='center',bl='middle'){ c.fillStyle=col; c.font=`${sz}px ${FONT}`; c.textAlign=al; c.textBaseline=bl; c.fillText(s,x,y); }
 function Ln(c,x1,y1,x2,y2,col=CW,w=2){ c.strokeStyle=col; c.lineWidth=w; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); }
 
 function draw(slow){
-  drawPFD(); drawND(); if(window.updateZoom) updateZoom(slow); if(window.eclZoomTick) eclZoomTick();
+  drawPFD(); drawNDboth(); if(window.updateZoom) updateZoom(slow); if(window.eclZoomTick) eclZoomTick();
   if(slow){ drawEICAS(); refreshPanels(); renderMCDU(); lessonTick(); cabTick();
     const d=new Date(S.utc0+S.simT*1000); $('#clock').textContent='UTC '+d.toISOString().slice(11,19);
     if(S.crash && !S.crashShown){ S.crashShown=true; toast('Fin de vol : '+S.crash+' — rechargez une situation (Instructeur)'); }
@@ -123,6 +125,11 @@ function drawPFD(){
 }
 
 // ---------- ND ----------
+function drawNDboth(){ const tL=!!S.dcp.terr, tR=!!S.dcp.terrR;
+  nd=ndL; drawND.tc=drawND.cL&&drawND.cL.tc; drawND.tt=drawND.cL?drawND.cL.tt:0; drawND.tk=drawND.cL&&drawND.cL.tk; drawND(); drawND.cL={tc:drawND.tc,tt:drawND.tt,tk:drawND.tk};
+  if(tR===tL){ ndR.drawImage(ndL.canvas,0,0); return; }
+  S.dcp.terr=tR; nd=ndR; drawND.tc=drawND.cR&&drawND.cR.tc; drawND.tt=drawND.cR?drawND.cR.tt:0; drawND.tk=drawND.cR&&drawND.cR.tk;
+  try{ drawND(); } finally { drawND.cR={tc:drawND.tc,tt:drawND.tt,tk:drawND.tk}; S.dcp.terr=tL; nd=ndL; } }
 function drawND(){
   const c=nd, a=S.ac, d=S.dcp, mode=d.nd; c.fillStyle='#000'; c.fillRect(0,0,520,520); if(!P.dc) return;
   const names=['VOR MAP','ROSE HSI','FMS MAP','FMS PLAN'];
@@ -135,7 +142,8 @@ function drawND(){
   const fjr=(window.VOR1&&VOR1.p)||{x:0,y:0}, vorN=(window.VOR1&&VOR1.n)||'FJR', ng=(window.NDB&&NDB.F.NG)?NDB.F.NG.p:{x:0,y:0};
   const dist=p=>Math.hypot(p.x-a.x,p.y-a.y), brg=p=>wrap360(Math.atan2(p.x-a.x,p.y-a.y)/D2R);
   let ox=260, oy=mode==1?270:335, R=mode==1?175:250, up=a.hdg, plan=mode==3;
-  let ctr = plan ? ((ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi]&&!ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi].disc&&ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi])||ROUTE.find(l=>!l.disc)||{p:{x:a.x,y:a.y}}).p : {x:a.x,y:a.y};
+  const cpt=plan&&window.fmsCtrPt?fmsCtrPt():null;
+  let ctr = plan ? ((ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi]&&!ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi].disc&&ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi])||ROUTE.find(l=>!l.disc)||{p:{x:a.x,y:a.y}}).p : {x:a.x,y:a.y}; if(cpt) ctr=cpt.p;
   if(plan){ ox=260; oy=270; R=200; up=0; }
   const sc=R/d.range;
   // TERRAIN : grille de cases (vert clair/foncé selon le relief, jaune puis rouge quand le relief se rapproche de l'avion, bleu = mer)

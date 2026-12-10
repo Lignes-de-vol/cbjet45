@@ -15,7 +15,7 @@ function A(spec){
    case 'eng1Start': case 'eng2Start': { const i=k=='eng2Start'?1:0; return T(`appui ENG ${i+1}`,[k],()=>E[i].starter||E[i].lit,()=>{ if(!E[i].starter&&!E[i].lit) PBX[k].act(); }); }
    case 'mc': return T('reset MASTER CAUTION',['mc'],()=>!S.mcOn,()=>PBX.mc.act());
    case 'mw': return T('reset MASTER WARNING',['mw'],()=>!S.mwOn,()=>PBX.mw.act());
-   case 'chrono': return T('chronomètre (top)',['chrono'],()=>S.chrono.shown&&S.chrono.run,()=>{ if(S.chrono.shown&&!S.chrono.run) chronoBtn(); if(!S.chrono.shown) chronoBtn(); });
+   case 'chrono': return T('chronomètre (top)',['chrono'],()=>S.chrono.shown&&S.chrono.run&&S.chrono.t<3,()=>{ S.chrono.shown=true; S.chrono.run=true; S.chrono.t=0; });
    case 'toga': return T('poussoirs TOGA',['toga'],()=>S.fcp.lat=='TOGA',()=>togaBtn());
    case 'ap': return T('AP engagé',['bAP'],()=>S.fcp.ap,()=>{ if(!S.fcp.ap) apBtn(); });
    case 'apoff': return T('AP déconnecté',['bAP'],()=>!S.fcp.ap,()=>apOff(true));
@@ -35,6 +35,8 @@ function A(spec){
    case 'thr': { const t=+v; return T(t<=.03?'manettes au ralenti':`manettes → N1 ${(22+t*76).toFixed(0)} %`,['thr'],()=>thrOk(t),()=>{ S.thr=[t,t]; }); }
    case 'stick': { const D={back:[0,1,'vers l\'arrière'],fwd:[0,-1,'vers l\'avant'],left:[-1,0,'à gauche'],right:[1,0,'à droite'],neutral:[0,0,'au neutre']}[v];
      return T('mini-manche '+D[2],['stick'],()=> v=='neutral'?Math.abs(S.stick.x)<.15&&Math.abs(S.stick.y)<.15 : (D[0]?S.stick.x*D[0]>.75:S.stick.y*D[1]>.75),()=>VD.holdStick(D[0],D[1])); }
+   case 'pedal': { const d={left:-1,right:1,neutral:0}[v]; return T('palonnier '+(d<0?'à gauche (W)':d>0?'à droite (X)':'au neutre'),['pedal'],()=> d?(S.pedal||0)*d>.75:Math.abs(S.pedal||0)<.15,()=>{ S.botPedal=true; S.pedalT=d; }); }
+   case 'cabinOk': return T('cabine prête (OK CABIN)',[],()=>!!S.cabinOk,()=>{ S.cabinOk=true; });
    case 'rotate': return T('rotation (cabrer vers 15°)',['stick'],()=>!S.ac.gnd,()=>{});
    case 'brk': return T('relâcher les freins',[],()=>!S.trBrake,()=>{ S.trBrake=false; });
    case 'terr': return T('TERR ON',['terr'],()=>S.dcp.terr,()=>{ S.dcp.terr=true; });
@@ -94,9 +96,18 @@ const VDP=[
    st('PF','GEN 2 OFF',['mc'],{w:()=>S.msgs.some(m=>m.t=='GEN 2 OFF'),wt:'Message GEN 2 OFF'}),
    st('PF','LE SOL DU POSTE, LE MOTEUR 2 EST STABILISÉ, NOUS SOMMES PRÊTS POUR DÉMARRER LE MOTEUR 1'),
    st('SOL','BIEN REÇU, VOUS POUVEZ DÉMARRER LE 1'),
-   st('PF','TOP',['eng1Start']), st('PM',null,['chrono'],{n:'Prend le top.'}), st('PF','ENGINE START'),
-   st('PF','FUEL OPEN',['fuelLevL=OPEN'],{w:()=>E[0].n2>=10,wt:'10 % N2 mini'}),
-   st('PF','START OFF',[],{w:()=>E[0].n2>=40&&!E[0].starter,wt:'N2 40 %'}), st('PF','STABILIZED',[],{w:()=>E[0].run,wt:'N2 58 %'}),
+   // moteur 1 : exactement la même procédure que le moteur 2
+   st('PF','READY NUMBER 1 ?'), st('PM','READY'),
+   st('PF',()=>'IGNITION '+IGN,['engSel='+IGN],{n:'Même sélection d\'allumage que pour le moteur 2.'}),
+   st('PF','TOP',['eng1Start']), st('PM',null,['chrono'],{n:'Prend le top (chronomètre).'}),
+   st('PF','ENGINE START'),
+   st('PF','N2',[],{w:()=>E[0].n2>3,wt:'Rotation N2'}), st('PF','N1',[],{w:()=>E[0].n1>2,wt:'Rotation N1'}),
+   st('PF','FUEL OPEN',['fuelLevL=OPEN'],{w:()=>E[0].n2>=10,wt:'10 % N2 mini, ITT 120 °C maxi'}),
+   st('PF','FUEL FLOW',[],{w:()=>E[0].ff>0,wt:'Le débit augmente'}), st('PF','ITT',[],{w:()=>E[0].itt>150,wt:'L\'ITT augmente'}),
+   st('PF','OIL PRESSURE',[],{w:()=>E[0].oilP>25,wt:'Pression d\'huile dans le vert'}),
+   st('PF','START OFF',[],{w:()=>E[0].n2>=40&&!E[0].starter,wt:'N2 40 % : fermeture vanne STARTER'}),
+   st('PM',()=>'CHRONO '+Math.round(S.chrono.t)+' SECONDES',[],{n:'Annonce le chrono.'}),
+   st('PF','STABILIZED',[],{w:()=>E[0].run,wt:'N2 58 % : stabilisation'}), st('PF',()=>'PIC ITT '+Math.round(VD.peak[0]),[],{n:'Annonce le pic ITT.'}),
    st('PF','GEN 1 OFF',['mc'],{w:()=>S.msgs.some(m=>m.t=='GEN 1 OFF'),wt:'Message GEN 1 OFF'}),
    st('PF','LE SOL DU POSTE, LE MOTEUR 1 EST STABILISÉ, VOUS POUVEZ QUITTER L\'ÉCOUTE, RETIRER LES CALES ET FAIRE LE SIGNE À DROITE, MERCI ET BONNE JOURNÉE'),
    st('SOL','JE QUITTE L\'ÉCOUTE, SIGNE À DROITE, BONNE JOURNÉE'),
@@ -107,7 +118,7 @@ const VDP=[
    st('PF','READY CONTROL CHECK'),
    st('PM',null,['stick=back']), st('PF','FULL UP'), st('PM',null,['stick=fwd']), st('PF','FULL DOWN'), st('PM',null,['stick=neutral']), st('PF','NEUTRAL'),
    st('PM',null,['stick=left']), st('PF','FULL LEFT'), st('PM',null,['stick=right']), st('PF','FULL RIGHT'), st('PM',null,['stick=neutral']), st('PF','NEUTRAL'),
-   st('PM',null,[],{n:'Palonnier à gauche (non simulé).'}), st('PF','FULL LEFT'), st('PM',null,[],{n:'Palonnier à droite.'}), st('PF','FULL RIGHT'), st('PM',null,[],{n:'Palonnier au neutre.'}), st('PF','NEUTRAL'),
+   st('PM',null,['pedal=left'],{n:'Palonnier à gauche (touche W) : la gouverne de direction bouge sur la page FLT CTRL.'}), st('PF','FULL LEFT'), st('PM',null,['pedal=right'],{n:'Palonnier à droite (touche X).'}), st('PF','FULL RIGHT'), st('PM',null,['pedal=neutral'],{n:'Palonnier au neutre.'}), st('PF','NEUTRAL'),
    st('PM','YOU HAVE CONTROLS'),
    st('PF',null,['stick=back','stick=fwd','stick=neutral'],{seq:1}), st('PF',null,['stick=left','stick=right','stick=neutral'],{seq:1}),
    st('PF','CONTROL CHECK COMPLETE'),
@@ -124,7 +135,8 @@ const VDP=[
    st('PM',()=>'HEADING '+pad(S.ac.hdg)+', PITCH ZERO, BANK ZERO'), st('PM','TOP'), st('PF','CHECK'),
    st('PM',null,['toConfig'],{n:'Appuie sur T/O CONFIG TEST quelques secondes.'}),
    st('PM','TAXI CHECK LIST'), {cl:'TAXI',rd:'PF'},
-   st('PF','OK CABIN',[],{n:'Par le premier pilote qui s\'en aperçoit.'}), st('PM','NOUS SERONS PRÊTS'),
+   st('PNC',null,['cabinOk'],{n:'Cabine prête : l\'hôtesse s\'assoit et s\'attache sur son strapontin ; OK CABIN s\'affiche en blanc sur le CAS.'}),
+   st('PF','OK CABIN',[],{w:()=>S.cabinOk,wt:'OK CABIN sur le CAS',n:'Par le premier pilote qui s\'en aperçoit.'}), st('PM','NOUS SERONS PRÊTS'),
    st('PF','READY FOR DEPARTURE',[],{n:'À la tour, au premier contact.'}), st('PF','DÉCOLLAGE IMMINENT',[],{n:'Au PASSENGER ADDRESS, une fois autorisé à l\'alignement.'}),
    st('PM','BEFORE TAKE OFF PROCEDURE') ]},
  {id:'bto',n:'Before take-off procedure',s:'Radar, phares et strobes, fuel used, check-list et TERR',pre:'astart',mod:()=>{ S.c.lTaxi='ON'; S.c.pbrake='OFF'; S.toCfgOk=true; S.ecl.done.TAXI=1; S.ecl.done.BTO=0; },steps:[
@@ -347,8 +359,10 @@ VD.step=function(dt){
   }
   // humain (moi ou partenaire)
   const actsOk=VD.latch.every(Boolean) && (!s.clItem||eclItemOk(s));
-  const sayOk=!s.s || VD.saidF;
-  if(actsOk && sayOk && VD.t>0.25) VD.next();
+  // à distance : dès que l'action attendue est faite (commande, check-list), on passe tout seul à l'étape suivante
+  const remoteAuto=!!(window.NET&&NET.conn)&&((s.acts&&s.acts.length)||s.clItem);
+  const sayOk=!s.s || VD.saidF || remoteAuto;
+  if(actsOk && sayOk && VD.t>(remoteAuto&&!VD.saidF?0.8:0.25)) VD.next();
 };
 
 // ---------- Évolution scénarisée (approche) ----------
@@ -408,7 +422,7 @@ function speak(txt,who){
   window.VOXBUSY=performance.now()+speakDur(txt)+600;
   if(window.NET&&NET.host&&NET.conn) NET.send({t:'speak',txt,who});
   if(!VD.voice||!TTS.ok) return;
-  try{ const fr=isFr(txt), u=new SpeechSynthesisUtterance(txt.replace(/\.\.\./g,', ').toLowerCase()); const v=voiceFor(fr); if(v) u.voice=v; u.lang=fr?'fr-FR':'en-GB';
+  try{ const fr=isFr(txt), u=new SpeechSynthesisUtterance(txt.replace(/\s*\([^)]*\)/g,'').replace(/\.\.\./g,', ').toLowerCase()); const v=voiceFor(fr); if(v) u.voice=v; u.lang=fr?'fr-FR':'en-GB';
     u.rate=who=='AVION'?1.1:1.05; u.pitch=who=='AVION'?0.6:(who=='SOL'?0.9:1.05); speechSynthesis.speak(u); }catch(e){}
 }
 function flashIds(ids){ ids.forEach(id=>$$(`.ctl[data-id="${id}"],[data-tg="${id}"]`).forEach(el=>{ el.classList.remove('botfx'); void el.offsetWidth; el.classList.add('botfx'); })); }

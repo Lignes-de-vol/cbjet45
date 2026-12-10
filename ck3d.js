@@ -4,7 +4,7 @@
 var CK = (function(){
   const X={};
   const PX = 0.00068;               // mètres par pixel de maquette (échelle commune à tous les panneaux)
-  const EYE = { L:new THREE.Vector3(-0.46,1.16,0.10), R:new THREE.Vector3(0.46,1.16,0.10) };
+  const EYE = { L:new THREE.Vector3(-0.46,1.27,0.10), R:new THREE.Vector3(0.46,1.27,0.10) };   // assis un peu plus haut
   const VIEWS = {
     seat:   {yaw:0,   pitch:-14, fov:68},
     ovh:    {yaw:16,  pitch:60,  fov:64},
@@ -42,7 +42,7 @@ var CK = (function(){
     const mp=document.createElement('div'); mp.className='p3d mp3d';
     const sl=pnlBy(mv,'SPEED LIMITS'), pg=pnlBy(mv,'PANNEAU GAUCHE'), im=pnlBy(mv,'IMMATRICULATION'), tr=pnlBy(mv,'TRAIN'), sbi=mv.querySelector('.sbiC');
     const du=(a,b,cap)=>`<div class="du3"><canvas class="c3" data-src="${a}" width="520" height="520"></canvas><canvas class="c3" data-src="${b}" width="520" height="520"></canvas><span>${cap}</span></div>`;
-    mp.innerHTML=`<div class="mcol mL"></div>${du('pfd','nd','PFD · ND CDB')}<div class="mcol mS"></div><div class="du3 duE"><svg class="eic3" viewBox="0 0 900 460" preserveAspectRatio="none"></svg><span>EICAS</span></div><div class="mcol mT"></div>${du('nd','pfd','ND · PFD OPL')}<div class="mcol mR"></div>`;
+    mp.innerHTML=`<div class="mcol mL"></div>${du('pfd','nd','PFD · ND CDB')}<div class="mcol mS"></div><div class="du3 duE"><svg class="eic3" viewBox="0 0 900 460" preserveAspectRatio="none"></svg><span>EICAS</span></div><div class="mcol mT"></div>${du('ndR','pfd','ND · PFD OPL')}<div class="mcol mR"></div>`;
     mp.querySelector('.mL').append(sl,pg); mp.querySelector('.mS').append(sbi); mp.querySelector('.mT').append(im,tr);
     const sl2=mirrorClone(sl), pg2=mirrorClone(pg); pg2._t='PANNEAU DROIT'; pg2.querySelector('.pt').textContent=pg2._t; mp.querySelector('.mR').append(sl2,pg2);
     panels.mp=mp;
@@ -51,6 +51,9 @@ var CK = (function(){
     const pu=document.createElement('div'); pu.className='p3d pu3d';
     const dcp=pnlBy(pv,'DISPLAY CONTROL'), ecp=pnlBy(pv,'EICAS CONTROL'), rad=pnlBy(pv,'RADAR'), tc=pnlBy(pv,'TCAS'), mcdu=$('#mcduBox');
     const dcp2=mirrorClone(dcp); dcp2._t='DISPLAY CONTROL PANEL (OPL)'; dcp2.querySelector('.pt').textContent=dcp2._t;
+    // TERR propre au côté OPL : le bouton du panneau copié pilote S.dcp.terrR et s'allume selon son propre état
+    dcp2._fix=x=>{ const b=x.querySelector('[data-id="terr"]'); if(b) b.dataset.id='terrR'; const t=x.querySelector('[data-id="terrR"] .b'); if(t){ const on=!!S.dcp.terrR&&P.dc; t.className='b '+(on?'c':''); } }; dcp2._fix(dcp2);
+    setInterval(()=>{ if(dcp2._fix) dcp2._fix(dcp2); },250);
     pu.innerHTML='<div class="pcol pA"></div><div class="pcol pB"></div>'; pu.querySelector('.pA').append(dcp,ecp,rad,tc); pu.querySelector('.pB').append(dcp2,mcdu);
     panels.pu=pu;
     // Console arrière, disposée comme le pupitre du simulateur MAT-FC (photo), de l'avant vers l'arrière :
@@ -166,18 +169,19 @@ var CK = (function(){
     // verrière : cadre continu (pare-brise 2 panneaux + fenêtres latérales), montants reliés entre eux
     const fr=mat(0x2b3035);
     const bar=(a,b,t=0.075,d=0.09)=>{ const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), L=A.distanceTo(B); const m=box(t,d,L+t,fr); m.position.copy(A).add(B).multiplyScalar(.5); m.lookAt(B.x,B.y,B.z); m.translateZ(0); m.updateMatrix(); ckGroup.add(m); return m; };
-    const yB=1.10, zB=-1.02, yT=1.58, zT=-0.62, xB=0.98, xT=0.93, zR=0.18, yR=1.64;
+    const ySB=0.90, yB=1.10, zB=-1.02, yT=1.58, zT=-0.62, xB=0.98, xT=0.93, zR=0.18, yR=1.64;
     bar([-xB,yB,zB],[xB,yB,zB],0.08,0.06);                 // bas du pare-brise
     bar([-xT,yT,zT],[xT,yT,zT],0.08,0.08);                 // haut du pare-brise
     bar([0,yB,zB],[0,yT,zT],0.09,0.07);                    // montant central
     for(const s of [-1,1]){
       bar([s*xB,yB,zB],[s*xT,yT,zT],0.10,0.08);            // montant d'angle (pare-brise / fenêtre latérale)
-      bar([s*1.0,yB,zB],[s*1.0,yB,zR],0.06,0.08);          // appui de fenêtre latérale
+      bar([s*1.0,ySB,zB],[s*1.0,ySB,zR],0.06,0.08);        // appui de fenêtre latérale (plus bas : on voit le sol et le mécanicien)
+      bar([s*1.0,ySB,zB],[s*1.0,yB,zB],0.06,0.08);
       bar([s*xT,yT,zT],[s*0.99,yR,zR],0.06,0.08);          // haut de fenêtre latérale
-      bar([s*1.0,yB,zR],[s*0.99,yR,zR],0.08,0.08);         // montant arrière
+      bar([s*1.0,ySB,zR],[s*0.99,yR,zR],0.08,0.08);        // montant arrière
       // paroi latérale pleine, percée seulement de la fenêtre (aucun jour entre les panneaux)
       const sh=new THREE.Shape(); sh.moveTo(zB-0.06,-0.05); sh.lineTo(0.97,-0.05); sh.lineTo(0.97,1.98); sh.lineTo(zT-0.06,1.98); sh.lineTo(zT-0.06,yT); sh.lineTo(zB-0.06,yB); sh.lineTo(zB-0.06,-0.05);
-      const hl=new THREE.Path(); hl.moveTo(zB+0.01,yB); hl.lineTo(zR,yB); hl.lineTo(zR,yR); hl.lineTo(zT,yT); hl.lineTo(zB+0.01,yB); sh.holes.push(hl);
+      const hl=new THREE.Path(); hl.moveTo(zB+0.01,ySB); hl.lineTo(zR,ySB); hl.lineTo(zR,yR); hl.lineTo(zT,yT); hl.lineTo(zB+0.01,yB); hl.lineTo(zB+0.01,ySB); sh.holes.push(hl);
       const sw=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshLambertMaterial({color:0xb9bcbf,side:THREE.DoubleSide})); sw.rotation.y=-Math.PI/2; sw.position.x=s*1.03; ckGroup.add(sw); }
     // nez sous le pare-brise : plaque entre le bas du pare-brise et le haut de la planche
     { const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.03,yB-0.01,zB-0.02),new THREE.Vector3(1.03,yB-0.01,zB-0.02),new THREE.Vector3(1.03,0.97,-0.86),new THREE.Vector3(-1.03,yB-0.01,zB-0.02),new THREE.Vector3(1.03,0.97,-0.86),new THREE.Vector3(-1.03,0.97,-0.86)]); g.computeVertexNormals();
