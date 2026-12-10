@@ -201,10 +201,12 @@ function flight(dt){
     let acc = (T-Dg-mu*Math.max(0,W-L))/m;
     if(hold){ a.v=0; } else a.v=Math.max(0,a.v+acc*dt);
     if(sw('steering')=='ON' && a.ias<40) a.hdg=wrap360(a.hdg+(S.keys.q?-12:0)*dt+(S.keys.e?12:0)*dt);
+    { const pd=S.pedal||0; if(pd&&(a.gs||a.ias||0)>1) a.hdg=wrap360(a.hdg+pd*(sw('steering')=='ON'&&a.ias<40?10:4*clamp(a.ias/100,0,1))*dt); }
     if(L>W*1.01 && a.ias>80){ a.gnd=false; a.gam=.01; }
     a.gam=0; a.vs=0;
   } else {
     a.pitch = clamp(a.pitch+pr*dt,-15,30);
+    if(S.pedal&&!S.fcp.ap) a.hdg=wrap360(a.hdg+S.pedal*2.5*dt); // palonnier en vol : lacet
     a.bank = clamp(a.bank+br*dt,-67,67);
     a.alpha = a.pitch - a.gam/D2R;
     let cl = cl0+.1*a.alpha; if(a.alpha>alStall) cl = clmax-(a.alpha-alStall)*.05;
@@ -316,6 +318,7 @@ function casTick(dt){
 let lastT=performance.now(), acc10=0;
 function tick(){
   const now=performance.now(); let dt=Math.min(.1,(now-lastT)/1000)*S.rate; lastT=now;
+  try{ paxSignWatch(); }catch(e){}
   if(window.NET && NET.guest){ readKeys(); P=elec(); airTick(); if(S.mwOn) mwBeep(dt); }
   else if(!S.paused && !S.crash){
     S.simT+=dt;
@@ -340,17 +343,30 @@ function tick(){
 function readKeys(){
   const k=S.keys;
   if(!S.stickDrag && !S.botStick){
-    let y=(k.ArrowDown||k.s?1:0)-(k.ArrowUp||k.z||k.w?1:0), x=(k.ArrowRight||k.d?1:0)-(k.ArrowLeft||k.q&&!S.ac.gnd||k.a?1:0);
+    // flèche haut : l'avion cabre, flèche bas : il pique ; gauche/droite : ailerons
+    let y=(k.ArrowUp?1:0)-(k.ArrowDown?1:0), x=(k.ArrowRight?1:0)-(k.ArrowLeft?1:0);
     S.stick.x += (x-S.stick.x)*.25; S.stick.y += (y-S.stick.y)*.25;
     if(!x && Math.abs(S.stick.x)<.03) S.stick.x=0; if(!y && Math.abs(S.stick.y)<.03) S.stick.y=0;
   }
+  // palonnier : W à gauche, X à droite (retour au neutre au relâchement)
+  if(!S.botPedal){ const p=(k.x?1:0)-(k.w?1:0); S.pedal=(S.pedal||0)+(p-(S.pedal||0))*.25; if(!p&&Math.abs(S.pedal)<.03) S.pedal=0; }
   S.brakes=!!k.b;
+  // au sol, la page FLIGHT CONTROLS s'affiche dès qu'on bouge le manche ou le palonnier
+  if(S.ac.gnd&&(Math.abs(S.stick.x)>.12||Math.abs(S.stick.y)>.12||Math.abs(S.pedal||0)>.12)&&S.page!='FCTL'&&P.dc) S.page='FCTL';
 }
 
 // ---- Sons (WebAudio, déclenchés après un premier clic) ----
 let AC=null, mwT=0;
 function audioInit(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
 function tone(f,d,t0=0,g=.07){ if(!AC) return; const o=AC.createOscillator(), v=AC.createGain(); o.frequency.value=f; o.type='sine'; v.gain.setValueAtTime(g,AC.currentTime+t0); v.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t0+d); o.connect(v).connect(AC.destination); o.start(AC.currentTime+t0); o.stop(AC.currentTime+t0+d+.02); }
+// carillon des consignes passagers (SEAT BELT / NO SMKG) : le « ding » simple et feutré des avions de ligne,
+// joué à chaque allumage ET à chaque extinction (cloche : fondamentale + partiels inharmoniques, attaque nette, longue décroissance)
+function paxChime(){ if(!AC||S.mute) return; const t=AC.currentTime+.01, m=AC.createGain(); m.gain.value=.22;
+  const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=4200; m.connect(lp).connect(AC.destination);
+  [[1,1,1.9],[2.01,.32,1.1],[2.76,.14,.7],[4.07,.06,.4],[.5,.12,1.4]].forEach(([r,g,d])=>{ const o=AC.createOscillator(), v=AC.createGain(); o.type='sine'; o.frequency.value=698*r;
+    v.gain.setValueAtTime(0,t); v.gain.linearRampToValueAtTime(g,t+.006); v.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(v).connect(m); o.start(t); o.stop(t+d+.05); }); }
+function paxSignWatch(){ const k=(S.c.seatBelt||'')+'|'+(S.c.noSmk||''), p=!!(P&&P.dc);
+  if(S._paxK!==undefined && k!==S._paxK && p && !(window.PAXQ&&performance.now()<PAXQ)) paxChime(); S._paxK=k; }
 function sound(k){ if(!AC||S.mute) return;
   if(k=='mc') tone(880,.6);
   if(k=='mw'){ tone(950,.15); tone(720,.15,.17); }

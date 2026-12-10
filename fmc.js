@@ -89,7 +89,7 @@ const V2TAB=[[15000,118],[16000,122],[17000,126],[18000,129],[19000,133],[20000,
 function interp(t,x){ if(x<=t[0][0]) return t[0][1]; for(let i=1;i<t.length;i++) if(x<=t[i][0]){ const [a,b]=t[i-1],[c,d]=t[i]; return b+(d-b)*(x-a)/(c-a);} return t[t.length-1][1]; }
 function tow(){ return S.fms.zfw ? S.fms.zfw+S.fuel[0]+S.fuel[1]-200 : 0; }
 function fmsSpeeds(){ const w=tow(); if(!w){ S.fms.v1=S.fms.vr=S.fms.v2=0; return; } const v2=Math.round(interp(V2TAB,w)+3); Object.assign(S.fms,{v2,vr:v2-7,v1:v2-12}); }
-function trimFromMac(m){ return Math.round((6.2-(m-16)*.2)*10)/10; }
+function trimFromMac(m){ return Math.round(6.2-(m-16)*.2); } // trim décollage arrondi à l'entier
 function n1Tab(){ const to=91.6, flx=S.fms.tflex?Math.round((to-(S.fms.tflex-15)*.1)*10)/10:null; return {TO:to,FLX:flx,CLB:89.7,MCT:92.7,CRZ:85.4,GA:93.4}; }
 function n1Bug(){ const s=S.fms.n1Sel; if(!s) return null; return n1Tab()[s]; }
 function vref(){ const gw=(S.fms.zfw||15800)+S.fuel[0]+S.fuel[1]; return Math.round(interp(V2TAB,gw)-6); }
@@ -103,8 +103,8 @@ const P737={
  IDENT:()=>({t:'IDENT',L:[['MODEL','CBJET-45'],['NAV DATA','MATFC2612'],['',''],['OP PROGRAM','549849-002'],['',''],['------------------------','<INDEX']],
    R:[['ENG RATING','CF34-3A1'],['ACTIVE','27NOV24DEC/26'],['','24DEC21JAN/27'],['SUPP DATA','TRAINING'],['',''],['','POS INIT>']],
    k:{L6:()=>go('INDEX'),R6:()=>go('POS')}}),
- POS:()=>{ const A=NDB.AP.LFMT; return {t:'POS INIT',pg:[1,1],L:[['',''],['REF AIRPORT','LFMT'],['GATE','C1B'],['',''],['GPS POS',fmtLL(S.ac)],['------------------------','<INDEX']],
-   R:[['LAST POS',fmtLL(S.ac)],['',fmtLL(A.p)],['',''],['SET IRS POS','GPS : NON REQUIS'],['UTC (GPS)',utcStr().slice(0,5).replace(':','')+'z'],['','ROUTE>']],k:{L6:()=>go('INDEX'),R6:()=>go('RTE')}}; },
+ POS:()=>{ const rk=((S.fms.ra||curRte()||{}).orig)||(S.ac.y>40?'LFBD':'LFBZ'), A=NDB.AP[rk]||NDB.AP.LFMT; return {t:'POS INIT',pg:[1,3],L:[['',''],['REF AIRPORT',rk],['GATE','-----'],['',''],['UTC (GPS)',utcStr().slice(0,5).replace(':','')+'.0z'],['------------------------','<INDEX']],
+   R:[['LAST POS',fmtLL(S.ac)],['',fmtLL(A.p)],['',''],['GPS POS',fmtLL(S.ac)],['SET IRS POS','□□□°□□.□ □□□□°□□.□'],['','ROUTE>']],k:{L6:()=>go('INDEX'),R6:()=>go('RTE')}}; },
  INDEX:()=>({t:'INIT/REF INDEX',L:[['','<IDENT'],['','<POS'],['','<PERF'],['','<TAKEOFF'],['','<APPROACH'],['','<OFFSET']],R:[['','NAV DATA>'],['',''],['',''],['',''],['',''],['','']],
    k:{L1:()=>go('IDENT'),L2:()=>go('POS'),L3:()=>go('PERF'),L4:()=>go('TAKEOFF'),L5:()=>go('APPROACH'),L6:()=>bad('NOT AVAILABLE'),R1:()=>go('NAVDATA')}}),
  NAVDATA:()=>{ const f=S.fms, w=f.ndq&&fix(f.ndq); return {t:'REF NAV DATA',L:[['WPT IDENT',f.ndq||BOX(5)],['LATITUDE',w?fmtLL(w.p).split(' ')[0]:''],['',''],['TYPE',w?w.t:''],['',''],['------------------------','<INDEX']],
@@ -176,11 +176,11 @@ const P737={
    k:{L1:v=>{ const n=+v; if(!(n>15&&n<=60)) return bad(); S.fms.tflex=n; },L6:()=>go('TAKEOFF'),
       R1:()=>S.fms.n1Sel='TO',R2:()=>{ if(!S.fms.tflex) return bad('ENTER SEL TEMP'); S.fms.n1Sel='FLX'; },R3:()=>S.fms.n1Sel='CLB',R4:()=>S.fms.n1Sel='MCT',R5:()=>S.fms.n1Sel='CRZ',R6:()=>S.fms.n1Sel='GA'}}; },
  TAKEOFF:()=>{ const f=S.fms, r=f.ra||curRte()||{}; if((f.sub||1)==2) return {t:'TAKEOFF REF',pg:[2,2],
-     L:[['RW COND',f.rwCond||'DRY'],['ANTI-ICE',f.ai||'NO'],['WIND','000°/0'],['SLOPE/OAT','U0.0/15°C'],['',''],['------------------------','<INDEX']],
-     R:[['',''],['',''],['',''],['',''],['',''],['','']],
-     k:{L1:()=>f.rwCond=(f.rwCond=='WET'?'DRY':'WET'),L2:()=>f.ai=({NO:'ENG',ENG:'ENG+WING','ENG+WING':'NO'})[f.ai||'NO'],L6:()=>go('INDEX')}};
+     L:[['RW WIND','000°/0'],['RW SLOPE/HDG','U0.0/'+(r.rwy?pad(r.rwy==27?269:226,3):'---')],['OAT','15°C'],['',''],['',''],['------------------------','<INDEX']],
+     R:[['RW COND',f.rwCond||'DRY'],['ANTI-ICE',f.ai||'NO'],['',''],['',''],['',''],['','']],
+     k:{R1:()=>f.rwCond=(f.rwCond=='WET'?'DRY':'WET'),R2:()=>f.ai=({NO:'ENG',ENG:'ENG+WING','ENG+WING':'NO'})[f.ai||'NO'],L6:()=>go('INDEX')}};
    const w=tow(), sv=(v,s)=>v?(s?String(v):String(v)+' SEL>'):'---', ok=f.v1s&&f.vrs&&f.v2s&&f.trim!=null&&f.eoacc;
-   return {t:'TAKEOFF REF',pg:[1,2],L:[['FLAPS / RWY','2 / '+(r.rwy?'RW'+r.rwy:'----')],['RWY COND',f.rwCond||'DRY'],['ANTI ICE',f.ai||'NO'],['EO ACC',f.eoacc?String(f.eoacc):BOX(4)],['TRIM',f.trim!=null?'+'+f.trim.toFixed(1):'---'],['------------------------','<INDEX']],
+   return {t:'TAKEOFF REF',pg:[1,2],L:[['FLAPS / RWY','2 / '+(r.rwy?'RW'+r.rwy:'----')],['RWY COND',f.rwCond||'DRY'],['ANTI ICE',f.ai||'NO'],['EO ACC',f.eoacc?String(f.eoacc):BOX(4)],['TRIM',f.trim!=null?'+'+String(Math.round(f.trim)):'---'],['------------------------','<INDEX']],
    R:[['V1',sv(f.v1,f.v1s),f.v1s?'c-g':''],['VR',sv(f.vr,f.vrs),f.vrs?'c-g':''],['V2',sv(f.v2,f.v2s),f.v2s?'c-g':''],['MAC TOW',f.mac!=null?f.mac+'%':'□□.□'],['TOW',w?(w/1000).toFixed(1):DASH(5)],['PRE-FLT',ok?'COMPLETE':'INCOMPLETE',ok?'':'c-a']],
    k:{L4:v=>{ const n=+v; if(!(n>=400&&n<=5000)) return bad(); f.eoacc=n; },L6:()=>go('INDEX'),
       R4:v=>{ const n=+v; if(!(n>=16&&n<=34)) return bad(); f.mac=n; f.trim=trimFromMac(n); },
@@ -266,7 +266,7 @@ function clean(L){ for(let i=L.length-1;i>0;i--){ if(L[i].disc&&L[i-1].disc) L.s
 
 // ---------- Clavier ----------
 function go(p){ S.fms.page=p; S.fms.sub=1; }
-const KEYPAGE={'INIT REF':()=>!S.fms.ra?'IDENT':(S.ac.gnd?'TAKEOFF':'APPROACH'),'RTE':'RTE','CLB':'CLB','CRZ':'CRZ','DES':'DES','MENU':'MENU','LEGS':'LEGS','DEP ARR':'DEPARR','HOLD':()=>S.fms.hold||S.fms.holdM?'HOLD':'HOLDAT','PROG':'PROG','N1 LIMIT':'N1','FIX':'FIX'};
+const KEYPAGE={'INIT REF':'INDEX','RTE':'RTE','CLB':'CLB','CRZ':'CRZ','DES':'DES','MENU':'MENU','LEGS':'LEGS','DEP ARR':'DEPARR','HOLD':()=>S.fms.hold||S.fms.holdM?'HOLD':'HOLDAT','PROG':'PROG','N1 LIMIT':'N1','FIX':'FIX'};
 function mcduKeyPress(k){
   const f=S.fms; if(k!=='CLR' && f.msg){ /* un message reste jusqu'à CLR */ }
   if(KEYPAGE[k]){ go(typeof KEYPAGE[k]=='function'?KEYPAGE[k]():KEYPAGE[k]); return; }
@@ -297,15 +297,16 @@ function mcduKey(e){
 function renderMCDU(){
   const scr=$('#mcduScr'); if(!scr) return; if(!P.dc){ scr.innerHTML=''; return; }
   const f=S.fms, pg=P737[f.page](), W=24, out=[];
-  const pad2=(s,w)=>s+' '.repeat(Math.max(0,w-s.length));
-  const line=(l,r,lc,rc)=>{ l=l||''; r=r||''; const sp=Math.max(1,W-l.length-r.length); return `<span class="${lc||''}">${esc(l)}</span>${' '.repeat(sp)}<span class="${rc||''}">${esc(r)}</span>`; };
-  const pgs=pg.pg?pg.pg[0]+'/'+pg.pg[1]:''; const tl=' '.repeat(Math.max(0,Math.floor((W-pg.t.length)/2)))+pg.t;
-  out.push(`<span class="c-t">${esc(pad2(tl,W-pgs.length))}</span><span class="c-s">${pgs}</span>`);
+  // grille de 14 lignes comme un CDU de B737 : petites lignes (étiquettes) et grandes lignes (données) alignées
+  // sur les mêmes bords gauche et droit, quelle que soit la taille des caractères
+  const row=(k,l,r,lc,rc,c)=>`<div class="mr ${k}"><span class="${lc||''}">${esc(l||'')}</span><span class="mc">${esc(c||'')}</span><span class="${rc||''}">${esc(r||'')}</span></div>`;
+  const pgs=pg.pg?pg.pg[0]+'/'+pg.pg[1]:'';
+  out.push(row('b ttl','','' ,'','c-s',pg.t).replace('<span class="c-s"></span></div>',`<span class="c-s pgn">${pgs}</span></div>`));
   for(let i=0;i<6;i++){ const L=pg.L[i]||['',''], R=pg.R[i]||['',''], C=pg.C||{};
-    out.push(C[i*2]!=null?`<span class="c-s">${esc(' '.repeat(Math.max(0,Math.floor((W-C[i*2].length)/2)))+C[i*2])}</span>`:`<span class="c-s">${line(L[0],R[0])}</span>`);
-    out.push(C[i*2+1]!=null&&!L[1]&&!R[1]?esc(' '.repeat(Math.max(0,Math.floor((W-C[i*2+1].length)/2)))+C[i*2+1]):line(L[1],R[1],L[2],R[2])); }
-  out.push(f.msg?`<span class="c-msg">${esc(f.msg)}</span>`:esc(f.sp||''));
-  scr.innerHTML=out.join('\n');
+    out.push(C[i*2]!=null?row('s','','','','',C[i*2]):row('s',L[0],R[0]));
+    out.push(C[i*2+1]!=null&&!L[1]&&!R[1]?row('b','','','','',C[i*2+1]):row('b',L[1],R[1],L[2],R[2])); }
+  out.push(f.msg?`<div class="mr b"><span class="c-msg">${esc(f.msg)}</span></div>`:row('b',f.sp||'',''));
+  scr.innerHTML=out.join('');
   const ex=$('#mcduBox .cduExec'); if(ex) ex.classList.toggle('on',!!f.pend);
   const ms=$('#mcduBox .cduMsg'); if(ms) ms.classList.toggle('on',!!f.msg);
 }

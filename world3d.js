@@ -239,13 +239,14 @@ var W3D = (function(){
       if(asph){ W3D.asph=asph;
         RWY3.forEach(r=>{ r.m.material.map=rwyTexture(r.L,r.num1,r.num2); r.m.material.needsUpdate=true; });
         TW.forEach(o=>{ o.m.material=new THREE.MeshLambertMaterial({map:tx(asph,o.w/7,o.L/7),color:0xc4c4c4}); }); }
+      if(bet) W3D.betIm=bet;
       if(bet) APR.forEach(m=>{ m.material=new THREE.MeshLambertMaterial({map:tx(bet,1/6,1/12),color:0xd8d8d8}); });
       if(herb) SHO.forEach(o=>{ o.m.material=new THREE.MeshLambertMaterial({map:tx(herb,75/16,o.L/16)}); });
       if(cu||sc) rebuildClouds([cu,sc].filter(Boolean).map(i=>{ const t=new THREE.Texture(i); t.needsUpdate=true; return t; }));
       if(tui&&fac) addTowns(tx(fac,1,1),tui); if(pin) addForest(pin);
     });
     // modèles
-    const N=['coque-cabine','rangee-quatre-sieges','galley-avant','chariot-cabine','valise-cabine','facade-aerogare','mat-eclairage','cones-et-cales','jet-crj200-anime','turboprop-atr72','siege-cabine','passager-adulte','passagere-adulte','hotesse-pnc','coordonnateur','mecanicien','agent-piste','escalier-mobile','pompier-sslia-6x6','escorte-follow-me','tracteur-bagages','chariot-bagages'];
+    const N=['coque-cabine','rangee-quatre-sieges','galley-avant','chariot-cabine','valise-cabine','facade-aerogare','mat-eclairage','cones-et-cales','jet-crj200-anime','turboprop-atr72','siege-cabine','passager-adulte','passagere-adulte','passager-chemise','passagere-veste-prune','passager-manteau','passagere-tenue-sport','passager-tshirt','passagere-tenue-sauge','coordonnateur','mecanicien','agent-piste','escalier-mobile','pompier-sslia-6x6','escorte-follow-me','tracteur-bagages','chariot-bagages'];
     const gl=n=>new Promise(ok=>{ try{ L.parse(dec(P.glb[n]),'',g=>ok(g),e=>{ console.warn('pack',n,e); ok(null); }); }catch(e){ console.warn('pack',n,e); ok(null); } });
     Promise.all(N.map(n=>P.glb[n]?gl(n):Promise.resolve(null))).then(G=>{ const M={}; N.forEach((n,i)=>M[n]=G[i]);
       // matériaux : pas de métal sans carte d'environnement, et transparence par découpe (évite de voir la bouche et l'intérieur à travers la peau)
@@ -267,14 +268,18 @@ var W3D = (function(){
           update(dt){ A.t+=dt; mx.update(dt); } };
         vis.traverse(n=>{ if(n.isMesh){ n.frustumCulled=false; } }); return A; };
       // V4 : passagers riggés (porte → allée → rangement valise → assis), puis instanciés une fois assis
-      if(M['passager-adulte']&&M['passagere-adulte']&&cabin){ try{ W3D.pax=paxView([M['passager-adulte'],M['passagere-adulte']],M['valise-cabine'],paxObjs.map(p=>p.seat)); paxObjs.forEach(p=>{ p.o.visible=false; p.st='v4'; }); W3D.pax.align(S.pax||0,true); }catch(e){ console.warn('pax v4',e); W3D.pax=null; } }
+      if(M['passager-adulte']&&M['passagere-adulte']&&cabin){ try{ const PT=['passager-adulte','passagere-veste-prune','passager-chemise','passagere-tenue-sport','passager-manteau','passagere-adulte','passager-tshirt','passagere-tenue-sauge'].map(n=>M[n]).filter(Boolean); W3D.pax=paxView(PT,M['valise-cabine'],paxObjs.map(p=>p.seat)); paxObjs.forEach(p=>{ p.o.visible=false; p.st='v4'; }); W3D.pax.align(S.pax||0,true); }catch(e){ console.warn('pax v4',e); W3D.pax=null; } }
       // V4 : hôtesse riggée pilotée par la même logique de ronde (pncTick)
-      if(M['hotesse-pnc']&&hostess){ const A=mkActor(M['hotesse-pnc']); hostess.clear(); hostess.rotation.set(0,0,0); hostess.add(A.object); PNC.av3=A; PNC.sp=null; PNC.on=true; if(!PNC.home) PNC.home=new THREE.Vector3(0.42,0,1.75); hostess.position.copy(PNC.home); }
+      // V5 : hôtesse photoréaliste (poses photographiques projetées en 2,5D, vue de face, de dos ou de profil selon la caméra)
+      if(P.pnc&&hostess){ try{ const A=mkPhotoPnc(P.pnc); hostess.clear(); hostess.rotation.set(0,0,0); hostess.add(A.object); PNC.av3=A; PNC.sp=null; PNC.on=true; if(!PNC.home) PNC.home=new THREE.Vector3(0.42,0,1.75); hostess.position.copy(PNC.home); }catch(e){ console.warn('pnc v5',e); } }
       // V4 : mécanicien sur le tarmac, devant le nez côté gauche (visible depuis le poste)
       if(M['mecanicien']&&acG){ const A=mkActor(M['mecanicien']); A.place([-6.5,0,-9],Math.atan2(-6,-7.4)); A.play('Observer'); A.object.visible=false; acG.add(A.object); MECH.A=A; }
       if(M['pnc-cheffe-cabine']&&hostess&&!window.PNC2D&&!PNC.av3){ const A=av(M['pnc-cheffe-cabine']); hostess.clear(); hostess.add(A.visual); W3D.hostessBase=Math.PI/4; W3D.pncAv=A; A.set('idle'); }
       // agents de piste aux deux postes, escalier mobile à la porte passagers
       if(M['agent-piste']) for(const [st,h] of [[BZ.stand,180],[BD.stand,BD.standHdg]]){ const A=av(M['agent-piste']), w=pm(st), q=off2(w,h,15); A.visual.position.set(q.x,(st===BZ.stand?NDB.AP.LFBZ.rwys['27'].elev:NDB.AP.LFBD.rwys['23'].elev)*FT,q.z); A.visual.rotation.y=-(h+180)*Math.PI/180; world.add(A.visual); A.set('idle'); AGENTS.push(A); }
+      // porte ouverte : le regard par la porte tombe sur l'aire de trafic (béton), jamais sur la plage ou la lande
+      if(acG&&!W3D.apronP){ const ap=new THREE.Mesh(new THREE.PlaneGeometry(70,70),new THREE.MeshLambertMaterial({color:0x9a9c9e})); ap.rotation.x=-Math.PI/2; ap.position.set(-30,0.12,4); ap.visible=false; ap.renderOrder=-1; acG.add(ap); W3D.apronP=ap;
+        const setT=()=>{ const im=W3D.betIm; if(im){ const t=new THREE.Texture(im); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(10,10); t.needsUpdate=true; ap.material.map=t; ap.material.color.set(0xd8d8d8); ap.material.needsUpdate=true; } else setTimeout(setT,800); }; setT(); }
       if(M['escalier-mobile']&&acG){ const e=M['escalier-mobile'].scene.clone(); e.rotation.y=-Math.PI/2; e.position.set(-2.32,0,2.2); e.visible=false; acG.add(e); W3D.stairs=e; }
       // trafic d'ambiance (indépendant de l'exercice)
       TRAF=traffic(); const yz=NDB.AP.LFBZ.rwys['27'].elev*FT, yd=NDB.AP.LFBD.rwys['23'].elev*FT;
@@ -301,6 +306,23 @@ var W3D = (function(){
         { const cm=new THREE.MeshLambertMaterial({color:0xe9e6df,side:THREE.DoubleSide}); const top=new THREE.Mesh(new THREE.PlaneGeometry(2.7,2.4),cm); top.rotation.x=Math.PI/2; top.position.set(0,2.02,1.0); dec.add(top);
           const fr=new THREE.Shape(); fr.moveTo(-1.4,-0.1); fr.lineTo(1.4,-0.1); fr.lineTo(1.4,2.3); fr.lineTo(-1.4,2.3); fr.lineTo(-1.4,-0.1); const hole=new THREE.Path(); hole.moveTo(-0.34,0); hole.lineTo(0.34,0); hole.lineTo(0.34,1.86); hole.lineTo(-0.34,1.86); hole.lineTo(-0.34,0); fr.holes.push(hole);
           const fw=new THREE.Mesh(new THREE.ShapeGeometry(fr),cm); fw.position.z=0.02; dec.add(fw); }
+        // pack « cabine corrigée » : toit continu, bandeaux de garniture haute sur toute la longueur, garnitures du vestibule et seuil
+        { const ln=new THREE.MeshStandardMaterial({color:0xb8b2a7,roughness:.88,side:THREE.DoubleSide}), bx=(sz,p)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(...sz),ln); m.position.set(...p); dec.add(m); return m; };
+          bx([2.33,.047,16.05],[0,2.095,7.99]);
+          for(const sg of [-1,1]){ const v=[]; for(const z of [.63,16]) for(const [x,y] of [[1.299,1.43],[1.273,1.54],[1.198,1.73],[1.048,1.91],[.78,2.08],[.57,2.117]]) v.push(sg*x,y,z);
+            const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(v,3)); g.setIndex(Array.from({length:5},(_,i)=>[i,i+1,i+7,i,i+7,i+6]).flat()); g.computeVertexNormals(); dec.add(new THREE.Mesh(g,ln));
+            bx([.078,2.02,.66],[sg*1.12,1.01,.31]); }
+          bx([2.15,.036,.66],[0,-.013,.31]); }
+        // doublage extérieur de l'avant de cabine : derrière le liner, pour qu'aucun interstice ne laisse voir dehors
+        // (seule l'ouverture de la porte passagers reste, fermée par le panneau de porte quand la porte est fermée)
+        { const sm=new THREE.MeshLambertMaterial({color:0xd9d6cf,side:THREE.DoubleSide});
+          const R=new THREE.Shape(); R.moveTo(0,-0.05); R.lineTo(3.0,-0.05); R.lineTo(3.0,2.25); R.lineTo(0,2.25); R.lineTo(0,-0.05);
+          const rw=new THREE.Mesh(new THREE.ShapeGeometry(R),sm); rw.rotation.y=-Math.PI/2; rw.position.set(1.335,0,0); dec.add(rw);
+          const L=new THREE.Shape(); L.moveTo(0,-0.05); L.lineTo(3.0,-0.05); L.lineTo(3.0,2.25); L.lineTo(0,2.25); L.lineTo(0,-0.05);
+          const dh=new THREE.Path(); dh.moveTo(0.83,0.02); dh.lineTo(1.67,0.02); dh.lineTo(1.67,1.78); dh.lineTo(0.83,1.78); dh.lineTo(0.83,0.02); L.holes.push(dh);
+          const lw=new THREE.Mesh(new THREE.ShapeGeometry(L),sm); lw.rotation.y=-Math.PI/2; lw.position.set(-1.335,0,0); dec.add(lw);
+          const ce=new THREE.Mesh(new THREE.PlaneGeometry(2.75,3.0),sm); ce.rotation.x=Math.PI/2; ce.position.set(0,2.2,1.5); dec.add(ce);
+          const fl2=new THREE.Mesh(new THREE.PlaneGeometry(2.75,3.0),new THREE.MeshLambertMaterial({color:0x2e3135,side:THREE.DoubleSide})); fl2.rotation.x=-Math.PI/2; fl2.position.set(0,-0.03,1.5); dec.add(fl2); }
         OLDC.forEach(o=>o.visible=false); SEATS.forEach(x=>x.visible=false); cabin.add(dec); W3D.cabinDecor=dec; }
       // escale : façades vitrées face aux postes, mâts d'éclairage, cônes et cales devant les avions stationnés
       if(M['facade-aerogare']){ const line=(c,h,n)=>{ for(let k=0;k<n;k++){ const f=M['facade-aerogare'].scene.clone(true), q=off2(c,h+90,(k-(n-1)/2)*20.6); f.position.copy(q); f.rotation.y=-h*Math.PI/180; world.add(f); } };
@@ -383,6 +405,25 @@ var W3D = (function(){
         mx.update(dt); },
       dispose(){ route=null; mx.stopAllAction(); mx.uncacheRoot(vis); obj.removeFromParent(); } };
     A.play('Attente'); return A; }
+  // hôtesse V5 : même interface qu'un acteur (play, dur, cur, update) ; l'image dépend de l'angle de la caméra
+  function mkPhotoPnc(pk){ const man=pk.man, tex={}; for(const k in pk.img){ const im=new Image(); const t=new THREE.Texture(im); im.onload=()=>{ t.needsUpdate=true; }; im.src=pk.img[k]; t.encoding=THREE.sRGBEncoding; tex[k]=t; }
+    const obj=new THREE.Group(), H=1.70, sp=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,alphaTest:.12,depthWrite:true,toneMapped:false}));
+    sp.center.set(.5,.0157); sp.scale.set(H*640/896,H,1); sp.position.y=.008; obj.add(sp);
+    const sh=new THREE.Mesh(new THREE.CircleGeometry(.26,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.22,depthWrite:false})); sh.rotation.x=-Math.PI/2; sh.position.y=.006; sh.scale.set(1,.75,1); obj.add(sh);
+    const O=new THREE.Vector3(), V=new THREE.Vector3(), F=new THREE.Vector3(), Q=new THREE.Quaternion(), mir=new Map(); let el=0, rate=1, dir='face';
+    const A={object:obj,visual:sp,cur:'Attente',
+      dur:n=>{ const f=man.gestes[n]; return f?f.length*.26:0; },
+      play(n,o){ o=o||{}; const c=n=='Marche'||man.gestes[n]?n:'Attente'; if(c!==A.cur||o.restart) el=0; A.cur=c; rate=o.rate?o.rate*.78/.88:1; },
+      stop(){ A.play('Attente',{restart:true}); },
+      update(dt){ if(!(dt>0)) return; el+=dt; const cam=window.CK&&CK.camera; if(!cam) return;
+        obj.getWorldPosition(O); obj.getWorldQuaternion(Q); cam.getWorldPosition(V); V.sub(O).setY(0).normalize(); F.set(0,0,-1).applyQuaternion(Q).setY(0).normalize();
+        const fc=F.dot(V), th=dir=='profil'?.75:.67; dir=fc>th?'face':fc<-th?'dos':'profil'; let flop=dir=='profil'&&(F.x*V.z-F.z*V.x)<0, fr;
+        if(A.cur=='Marche'){ const L=man.marche[dir]; fr=L[Math.floor(el*rate/man.dureeImageMarche)%L.length]; sp.position.y=.009+.01*Math.sin(el*rate*13); }
+        else { const L=man.gestes[A.cur]||man.gestes.Attente; fr=(dir=='dos'&&A.cur=='Attente')?man.reposDos:L[Math.min(L.length-1,Math.floor(el/.26))]; flop=false; sp.position.y=.008; }
+        let t=tex[fr]||tex[man.gestes.Attente[0]];
+        if(flop){ if(!mir.has(t)){ const c=t.clone(); c.repeat.x=-1; c.offset.x=1; c.needsUpdate=true; t.image.complete||t.image.addEventListener('load',()=>c.needsUpdate=true); mir.set(t,c); } t=mir.get(t); }
+        if(sp.material.map!==t){ const had=!!sp.material.map; sp.material.map=t; if(!had) sp.material.needsUpdate=true; } } };
+    sp.material.map=tex[man.gestes.Attente[0]]; return A; }
   const pt=(x,y,z,clip,speed)=>({position:[x,y,z],clip,speed});
   // passagers assis : pose « Assis » figée puis maillages instanciés (un seul appel de rendu par sous-maillage)
   function seatedOcc(templates,cap){ const pos=new THREE.Vector3(), M4=new THREE.Matrix4(), alloc=Math.ceil(cap/Math.max(1,templates.length));
@@ -456,6 +497,7 @@ var W3D = (function(){
     const a=S.ac, nearStand=a.gnd&&(a.v||0)<1;
     AGENTS.forEach(A=>{ A.visual.visible=a.gnd; if(a.gnd) A.update(dt); });
     if(W3D.stairs) W3D.stairs.visible=!!S.doorOpen&&a.gnd&&(a.v||0)<0.5;
+    if(W3D.apronP) W3D.apronP.visible=!!S.doorOpen&&a.gnd&&(a.v||0)<0.5;
     const ph=window.VD&&VD.on&&VDP[VD.ph]?VDP[VD.ph].id:'', el=performance.now()/1000;
     FIRE.forEach(f=>{ const on=(f.k=='bz'&&/bd_to|bd_bto/.test(ph))||(f.k=='bd'&&/bd_ils/.test(ph)); f.lamps.forEach((m,i)=>{ if(m.emissiveIntensity!=null) m.emissiveIntensity=on&&((el*4+(i%2)*.5)%1)<.24?2.6:0; }); });
     if(PNC.on) pncTick(dt); cordoTick(dt); mechTick(dt); if(W3D.tunnel) W3D.tunnel.visible=!!S.doorOpen;

@@ -1,6 +1,6 @@
-// ===================== VOL BIARRITZ → BORDEAUX (MT 200 BD) =====================
+// ===================== VOL BIARRITZ → BORDEAUX (MT 200 DU) =====================
 // Données d'entraînement simplifiées : LFBD d'après l'AIP (seuils, altitude), arrivée et ILS 23 schématisés.
-const BD={cs:'MT 200 BD', flt:'MT200', pax:44, fl:140, atis:'ROMEO', qnh:1016, xpdr:'5214', zfw:17700, block:2600};
+const BD={cs:'MT 200 DU', flt:'MT200', pax:44, fl:140, atis:'ROMEO', qnh:1016, xpdr:'5214', zfw:17700, block:2600};
 (function(){
   const F=(n,p,t,f)=>NDB.F[n]={n,p,t,f};
   const thr23=LL(44.8387,-0.7010), thr05=LL(44.8191,-0.7290), thr11=LL(44.8316,-0.7292), thr29=LL(44.8254,-0.6999), ARP=LL(44.8287,-0.7154);
@@ -122,14 +122,14 @@ const tickBDidle=()=>{ if(VD.scn=='bd' && !VD.on && S.tx) taxiTick(.1); };
 VD.scn='bd'; S.scn='bd';
 ROLEFR.MECA='Mécanicien'; ROLEFR.NARR='Récit';
 const bzPh=id=>BZP.find(p=>p.id==id);
-const RPL=[['MT 110 BA','MT 200 BD'],['MT110','MT200'],['BIQBIQ1','BIQBOD1'],['ARR : ILS27','ARR : VAVI1Z puis ILS23'],
+const RPL=[['MT 110 BA','MT 200 DU'],['MT110','MT200'],['BIQBIQ1','BIQBOD1'],['ARR : ILS27','ARR : VAVI1Z puis ILS23'],
   ['NOUS ALLONS FAIRE UN VOL LOCAL AU DÉPART ET À DESTINATION DE BIARRITZ, D\'ENVIRON 45 MINUTES, AU NIVEAU 140','NOUS PARTONS POUR BORDEAUX MÉRIGNAC. LE TEMPS DE VOL SERA D\'ENVIRON 35 MINUTES, AU NIVEAU 140'],
-  ['VOL LOCAL, DEMANDONS','À DESTINATION DE BORDEAUX, DEMANDONS'],['AUTORISÉ VOL LOCAL','AUTORISÉ BORDEAUX MÉRIGNAC'],['TRIP 900','TRIP 800'],
+  ['LOCAL FLIGHT, REQUEST','DESTINATION BORDEAUX, REQUEST'],['CLEARED LOCAL FLIGHT','CLEARED TO BORDEAUX MERIGNAC'],['TRIP 900','TRIP 800'],
   ['MCC 1 · LFBZ-LFBZ','LFBZ → LFBD'],['RTE : FLT NO MT110','RTE : FLT NO MT200']];
 const R=x=>typeof x=='string'?RPL.reduce((s,[a,b])=>s.split(a).join(b),x):x;
 const cloneSt=st0=>Object.assign({},st0,{s:R(st0.s),n:R(st0.n)},st0.env?{env:Object.assign({},st0.env,{n:R(st0.env.n)})}:{});
 const fromBZ=(id,o)=>{ const P=bzPh(id); return Object.assign({},P,{steps:P.steps.map(cloneSt)},o); };
-const ATIS_BD=`BORDEAUX MÉRIGNAC INFORMATION ${BD.atis}, RECORDED AT 1700 UTC. RUNWAY IN USE 23, EXPECT ILS APPROACH. WIND 250 DEGREES 8 KNOTS. VISIBILITY 10 KILOMETERS. BROKEN 2500 FEET. TEMPERATURE 11, DEW POINT 7. QNH ${BD.qnh}. TRANSITION LEVEL 60. ACKNOWLEDGE INFORMATION ${BD.atis} ON FIRST CONTACT.`;
+const ATIS_BD=`BORDEAUX MERIGNAC INFORMATION ${BD.atis}, RECORDED AT 1700 UTC. RUNWAY IN USE 23, EXPECT ILS APPROACH. WIND 250 DEGREES 8 KNOTS. VISIBILITY 10 KILOMETERS. BROKEN 2500 FEET. TEMPERATURE 11, DEW POINT 7. QNH ${BD.qnh}. TRANSITION LEVEL 60. ACKNOWLEDGE INFORMATION ${BD.atis} ON FIRST CONTACT.`;
 const APP_BD='APPROACH BRIEFING. VAVIX 1 ZULU ARRIVAL, THEN ILS RUNWAY 23. LOCALIZER 109.7, FINAL COURSE 226. INTERCEPT AT 3000 FEET, GLIDE INTERCEPTION AROUND 9 MILES. DECISION ALTITUDE 360 FEET, 200 FEET ABOVE THE THRESHOLD. MISSED APPROACH: STRAIGHT AHEAD, CLIMB 3000 FEET. LANDING ELEVATION 160 FEET. RUNWAY 3100 METERS, DRY. VACATE TO THE LEFT. ANY QUESTION ?';
 const ffTo=(p,alt,hdg)=>()=>{ const P=typeof p=='function'?p():p; Object.assign(S.ac,{x:P.x,y:P.y}); if(alt!=null) S.ac.alt=alt; if(hdg!=null) S.ac.hdg=hdg; };
 const onRoute=(n,d)=>()=>{ const w=fxp(n), prv=ROUTE[Math.max(0,rIdx(n)-1)], from=prv&&prv.p?prv.p:S.ac; return off(w,brgAB(w,from),d); };
@@ -142,7 +142,7 @@ const BDP=[
    st('MECA','PARFAIT. JE RESTE AU CASQUE POUR LA MISE EN ROUTE, JE VOUS RETIRERAI LE GROUPE ET LES CALES.'),
    st('PF','TRÈS BIEN, JE FAIS LE TOUR AVION DE MON CÔTÉ.',[],{n:'L\'OPL fait sa visite extérieure.'}),
    st('PNC','BONJOUR À TOUS LES DEUX ! JE SUIS VOTRE HÔTESSE SUR CE VOL. JE M\'INSTALLE ET JE FAIS LES VÉRIFICATIONS DE SÉCURITÉ EN CABINE.',['pnc=1'],{n:'L\'hôtesse monte à bord (vue cabine : touche 6).'}),
-   st('PM','BRIEFING ÉQUIPAGE : VOL MT 200 BD POUR BORDEAUX MÉRIGNAC, 35 MINUTES DE VOL AU NIVEAU 140. 44 PASSAGERS, PAS DE PASSAGER À MOBILITÉ RÉDUITE. TURBULENCES FAIBLES EN MONTÉE. EN CAS D\'ÉVACUATION, LE SIGNAL SERA : ÉVACUEZ, ÉVACUEZ.',[],{n:'Briefing commun : PNC et pilotes.'}),
+   st('PM','BRIEFING ÉQUIPAGE : VOL MT 200 DU POUR BORDEAUX MÉRIGNAC, 35 MINUTES DE VOL AU NIVEAU 140. 44 PASSAGERS, PAS DE PASSAGER À MOBILITÉ RÉDUITE. TURBULENCES FAIBLES EN MONTÉE. EN CAS D\'ÉVACUATION, LE SIGNAL SERA : ÉVACUEZ, ÉVACUEZ.',[],{n:'Briefing commun : PNC et pilotes.'}),
    st('PNC','BIEN NOTÉ. LA CABINE EST PRÊTE POUR L\'EMBARQUEMENT DÈS QUE VOUS ME LE DITES.'),
    st('PM','MERCI. ON SE MET EN PLACE.') ]},
  fromBZ('bz_arr',{id:'bd_arr',pre:'bdcold',mod:()=>{ S.pncAboard=true; S.mecaHere=true; }}),
@@ -188,10 +188,10 @@ const BDP=[
    st('PF',`ATIS ${BD.atis} : PISTE 23, VENT 250 POUR 8 NŒUDS, 10 KILOMÈTRES, FRAGMENTÉS 2500 PIEDS, 11 SUR 7, QNH ${BD.qnh}`),
    st('PM','CHECK'),
    st('PM','PROCHE DE VAVIX, ON PASSE AVEC BORDEAUX',[],{w:()=>dist(S.ac,fxp('VAVIX'))<14,wt:'Croisière en NAV vers VAVIX',ff:ffTo(onRoute('VAVIX',13.5),14000)}),
-   st('ATC','MT 200 BD, CONTACT BORDEAUX APPROACH 121.2, GOOD DAY'), st('PM','121.2, MT 200 BD, GOOD DAY'),
-   st('PM',`BORDEAUX APPROACH, MT 200 BD, FLIGHT LEVEL 140, INFORMATION ${BD.atis}`),
-   st('ATC','MT 200 BD, BORDEAUX APPROACH, IDENTIFIED. DESCEND FLIGHT LEVEL 100, VAVIX 1 ZULU ARRIVAL, EXPECT ILS RUNWAY 23'),
-   st('PM','DESCENDING FLIGHT LEVEL 100, VAVIX 1 ZULU, EXPECT ILS 23, MT 200 BD') ]},
+   st('ATC','MT 200 DU, CONTACT BORDEAUX APPROACH 121.2, GOOD DAY'), st('PM','121.2, MT 200 DU, GOOD DAY'),
+   st('PM',`BORDEAUX APPROACH, MT 200 DU, FLIGHT LEVEL 140, INFORMATION ${BD.atis}`),
+   st('ATC','MT 200 DU, BORDEAUX APPROACH, IDENTIFIED. DESCEND FLIGHT LEVEL 100, VAVIX 1 ZULU ARRIVAL, EXPECT ILS RUNWAY 23'),
+   st('PM','DESCENDING FLIGHT LEVEL 100, VAVIX 1 ZULU, EXPECT ILS 23, MT 200 DU') ]},
  {id:'bd_des',n:'Descente vers Bordeaux',s:'FL 100, VS, DESCENT PROCEDURE, briefing ILS 23, DESCENT C/L, autorisation 5000 ft',pre:'bddes',steps:[
    st('PF','DÉBUT DE DESCENTE',[],{n:'Au PASSENGER ADDRESS : prévient la cabine.'}),
    st('PF','FLIGHT LEVEL 100 SET',['alt=10000']), st('PM','CHECK'),
@@ -201,8 +201,8 @@ const BDP=[
    st('PF',APP_BD,['elev=160'],{n:'Briefing approche par le PF. DH 200.'}),
    st('PM','NO QUESTION'),
    st('PM','FLIGHT LEVEL ONE HUNDRED',[],{w:()=>S.ac.alt<=10600,wt:'Descente vers le FL 100',ff:()=>{ S.ac.alt=Math.min(S.ac.alt,10700); }}),
-   st('ATC','MT 200 BD, DESCEND 5000 FEET QNH 1016, CONTINUE VAVIX 1 ZULU'),
-   st('PM','DESCENDING 5000 FEET QNH 1016, MT 200 BD'),
+   st('ATC','MT 200 DU, DESCEND 5000 FEET QNH 1016, CONTINUE VAVIX 1 ZULU'),
+   st('PM','DESCENDING 5000 FEET QNH 1016, MT 200 DU'),
    st('PF','5000 FEET SET',['alt=5000']), st('PM','CHECK'),
    st('PF','DESCENT PROCEDURE'),
    st('PM','DESCENT PROCEDURE',['seatBelt=ON','lLandL=ON','lLandR=ON']), st('PM','DESCENT PROCEDURE COMPLETE'),
@@ -214,7 +214,7 @@ const BDP=[
    st('PF','APPROACH CHECK LIST'), {cl:'APP',rd:'PM'},
    st('PF','SPEED 200 SET',['spd=200']), st('PM','CHECK'),
    E2({d:10,p:()=>fxp('BD610'),alt:5000,ias:200,n:'BD610 : début de la vent arrière main gauche'}),
-   st('ATC','MT 200 BD, DESCEND 3000 FEET, CLEARED ILS RUNWAY 23'), st('PM','DESCENDING 3000 FEET, CLEARED ILS 23, MT 200 BD'),
+   st('ATC','MT 200 DU, DESCEND 3000 FEET, CLEARED ILS RUNWAY 23'), st('PM','DESCENDING 3000 FEET, CLEARED ILS 23, MT 200 DU'),
    st('PF','3000 FEET SET',['alt=3000']), st('PM','CHECK'),
    E2({d:18,p:()=>fxp('BD620'),alt:3500,n:'Vent arrière, parallèle à la piste 23'}),
    st('PF','APP MODE SET, LOC BLUE, GS BLUE',['app']), st('PM','CHECK'),
@@ -223,10 +223,10 @@ const BDP=[
    st('PF','LOC STAR'), st('PM','CHECK'),
    E2({d:4,p:()=>CL23(11.6),hdg:226,fma:{lat:'LOC',latArm:''}}), st('PF','LOC GREEN'), st('PM','CHECK'),
    E2({d:3,p:()=>CL23(11),n:'Glide actif'}), st('PF','GLIDE ALIVE, FLAPS 1'), st('PM','SPEED CHECK, FLAPS 1',['flaps=1']),
-   st('PF','SPEED 180, SET',['spd=180']), st('PM','CHECK'),
+   st('PF','SPEED 180, SET',['spd=180']), st('PM','CHECK'), st('PM','ATTERRISSAGE IMMINENT',[],{n:'Annonce aux passagers (Passenger Address).'}),
    st('PF','FLAPS 2'), st('PM','SPEED CHECK, FLAPS 2',['flaps=2']), E2({d:3,p:()=>CL23(10.4),alt:3000,ias:180}),
    st('PF','SPEED 170, SET',['spd=170']), st('PM','CHECK'),
-   st('PF','GEAR DOWN'), st('PM','SPEED CHECK, GEAR DOWN, TAXI ON',['gear=DOWN','lTaxi=ON']),
+   st('PF','GEAR DOWN'), st('PM','SPEED CHECK, GEAR DOWN',['gear=DOWN']), st('PM','TAXI ON',['lTaxi=ON']),
    st('PF','FLAPS 3'), st('PM','SPEED CHECK, FLAPS 3',['flaps=3']), E2({d:3,p:()=>CL23(9.8),ias:165}),
    st('PF','SPEED 160 SET',['spd=160']), st('PM','CHECK'),
    E2({d:2,p:()=>CL23(9.5),fma:{vert:'GS*',vertArm2:''}}), st('PF','GLIDE SLOPE STAR'), st('PM','CHECK'),
@@ -235,10 +235,10 @@ const BDP=[
    st('PF','FLAPS FULL'), st('PM','SPEED CHECK, FLAPS FULL',['flaps=FULL']), E2({d:4,p:()=>CL23(4.1),alt:()=>GPd(4.1),ias:142}),
    st('PF','SPEED 140 SET',['spd=140']), st('PM','CHECK'),
    st('PF','LANDING CHECK LIST'), {cl:'LDG',rd:'PM'},
-   st('PM','BORDEAUX TOWER, MT 200 BD, ESTABLISHED ILS 23'),
-   st('ATC','MT 200 BD, BORDEAUX TOWER, WIND 250 DEGREES 8 KNOTS, RUNWAY 23, CLEARED TO LAND'), st('PM','CLEARED TO LAND RUNWAY 23, MT 200 BD'),
+   st('PM','BORDEAUX TOWER, MT 200 DU, ESTABLISHED ILS 23'),
+   st('ATC','MT 200 DU, BORDEAUX TOWER, WIND 250 DEGREES 8 KNOTS, RUNWAY 23, CLEARED TO LAND'), st('PM','CLEARED TO LAND RUNWAY 23, MT 200 DU'),
    E2({d:6,p:()=>CL23(3.15),alt:()=>GPd(3.15)}),
-   st('PM','1000 FT STABILIZED, ATTERRISSAGE IMMINENT'),
+   st('PM','1000 FT STABILIZED'),
    st('PNC','PERSONNEL NAVIGANT, ASSIS POUR L\'ATTERRISSAGE',[],{n:'L\'hôtesse s\'assoit sur son strapontin.'}),
    E2({d:4,p:()=>CL23(2.5),alt:()=>GPd(2.5)}), st('PM','RUNWAY IN SIGHT'), st('PF','CHECK'),
    E2({d:5,p:()=>CL23(1.57),alt:()=>GPd(1.57)}), st('AVION','FIVE HUNDRED'), st('PF','CLEAR TO LAND'), st('PM','CHECK'),
@@ -249,12 +249,12 @@ const BDP=[
    E2({d:2,p:()=>CL23(0.16),alt:()=>GPd(0.16)-20,pitch:3}), st('AVION','RETARD'), st('PF',null,['thr=0'],{n:'Manettes sur IDLE.'}),
    st('AVION','FORTY'), st('AVION','THIRTY'), st('AVION','TWENTY'), st('AVION','TEN'),
    E2({d:2,p:()=>CL23(-0.25),alt:()=>BDRWY.elev,vs:0,gnd:1,pitch:4,n:'Toucher des roues'}),
-   st('PF',null,['rev=1'],{n:'Arme les reverses (bouton dans la carte).'}), st('PM','REV GREEN'),
+   st('PF',null,['rev=1'],{n:'Arme les reverses (bouton dans la carte).'}), st('PM','REV GREEN'), st('PM','DECEL',[],{n:'Le PM annonce la décélération (ou « NO DECEL »).'}),
    E2({d:8,p:()=>BD.exitRw,ias:20,pitch:0}), st('PM','SIXTY'), st('PF',null,['rev=0'],{n:'Désarme les reverses.'}),
    st('PF','YOU HAVE CONTROLS, I HAVE COMMUNICATIONS'), st('PM','I HAVE CONTROLS, YOU HAVE COMMUNICATIONS') ]},
  (()=>{ const P=Object.assign({},phOf('park'),{id:'bd_park',n:'Dégagement, roulage au poste et arrêt des moteurs',s:'Dégagement à gauche, AFTER LANDING, roulage au poste (vitesse réglable), arrêt moteurs, PARKING C/L',pre:'bdlanded',mod:()=>{ S.scripted=false; S.ac.v=Math.max(S.ac.v,6*KT); },steps:phOf('park').steps.map(cloneSt)}), s=P.steps;
-   s.unshift(st('ATC','MT 200 BD, VACATE LEFT, CONTACT GROUND 121.9'), st('PF','VACATING LEFT, GROUND 121.9, MT 200 BD'),
-     st('PF','BORDEAUX GROUND, MT 200 BD, RUNWAY 23 VACATED'), st('ATC','MT 200 BD, TAXI TO STAND VIA THE PARALLEL TAXIWAY'), st('PF','TAXI TO STAND, MT 200 BD'));
+   s.unshift(st('ATC','MT 200 DU, VACATE LEFT, CONTACT GROUND 121.9'), st('PF','VACATING LEFT, GROUND 121.9, MT 200 DU'),
+     st('PF','BORDEAUX GROUND, MT 200 DU, RUNWAY 23 VACATED'), st('ATC','MT 200 DU, TAXI TO STAND VIA THE PARALLEL TAXIWAY'), st('PF','TAXI TO STAND, MT 200 DU'));
    const i=s.findIndex(x=>typeof x.s=='function'&&/BLOCK/.test(x.s()));
    if(i>=0) s.splice(i,0, st('PM',null,['taxi=stand'],{n:'Le CDB roule jusqu\'au poste : choisissez la vitesse dans le bandeau ROULAGE.'}),
      st('PM','LE PLACEUR EST LÀ, ON S\'ARRÊTE',[],{w:()=>!S.tx,wt:'Roulage jusqu\'au poste',ff:taxiEnd}));

@@ -1,3 +1,5 @@
+// chrono : celui du côté qui a le couplage (← CDB / OPL →) s'affiche sur l'EFIS (ND), à la place de l'heure UTC
+window.cplChrono=function(){ const f=S.fcp||{}; const ch=S[f.cpl=='L'?'chrono':'chronoR']; if(!ch||!ch.shown) return null; const t=Math.floor(ch.t); return {txt:String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),run:ch.run}; };
 // ===== Écrans : PFD, ND, EICAS =====
 const CG='#3dff7a', CC='#36d7ff', CA='#ffb000', CR='#ff3b3b', CW='#ffffff', CM='#ff5cf0', FONT='"B612 Mono",monospace';
 const pfd=$('#pfd').getContext('2d'), nd=$('#nd').getContext('2d');
@@ -57,12 +59,19 @@ function drawPFD(){
   for(let v=Math.floor((ias-50)/10)*10; v<ias+50; v+=10){ if(v<30) continue; Ln(c,sx+sw2-10,yS(v),sx+sw2,yS(v),CW,2); if(v%20==0) T(c,sx+sw2-14,yS(v),String(v),CW,15,'right'); }
   if(!a.gnd){ c.fillStyle=CA; c.fillRect(sx+sw2-5,yS(a.vls),5,yS(30)-yS(a.vls)); c.fillStyle=CR; c.fillRect(sx+sw2-5,yS(a.vls/1.23*1.03),5,yS(30)-yS(a.vls/1.23*1.03)); }
   c.fillStyle=CR; for(let y=yS(a.vmax);y>top-10;y-=10) c.fillRect(sx+sw2-5,y-8,5,6);
-  const bug=(v,t,col)=>{ if(!v) return; const y=yS(v); Ln(c,sx+sw2-12,y,sx+sw2,y,col,2.5); T(c,sx+sw2+8,y,t,col,13); };
-  if(a.gnd){ bug(S.spd.v1,'1',CC); bug(S.spd.vr,'R',CC); bug(S.spd.v2,'2',CC); }
-  else { if(S.spd.v2 && a.alt<RWY.elev+3000) bug(S.spd.v2,'2',CC);
-    if(S.spd.v2 && sw('flaps')!='0'){ if(sw('flaps')!='1') bug(S.spd.v2+15,'F',CW); bug(S.spd.v2+35,'S',CW); } }
+  // VFE next : double barre horizontale ambre à la vitesse max du cran de volets suivant
+  { const FL=['0','1','2','3','FULL'], VFE={1:230,2:220,3:185,4:170}, i=FL.indexOf(sw('flaps')); if(!a.gnd&&i>=0&&i<4){ const y=yS(VFE[i+1]); Ln(c,sx+sw2-16,y-3,sx+sw2,y-3,CA,2.5); Ln(c,sx+sw2-16,y+3,sx+sw2,y+3,CA,2.5); } }
   if(['IAS','CLB','DES'].includes(f.vert)&&!f.mach){ const y=clamp(yS(f.spd),top+2,bot-2); c.fillStyle=CC; c.beginPath(); c.moveTo(sx+sw2,y); c.lineTo(sx+sw2+10,y-7); c.lineTo(sx+sw2+10,y+7); c.fill(); }
   c.restore();
+  // repères de vitesse (dessinés hors du ruban pour que les lettres restent visibles) :
+  // V1 « 1 », VR en losange, V2 « 2 » (cyan) ; F et S (blanc) pour les volets
+  const inT=y=>y>top+4&&y<bot-4;
+  const bug=(v,t,col)=>{ if(!v) return; const y=yS(v); if(!inT(y)) return; Ln(c,sx+sw2-12,y,sx+sw2+6,y,col,2.5); c.fillStyle='#000'; c.fillRect(sx+sw2+8,y-9,15,18); T(c,sx+sw2+15,y+1,t,col,15); };
+  const vrB=v=>{ if(!v) return; const y=yS(v); if(!inT(y)) return; Ln(c,sx+sw2-12,y,sx+sw2+4,y,CC,2.5); c.strokeStyle=CC; c.lineWidth=2; c.fillStyle='#000'; c.beginPath(); c.moveTo(sx+sw2+6,y); c.lineTo(sx+sw2+14,y-8); c.lineTo(sx+sw2+22,y); c.lineTo(sx+sw2+14,y+8); c.closePath(); c.fill(); c.stroke(); };
+  const fl=sw('flaps');
+  if(a.gnd||a.alt<RWY.elev+400){ bug(S.spd.v1,'1',CC); vrB(S.spd.vr); bug(S.spd.v2,'2',CC); }
+  else if(S.spd.v2&&a.alt<RWY.elev+3000) bug(S.spd.v2,'2',CC);
+  if(!a.gnd&&S.spd.v2){ if(fl!='0'){ if(fl!='1') bug(S.spd.v2+15,'F',CW); bug(S.spd.v2+35,'S',CW); } else if(a.alt<RWY.elev+10000&&a.vs<300&&a.alt>RWY.elev+3000) bug(S.spd.v2+35,'F',CW); }
   if(Math.abs(a.iasRate)>.2){ const ty=clamp(cy-a.iasRate*10*spx,top,bot); Ln(c,sx+sw2+3,cy,sx+sw2+3,ty,'#ffe600',3); }
   Ln(c,sx-6,cy,sx+sw2,cy,'#ffe600',3); c.fillStyle='#ffe600'; c.beginPath(); c.moveTo(sx+sw2+1,cy); c.lineTo(sx+sw2+12,cy-6); c.lineTo(sx+sw2+12,cy+6); c.fill();
   T(c,sx+sw2/2,top-10,['IAS','CLB','DES'].includes(f.vert)?(f.mach?'M.'+(f.machV||74):String(f.spd)):'',CC,15);
@@ -75,7 +84,7 @@ function drawPFD(){
   if(S.dcp.minOn){ const m=S.dcp.dh?RWY.elev+S.dcp.dh:S.dcp.mda; Ln(c,ax,yA(m),ax+aw,yA(m),CA,2); }
   { const y=clamp(yA(f.alt),top+3,bot-3); c.fillStyle=CC; c.fillRect(ax,y-4,9,8); }
   c.restore();
-  T(c,ax+aw/2,top-10,String(f.alt),CC,15);
+  T(c,ax+aw/2,top-10,S.dcp.std&&f.alt>=5000?'FL'+pad(Math.round(f.alt/100),3):String(f.alt),CC,15);
   c.fillStyle='#000'; c.strokeStyle='#ffe600'; c.lineWidth=2; c.fillRect(ax-8,cy-15,aw+8,30); c.strokeRect(ax-8,cy-15,aw+8,30); T(c,ax+aw-4,cy+1,String(Math.round(a.alt)),CG,18,'right');
   Ln(c,cx+112,cy,ax-8,cy,'#ffe600',2);
   T(c,ax+aw/2,bot+16,S.dcp.std?'STD':String(S.dcp.qnh),CC,15); if(!S.dcp.std) T(c,ax+aw/2,bot+33,'QNH',CC,13);
@@ -117,15 +126,30 @@ function drawPFD(){
 function drawND(){
   const c=nd, a=S.ac, d=S.dcp, mode=d.nd; c.fillStyle='#000'; c.fillRect(0,0,520,520); if(!P.dc) return;
   const names=['VOR MAP','ROSE HSI','FMS MAP','FMS PLAN'];
-  T(c,12,16,sw('rdMode')=='OFF'?'RADAR OFF':'WX  G'+(S.gain>=0?'+':'')+S.gain+'  T'+(S.tilt>=0?'+':'')+S.tilt.toFixed(1)+(pb('gcs')?'  GCS ON':''),CG,13,'left');
-  T(c,12,34,'UTC '+utcStr()+'  TAS '+Math.round(a.tas||0)+'  GS '+Math.round(a.gs||0),CW,13,'left');
-  T(c,508,16,names[mode],CG,13,'right');
+  // en-tête comme sur le simulateur : WX / TERRAIN ON, gain, tilt (pas de 0,5), GCS ; UTC, TAS, GS (étiquettes bleues)
+  const rdOn=sw('rdMode')=='WX'||sw('rdMode')=='MAP';
+  T(c,12,16,d.terr?'TERRAIN ON':sw('rdMode')=='OFF'?'RADAR OFF':sw('rdMode')=='TEST'?'TEST':sw('rdMode'),CW,13,'left');
+  if(rdOn&&!d.terr){ T(c,150,14,'G'+(S.gain>=0?'+':'')+S.gain,CW,13,'center'); T(c,240,16,'T'+(S.tilt>=0?'+':'')+S.tilt.toFixed(1),CW,13,'center'); if(pb('gcs')) T(c,330,16,'GCS  ON',CW,13,'center'); }
+  { let x=12; const kv=(k,v)=>{ T(c,x,36,k,CC,13,'left'); x+=k.length*8.2+4; T(c,x,36,v,CW,13,'left'); x+=v.length*8.2+16; };
+    const cc=window.cplChrono&&cplChrono(); kv(cc?'CHR':'UTC',cc?cc.txt:utcStr()); kv('TAS',String(Math.round(a.tas||0))); kv('GS',String(Math.round(a.gs||0))); }
   const fjr=(window.VOR1&&VOR1.p)||{x:0,y:0}, vorN=(window.VOR1&&VOR1.n)||'FJR', ng=(window.NDB&&NDB.F.NG)?NDB.F.NG.p:{x:0,y:0};
   const dist=p=>Math.hypot(p.x-a.x,p.y-a.y), brg=p=>wrap360(Math.atan2(p.x-a.x,p.y-a.y)/D2R);
   let ox=260, oy=mode==1?270:335, R=mode==1?175:250, up=a.hdg, plan=mode==3;
   let ctr = plan ? ((ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi]&&!ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi].disc&&ROUTE[S.fms.ctr!=null?S.fms.ctr:S.fms.wi])||ROUTE.find(l=>!l.disc)||{p:{x:a.x,y:a.y}}).p : {x:a.x,y:a.y};
   if(plan){ ox=260; oy=270; R=200; up=0; }
   const sc=R/d.range;
+  // TERRAIN : grille de cases (vert clair/foncé selon le relief, jaune puis rouge quand le relief se rapproche de l'avion, bleu = mer)
+  if(d.terr&&!plan&&window.W3D&&W3D.elev){ const now=performance.now(); if(!drawND.tc||now-drawND.tt>900||drawND.tk!==mode+'|'+d.range){ drawND.tt=now; drawND.tk=mode+'|'+d.range;
+      const cv=drawND.tc||(drawND.tc=document.createElement('canvas')); cv.width=520; cv.height=520; const g=cv.getContext('2d'), cs=9, cells=[], r=up*D2R; let emx=-1e9, emn=1e9;
+      for(let py=44;py<456;py+=cs) for(let px=0;px<520;px+=cs){ const qx=px+cs/2-ox, qy=py+cs/2-oy; if(Math.hypot(qx,qy)>R) continue; const X=qx/sc, Y=-qy/sc;
+        const wx=ctr.x+X*Math.cos(r)+Y*Math.sin(r), wy=ctr.y-X*Math.sin(r)+Y*Math.cos(r), ll=xyToLL({x:wx,y:wy}), e=W3D.elev(ll.lat,ll.lon)*3.281; cells.push([px,py,e]); if(e>0){ emx=Math.max(emx,e); emn=Math.min(emn,e); } }
+      const A=a.alt||0, lvl=e=>e<=0?'sea':e>A-500?'R':e>A-2000?'Y':(e>=emn+(emx-emn)*.55?'G':e>=emn+(emx-emn)*.18?'g':'');
+      const COL={sea:'#1d45e0',R:'#ff2b2b',Y:'#ffd21a',G:'#3fd94a',g:'#1f8f2a'}; let worst='';
+      for(const [px,py,e] of cells){ const k=lvl(e); if(!k) continue; if(k=='R'||(k=='Y'&&worst!='R')) worst=k; g.fillStyle=COL[k]; g.fillRect(px+1,py+1,cs-2,cs-2); }
+      drawND.tinfo={mx:emx,mn:emn,worst}; }
+    c.save(); c.globalAlpha=.9; c.drawImage(drawND.tc,0,0); c.restore();
+    const ti=drawND.tinfo||{}; if(ti.mx>0){ const cl=ti.worst=='R'?CR:ti.worst=='Y'?'#ffd21a':CG; T(c,410,54,'TERR',CC,13,'center'); c.strokeStyle=CW; c.lineWidth=1.5; c.strokeRect(388,62,44,38); Ln(c,388,81,432,81,CW,1);
+      T(c,410,72,pad(Math.round(ti.mx/100),3),cl,13,'center'); T(c,410,91,pad(Math.max(0,Math.round(ti.mn/100)),3),cl,13,'center'); } }
   const P2=p=>{ const dx=p.x-ctr.x, dy=p.y-ctr.y, r=up*D2R; return [ox+(dx*Math.cos(r)-dy*Math.sin(r))*sc, oy-(dx*Math.sin(r)+dy*Math.cos(r))*sc]; };
   c.save(); c.beginPath(); c.rect(0,44,520,410); c.clip();
   // rose / arc
@@ -135,6 +159,9 @@ function drawND(){
   for(let g=0; g<360; g+=5){ const ang=(g-up-90)*D2R; if(!plan && mode!=1 && Math.abs(angDiff(g,up))>50) continue; const l=g%10==0?12:6;
     Ln(c,ox+R*Math.cos(ang),oy+R*Math.sin(ang),ox+(R-l)*Math.cos(ang),oy+(R-l)*Math.sin(ang),CW,1.5);
     if(g%30==0){ const s=g==0?'N':g==90?'E':g==180?'S':g==270?'W':String(g/10); T(c,ox+(R-26)*Math.cos(ang),oy+(R-26)*Math.sin(ang),s,CW,15); } }
+  // radar météo : petit trait orangé qui balaie l'arc pour montrer le balayage de l'antenne
+  if(rdOn&&!d.terr&&!plan&&mode!=1&&P.ac!==false){ const t=performance.now()/1000, ph=(t%4.4)/4.4, sw2=ph<.5?ph*2:2-ph*2, ang=(-90-60+120*sw2)*D2R;
+    Ln(c,ox+(R+2)*Math.cos(ang),oy+(R+2)*Math.sin(ang),ox+(R-11)*Math.cos(ang),oy+(R-11)*Math.sin(ang),'#d98a2b',2.5); }
   T(c,ox-R*.5-14,oy,String(d.range/2),CW,13);
   // piste et stations
   const t1=P2(RWY.thr), t2=P2(DER); Ln(c,t1[0],t1[1],t2[0],t2[1],CW,4);
@@ -180,14 +207,19 @@ function drawND(){
   if(mode==0||mode==1){ const r=wrap360(brg(fjr)+180);
     T(c,12,62,'VOR1',CG,13,'left'); T(c,12,80,vorN+' '+pad(r),CG,13,'left'); T(c,12,98,dist(fjr).toFixed(1)+' NM',CG,13,'left');
     T(c,508,62,'VOR2',CM,13,'right'); T(c,508,80,vorN+' '+pad(r),CM,13,'right'); T(c,508,98,dist(fjr).toFixed(1)+' NM',CM,13,'right'); }
-  if(mode>=2){ const g=navGuide(); if(g){ T(c,508,62,g.w.n+'  '+pad(g.trk),CW,13,'right'); T(c,508,80,g.d.toFixed(1)+' NM',CW,13,'right'); }
-    T(c,508,430,'RNP 1.00  ANP 0.05',CG,12,'right'); }
-  if(d.tcas) T(c,12,400,'TCAS · pas de trafic',CC,12,'left'); if(d.terr) T(c,12,418,'TERR',CA,12,'left');
-  if(S.chrono.shown){ const t=Math.floor(S.chrono.t); T(c,12,436,Math.floor(t/60)+"'"+pad(t%60,2)+'"',CW,14,'left'); }
+  if(mode>=2){ const g=navGuide(); if(g){ T(c,470,62,g.w.n,CW,13,'right'); T(c,508,62,pad(g.trk),CG,13,'right'); T(c,508,80,g.d.toFixed(1)+' NM',CG,13,'right');
+      if(a.gs>30){ const ts=new Date(S.utc0+(S.simT+g.d/a.gs*3600)*1000).toISOString().slice(11,16); T(c,508,98,ts,CG,13,'right'); } }
+    T(c,430,412,'RNP',CC,12,'center'); T(c,490,412,'ANP',CC,12,'center'); T(c,430,430,'1.00',CW,12,'center'); T(c,490,430,'0.10',CW,12,'center'); }
+  // vent (direction/force) avec flèche, sous le bloc de navigation gauche
+  if(!a.gnd||a.gs>5){ const w=a.alt>8000?{d:270,s:Math.round(18+Math.min(20,(a.alt-8000)/1000))}:(window.VD&&VDP[VD.ph]&&/des|app|ils|land|park|deb/.test(VDP[VD.ph].id)?{d:250,s:8}:{d:300,s:10});
+    T(c,12,120,pad(w.d)+'/'+w.s,CC,14,'left'); const an=(w.d+180-up-90)*D2R, cx=34, cy=144; c.strokeStyle=CC; c.lineWidth=2.5; c.beginPath(); c.moveTo(cx-14*Math.cos(an),cy-14*Math.sin(an)); c.lineTo(cx+14*Math.cos(an),cy+14*Math.sin(an)); c.stroke();
+    c.beginPath(); c.moveTo(cx+14*Math.cos(an),cy+14*Math.sin(an)); c.lineTo(cx+14*Math.cos(an)-7*Math.cos(an-.5),cy+14*Math.sin(an)-7*Math.sin(an-.5)); c.moveTo(cx+14*Math.cos(an),cy+14*Math.sin(an)); c.lineTo(cx+14*Math.cos(an)-7*Math.cos(an+.5),cy+14*Math.sin(an)-7*Math.sin(an+.5)); c.stroke(); }
+  if(d.tcas) T(c,12,400,'TCAS · pas de trafic',CC,12,'left');
   // fréquences
   const r=S.rtu; c.fillStyle='#000'; c.fillRect(0,456,520,64); c.strokeStyle=CW; c.lineWidth=1.5; Ln(c,6,458,514,458,CW,1.5); Ln(c,260,458,260,518,CW,1.5);
   const row=(x,y,a1,l,a2)=>{ T(c,x,y,a1,CG,12,'left'); T(c,x+72,y,l,CW,11,'left'); T(c,x+118,y,a2,CW,12,'left'); };
   row(10,474,r.com[0],'COM1',r.com[1]); row(10,492,r.nav[0],'NAV1',r.nav[1]); row(10,510,r.adf[0],'ADF1',r.adf[1]);
+  { const yy={COM:474,NAV:492,ADF:510}[r.sel]; if(yy){ c.strokeStyle=CW; c.lineWidth=1.5; c.strokeRect(124,yy-9,76,18); } }
   row(270,474,'125.505','COM2','131.425'); row(270,492,'114.45','NAV2','115.80'); row(270,510,'354.0','ADF2','412.0');
 }
 
@@ -250,16 +282,18 @@ function drawEICAS(){
 function drawECL(){
   const c=S.ecl; let s=''; const R=440, lead=(x1,x2,y,col)=>sl(x1,y-3,x2,y-3,col,1.2,'1 4');
   if(c.mode=='off') return sv(225,375,'C/L : appuyer sur C/L (pupitre)','#555',12,'middle');
-  if(c.mode=='menu'){ s+=sv(12,308,'NORMAL CHECKLISTS',CW,13,'start',700);
-    const st=clamp(c.sel-3,0,CL.length-7);
-    CL.slice(st,st+7).forEach((l,k)=>{ const i=st+k, yy=328+k*17; if(i==c.sel) s+=sr(8,yy-13,R-4,17,CW); s+=sv(14,yy,l.n,c.done[l.id]?CG:CW,12)+(c.done[l.id]?sv(R-6,yy,'COMPLETE',CG,12,'end'):''); });
+  // menu comme sur le simulateur : en tête la liste précédente soulignée, puis les listes suivantes, la sélection encadrée
+  if(c.mode=='menu'){ const hd=c.sel>0?CL[c.sel-1].n.replace(/ \(.*\)$/,''):'NORMAL CHECKLISTS';
+    s+=sv(40,311,hd,CW,14,'start',700)+sl(8,318,R+2,318,CW,2);
+    CL.slice(c.sel,c.sel+8).forEach((l,k)=>{ const yy=337+k*16; if(k==0) s+=sr(6,yy-13,R-2,18,CW,'none',2);
+      s+=sv(40,yy+1,l.n.replace(/ \(.*\)$/,''),CW,13.5,'start',700); });
     return s; }
-  const L=c.list, n=L.it.length; s+=sv(12,308,L.n,CW,13,'start',700);
+  const L=c.list, n=L.it.length; s+=sv(40,311,L.n.replace(/ \(.*\)$/,''),CW,14,'start',700)+sl(8,318,R+2,318,CW,2);
   const st=clamp(c.idx-3,0,Math.max(0,n-7));
-  L.it.slice(st,st+7).forEach((it,k)=>{ const i=st+k, yy=328+k*16.5, ss=c.st[i];
+  L.it.slice(st,st+7).forEach((it,k)=>{ const i=st+k, yy=335+k*16, ss=c.st[i];
     const col = ss=='ok'?CG: ss=='skip'?CA : ss=='bad'?(blink()?CA:'#5a4000') : CW;
-    if(i==c.idx) s+=sr(8,yy-12.5,R-4,16,CW);
-    const rs=it[1].replace(/ ?xxx ?/g,'---'); s+=sv(14,yy,it[0],col,12)+sv(R-6,yy,rs,col,12,'end')+lead(14+it[0].length*7.3+4,R-6-rs.length*7.3-4,yy,col=='#5a4000'?col:'#bbb'); });
+    if(i==c.idx) s+=sr(6,yy-13,R-2,17,CW,'none',2);
+    const rs=it[1].replace(/ ?xxx ?/g,'---'); s+=sv(14,yy,it[0],col,12.5,'start',700)+sv(R-6,yy,rs,col,12.5,'end',700); });
   if(c.idx>=n){ const ok=c.st.every(x=>x=='ok'); s+=sv(R-6,450,ok?'C/L COMPLETE':'C/L INCOMPLETE',ok?CW:CA,13,'end'); }
   else s+=sv(R-6,450,(c.idx+1)+'/'+n,'#888',11,'end');
   return s;
@@ -287,7 +321,7 @@ function pageSVG(p){
     const sx=870, sy0=92, sy1=182, sp=v=>sy1-(clamp(v,-2,10)+2)/12*(sy1-sy0), bad=S.fms.trim!=null&&!trimOk()&&S.ac.gnd;
     s+=sv(sx-4,78,'STAB',CW,12,'middle')+sl(sx,sy0,sx,sy1,CW,2)+sl(sx,sy0,sx+6,sy0,CW,2)+sl(sx,sy1,sx+6,sy1,CW,2)+sv(sx-8,sy0+4,'NU',CW,10,'end')+sv(sx-8,sy1+4,'ND',CW,10,'end');
     if(S.fms.trim!=null){ const g0=sp(S.fms.trim+.6), g1=sp(S.fms.trim-.6); s+=sr(sx-3,g0,6,g1-g0,'none','#1f7a3a'); }
-    { const yy=sp(S.stab); s+=`<path d="M ${sx+3} ${yy} l 8 -10 h 16 v 20 h -16 z" stroke="${bad?CA:CG}" fill="#000" stroke-width="1.8"/>`+sv(sx+19,yy+5,Math.abs(S.stab).toFixed(0),bad?CA:CG,12,'middle'); }
+    { const yy=sp(S.stab); s+=`<path d="M ${sx+3} ${yy} l 8 -10 h 16 v 20 h -16 z" stroke="${bad?CA:CG}" fill="#000" stroke-width="1.8"/>`+sv(sx+19,yy+5,String(Math.abs(Math.round(S.stab))),bad?CA:CG,12,'middle'); }
     // trim d'ailerons (symbole) et volets
     s+=sv(735,218,'XX',CA,10,'middle')+`<rect x="748" y="210" width="44" height="12" rx="6" stroke="${CW}" fill="none" stroke-width="1.5"/>`+sv(805,218,'XX',CA,10,'middle');
     { const fd=S.flapPos, t=fd*D2R*1.4, x0=800, y0=238, fx=x0+44, ok=Math.abs(S.flapPos-FLAPDEG[sw('flaps')])<.5;
@@ -400,7 +434,7 @@ function pageSVG(p){
     s+=`<path d="M 600 290 l 72 -30 l 72 30 v 6 h -144 z" stroke="${CW}" fill="none" stroke-width="2"/>`;
     s+=sv(672,318,'RUDDER',CW,12,'middle')+`<path d="M 650 330 v -6 h 44 v 6" stroke="${CW}" fill="none" stroke-width="2"/>`+(()=>{ const rd=(S.rud||0)+(S.pedal||0)*30, dx=clamp(rd,-30,30)*1.2; return `<path d="M ${660+dx} 338 l 12 -10 l 12 10 v 16 h -24 z" stroke="${CG}" fill="#000" stroke-width="2"/>`+sv(672+dx,350,String(Math.round(Math.abs(rd))),CG,12,'middle'); })();
     const sx=640, y0=372, y1=420, spv=v=>y1-(clamp(v,-2,10)+2)/12*(y1-y0);
-    s+=sv(672,366,'STAB',CW,11,'middle')+sl(sx,y0,sx,y1,CW,2)+sv(sx-6,y0+4,'NU',CW,9,'end')+sv(sx-6,y1+4,'ND',CW,9,'end')+`<path d="M ${sx+2} ${spv(S.stab)} l 6 -8 h 16 v 16 h -16 z" stroke="${CG}" fill="#000" stroke-width="1.8"/>`+sv(sx+16,spv(S.stab)+4,Math.abs(S.stab).toFixed(0),CG,11,'middle');
+    s+=sv(672,366,'STAB',CW,11,'middle')+sl(sx,y0,sx,y1,CW,2)+sv(sx-6,y0+4,'NU',CW,9,'end')+sv(sx-6,y1+4,'ND',CW,9,'end')+`<path d="M ${sx+2} ${spv(S.stab)} l 6 -8 h 16 v 16 h -16 z" stroke="${CG}" fill="#000" stroke-width="1.8"/>`+sv(sx+16,spv(S.stab)+4,String(Math.abs(Math.round(S.stab))),CG,11,'middle');
     { const cx=800, cy=372, rr=24, P2=t=>[cx+rr*Math.cos(t*D2R), cy-rr*Math.sin(t*D2R)], p0=P2(-140), p1=P2(-40), q=P2(-90+clamp(S.rud,-10,10)*5);
       s+=sv(800,346,'RUDDER',CW,11,'middle')+sv(772,360,'NL',CW,10,'middle')+sv(828,360,'NR',CW,10,'middle')+`<path d="M ${p0[0]} ${p0[1]} A ${rr} ${rr} 0 0 0 ${p1[0]} ${p1[1]}" stroke="${CW}" fill="none" stroke-width="2"/>`+sl(cx,cy,q[0],q[1],CG,2.4); }
   }

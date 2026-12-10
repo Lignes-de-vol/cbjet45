@@ -244,7 +244,7 @@ function renderNet(){
      <button class="ibtn ${NET.micOn?'pri':''}" id="nMic">${NET.micOn?'🎙 Micro activé · cliquer pour couper':(NET.stream?'🔇 Micro coupé · cliquer pour activer':'🎙 Activer le micro')}</button> <span class="note">Raccourci : Ctrl+Maj+M · micro du binôme : ${NET.peerMic?'activé':'coupé'}</span>
      <button class="ibtn warn" id="nLeave">Quitter la session</button></div>`;
   B.innerHTML=st+(con?'':`<div class="card" style="border-top-color:#c026a8"><h3>1. Votre rôle</h3>
-     <div class="seg2" id="nRole"><button data-v="PF" class="${mineRole=='PF'?'on':''}">PF · place droite</button><button data-v="PM" class="${mineRole=='PM'?'on':''}">PM · place gauche</button></div>
+     <div class="seg2" id="nRole"><button data-v="PM" class="${mineRole=='PM'?'on':''}">PM · place gauche</button><button data-v="PF" class="${mineRole=='PF'?'on':''}">PF · place droite</button></div>
      <p class="note" style="font-size:14px">Si votre binôme a déjà pris ce rôle, l'appli vous donne l'autre automatiquement.</p></div>
    <div class="lgrid"><div class="card"><h3>2a. Créer une session</h3><p>Vous êtes l'hôte : la simulation tourne chez vous. Un code à 6 caractères s'affiche.</p><button class="ibtn pri" id="nCreate">Créer une session</button>${NET.host?' <button class="ibtn" id="nLeave2">Annuler</button>':''}</div>
    <div class="card"><h3>2b. Rejoindre</h3><p>Entrez le code reçu de votre binôme.</p><input id="nCode" maxlength="7" placeholder="ABC123" style="font:800 22px Manrope;letter-spacing:.15em;width:170px;text-transform:uppercase;padding:6px 10px;border:1px solid var(--line);border-radius:9px"> <button class="ibtn pri" id="nJoin">Rejoindre</button></div></div>`)+

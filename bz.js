@@ -191,7 +191,7 @@ const BZP=[
    st('PM','ON PEUT FAIRE EMBARQUER LES PASSAGERS',['board=1'],{n:'L\'agent de piste lance l\'embarquement (suivez le compteur PAX).'}),
    st('PNC','CABINE : EMBARQUEMENT EN COURS',[],{w:()=>S.pax>=20,wt:'Embarquement des passagers',ff:()=>{ S.pax=BZ.pax; S.boarding=0; }}),
    st('AGENT',`VOICI LE LOAD SHEET DU MT 110 BA : ${BZ.pax} PASSAGERS, ZÉRO FUEL ${BZ.zfw}, DÉCOLLAGE 20100`,[],{n:'Arrivée du load sheet (voir le dossier du vol).'}),
-   st('PM',`LOAD SHEET : ZFW ${BZ.zfw}, TOW 20100, MTOW 22600, ${BZ.pax} PAX, TRIM ${trimFromMac(BZ.mac).toFixed(1)}`,[],{n:'Le CDB annonce ZFW, TOW, MTOW, PAX et TRIM.'}),
+   st('PM',`LOAD SHEET : ZFW ${BZ.zfw}, TOW 20100, MTOW 22600, ${BZ.pax} PAX, TRIM ${trimFromMac(BZ.mac)}`,[],{n:'Le CDB annonce ZFW, TOW, MTOW, PAX et TRIM.'}),
    st('PF',null,['fmsZfw','trimTo'],{n:'L\'OPL entre la ZFW dans le FMS (PERF INIT) et sélectionne V1, VR, V2 (TAKEOFF REF) ; trim affiché.'}),
    st('PF',()=>'V1 '+S.fms.v1+', VR '+S.fms.vr+', V2 '+S.fms.v2+', SET'),
    st('PM','CHECK',[],{n:'Le CDB complète le carton (seconde partie).'}),
@@ -199,18 +199,18 @@ const BZP=[
    st('PM','PAX CHECKED, VOUS POUVEZ FERMER LES PORTES',['door=0'],{n:'Le CDB vérifie le nombre de PAX et autorise la fermeture des portes (message PASSENGER DOOR effacé).'}),
    st('PF','MESDAMES ET MESSIEURS, BONSOIR ET BIENVENUE À BORD DE CE VOL MT 110 BA. NOUS ALLONS FAIRE UN VOL LOCAL AU DÉPART ET À DESTINATION DE BIARRITZ, D\'ENVIRON 45 MINUTES, AU NIVEAU 140. MERCI D\'ATTACHER VOS CEINTURES. BON VOL.',[],{n:'Annonce commerciale par le PF (PASSENGER ADDRESS).'}),
    st('PM','TU PEUX DEMANDER LA MISE EN ROUTE'),
-   st('PF',`BIARRITZ SOL, BONSOIR, MT 110 BA AU PARKING, INFORMATION ${BZ.atis}, VOL LOCAL, DEMANDONS LA MISE EN ROUTE`,[],{n:'Biarritz Ground 121.950 (phraséologie d\'exemple).'}),
-   st('ATC',`MT 110 BA, BONSOIR, MISE EN ROUTE APPROUVÉE. AUTORISÉ VOL LOCAL, DÉPART VAVIX 3 WHISKY, PISTE 27, MONTÉE INITIALE NIVEAU 70, TRANSPONDEUR ${BZ.xpdr}`),
-   st('PF',`MISE EN ROUTE APPROUVÉE, VAVIX 3 WHISKY PISTE 27, NIVEAU 70, TRANSPONDEUR ${BZ.xpdr}, MT 110 BA`,[`xcode=${BZ.xpdr}`],{n:'Collationnement et affichage du code transpondeur (RTU, page ATC).'}),
-   st('ATC','COLLATIONNEMENT CORRECT') ]},
+   st('PF',`BIARRITZ GROUND, GOOD EVENING, MT 110 BA AT THE STAND, INFORMATION ${BZ.atis}, LOCAL FLIGHT, REQUEST START-UP`,[],{n:'Biarritz Ground 121.950 : les échanges avec le contrôle se font en anglais.'}),
+   st('ATC',`MT 110 BA, GOOD EVENING, START-UP APPROVED. CLEARED LOCAL FLIGHT, VAVIX 3 WHISKY DEPARTURE, RUNWAY 27, CLIMB FLIGHT LEVEL 70, SQUAWK ${BZ.xpdr}`),
+   st('PF',`START-UP APPROVED, CLEARED LOCAL FLIGHT, VAVIX 3 WHISKY RUNWAY 27, FLIGHT LEVEL 70, SQUAWK ${BZ.xpdr}, MT 110 BA`,[`xcode=${BZ.xpdr}`],{n:'Collationnement et affichage du code transpondeur (RTU, page ATC).'}),
+   st('ATC','MT 110 BA, READBACK CORRECT') ]},
  clonePh('bstart',{id:'bz_bstart',pre:'bzready'}),
  clonePh('start',{id:'bz_start',pre:'bzready'}),
  clonePh('astart',{id:'bz_astart',pre:'bzeng'}),
  {id:'bz_taxi',n:'Roulage vers la piste 27',s:'Heure bloc, essais freins, T/O CONFIG, TAXI C/L, point d\'attente 27',pre:'bzastart',mod:()=>{ S.c.lTaxi='OFF'; S.c.pbrake='ON'; S.toCfgOk=false; S.ecl.done.TAXI=0; },steps:[
    st('PM','TU PEUX DEMANDER LE ROULAGE'),
-   st('PF','BIARRITZ SOL, MT 110 BA, PRÊT À ROULER',[],{n:'Demande de roulage (phraséologie d\'exemple).'}),
-   st('ATC',`MT 110 BA, ROULEZ POINT D'ATTENTE PISTE 27, QNH ${BZ.qnh}`),
-   st('PF',`ROULONS POINT D'ATTENTE PISTE 27, QNH ${BZ.qnh}, MT 110 BA`),
+   st('PF','BIARRITZ GROUND, MT 110 BA, READY TO TAXI',[],{n:'Demande de roulage (en anglais).'}),
+   st('ATC',`MT 110 BA, TAXI TO HOLDING POINT RUNWAY 27, QNH ${BZ.qnh}`),
+   st('PF',`TAXI TO HOLDING POINT RUNWAY 27, QNH ${BZ.qnh}, MT 110 BA`),
    st('PM',()=>'BLOC '+hhmm(),[],{n:'Annonce l\'heure bloc ; l\'OPL la note (OFP / DEP).'}),
    st('PM','CLEAR LEFT'), st('PF','CLEAR RIGHT'),
    st('PM','TAXI ON',['lTaxi=ON']), st('PM','PARK BRAKE OFF',['pbrake=OFF']),
@@ -222,9 +222,9 @@ const BZP=[
    st('PM','TAXI CHECK LIST'), {cl:'TAXI',rd:'PF'},
    st('PF','OK CABIN',[],{n:'Par le premier pilote qui s\'en aperçoit (appel du PNC).'}), st('PM','NOUS SERONS PRÊTS'),
    st('PM','POINT D\'ATTENTE 27',[],{w:()=>!S.bzTaxi,wt:'Arrivée au point d\'attente 27',ff:()=>{ const t=S.bzTaxi; if(t){ S.ac.x=t.x; S.ac.y=t.y; S.ac.hdg=t.hdg; S.bzTaxi=null; } }}),
-   st('PF','BIARRITZ TOUR, MT 110 BA, POINT D\'ATTENTE 27, PRÊTS AU DÉPART',[],{n:'Tour 118.7, au premier contact.'}),
-   st('ATC','MT 110 BA, ALIGNEZ-VOUS PISTE 27 ET ATTENDEZ'),
-   st('PF','ALIGNONS PISTE 27 ET ATTENDONS, MT 110 BA'),
+   st('PF','BIARRITZ TOWER, MT 110 BA, HOLDING POINT RUNWAY 27, READY FOR DEPARTURE',[],{n:'Tour 118.7, au premier contact.'}),
+   st('ATC','MT 110 BA, LINE UP AND WAIT RUNWAY 27'),
+   st('PF','LINE UP AND WAIT RUNWAY 27, MT 110 BA'),
    st('PF','DÉCOLLAGE IMMINENT',[],{n:'Au PASSENGER ADDRESS, une fois autorisé à l\'alignement.'}),
    st('PM','BEFORE TAKE OFF PROCEDURE') ]},
  clonePh('bto',{id:'bz_bto',pre:'bzhp'}),
@@ -271,10 +271,10 @@ const BZP=[
    st('PF','LOC STAR'), st('PM','CHECK'),
    E2({d:3,p:()=>CL27(10.2),hdg:269,fma:{lat:'LOC',latArm:''}}), st('PF','LOC GREEN'), st('PM','CHECK'),
    E2({d:3,p:()=>CL27(9.4),n:'Glide actif'}), st('PF','GLIDE ALIVE, FLAPS 1'), st('PM','SPEED CHECK, FLAPS 1',['flaps=1']),
-   st('PF','SPEED 180, SET',['spd=180']), st('PM','CHECK'),
+   st('PF','SPEED 180, SET',['spd=180']), st('PM','CHECK'), st('PM','ATTERRISSAGE IMMINENT',[],{n:'Annonce aux passagers (Passenger Address).'}),
    st('PF','FLAPS 2'), st('PM','SPEED CHECK, FLAPS 2',['flaps=2']), E2({d:3,p:()=>CL27(8.6),alt:2500,ias:180}),
    st('PF','SPEED 170, SET',['spd=170']), st('PM','CHECK'),
-   st('PF','GEAR DOWN'), st('PM','SPEED CHECK, GEAR DOWN, TAXI ON',['gear=DOWN','lTaxi=ON']),
+   st('PF','GEAR DOWN'), st('PM','SPEED CHECK, GEAR DOWN',['gear=DOWN']), st('PM','TAXI ON',['lTaxi=ON']),
    st('PF','FLAPS 3'), st('PM','SPEED CHECK, FLAPS 3',['flaps=3']), E2({d:3,p:()=>CL27(7.7),ias:165}),
    st('PF','SPEED 160 SET',['spd=160']), st('PM','CHECK'),
    E2({d:2,p:()=>CL27(7.4),fma:{vert:'GS*',vertArm2:''}}), st('PF','GLIDE SLOPE STAR'), st('PM','CHECK'),
@@ -287,7 +287,7 @@ const BZP=[
    st('PF','LANDING CHECK LIST'), {cl:'LDG',rd:'PM'},
    st('ATC','MT 110 BA, WIND 300 DEGREES 10 KNOTS, RUNWAY 27, CLEARED TO LAND'), st('PM','CLEARED TO LAND RUNWAY 27, MT 110 BA'),
    E2({d:6,p:()=>CL27(3.15),alt:()=>GPa(3.15)}),
-   st('PM','1000 FT STABILIZED, ATTERRISSAGE IMMINENT'),
+   st('PM','1000 FT STABILIZED'),
    E2({d:4,p:()=>CL27(2.5),alt:()=>GPa(2.5)}), st('PM','GROUND IN SIGHT'), st('PF','CHECK'), st('PM','RUNWAY IN SIGHT'), st('PF','CHECK'),
    E2({d:5,p:()=>CL27(1.57),alt:()=>GPa(1.57)}), st('AVION','FIVE HUNDRED'), st('PF','CLEAR TO LAND'), st('PM','CHECK'),
    E2({d:5,p:()=>CL27(0.94),alt:()=>GPa(0.94)}), st('AVION','ONE HUNDRED ABOVE'), st('PM','100 ABOVE'),
@@ -297,12 +297,12 @@ const BZP=[
    E2({d:2,p:()=>CL27(0.16),alt:()=>GPa(0.16)}), st('AVION','RETARD'), st('PF',null,['thr=0'],{n:'Réduit complètement la poussée.'}),
    st('AVION','FORTY'), st('AVION','THIRTY'), st('AVION','TWENTY'), st('AVION','TEN'),
    E2({d:2,p:()=>CL27(-0.25),alt:()=>RWY.elev,vs:0,gnd:1,pitch:4}),
-   st('PF',null,['rev=1'],{n:'Arme les reverses (bouton dans la carte).'}), st('PM','REV GREEN'),
+   st('PF',null,['rev=1'],{n:'Arme les reverses (bouton dans la carte).'}), st('PM','REV GREEN'), st('PM','DECEL',[],{n:'Le PM annonce la décélération (ou « NO DECEL »).'}),
    E2({d:7,p:()=>CL27(-0.95),ias:62,pitch:0}), st('PM','SIXTY'), st('PF',null,['rev=0'],{n:'Désarme les reverses.'}),
    st('PF','YOU HAVE CONTROLS, I HAVE COMMUNICATIONS'), st('PM','I HAVE CONTROLS, YOU HAVE COMMUNICATIONS') ]},
  (()=>{ const P=clonePh('park',{id:'bz_park',n:'After landing, roulage retour et arrêt des moteurs',s:'Dégagement, AFTER LANDING, roulage au parking, arrêt moteurs sur GPU, PARKING C/L',pre:'bzlanded'}), s=P.steps;
    s.unshift(st('ATC','MT 110 BA, DÉGAGEZ À DROITE, CONTACTEZ BIARRITZ SOL 121.95'), st('PF','DÉGAGEONS À DROITE, SOL 121.95, MT 110 BA'),
-     st('PF','BIARRITZ SOL, MT 110 BA, PISTE DÉGAGÉE'), st('ATC','MT 110 BA, ROULEZ AU PARKING'), st('PF','ROULONS AU PARKING, MT 110 BA'));
+     st('PF','BIARRITZ GROUND, MT 110 BA, RUNWAY VACATED'), st('ATC','MT 110 BA, TAXI TO THE STAND'), st('PF','TAXI TO THE STAND, MT 110 BA'));
    const i=s.findIndex(x=>typeof x.s=='function'&&/BLOCK/.test(x.s()));
    if(i>=0) s.splice(i,0, st('PM',null,['taxi=stand'],{n:'Le CDB roule jusqu\'au parking.'}),
      st('PM','PARKING EN VUE, LE PLACEUR EST LÀ',[],{w:()=>!S.bzTaxi,wt:'Arrivée au parking',ff:()=>{ const t=S.bzTaxi; if(t){ S.ac.x=t.x; S.ac.y=t.y; S.ac.hdg=t.hdg; S.bzTaxi=null; } }}));
@@ -337,7 +337,7 @@ function bzDoc(show){ let d=$('#bzDoc'); if(!show){ if(d) d.remove(); return; } 
     <div><h4>Programme</h4><table><tr><td>Avion</td><td>CBJET 45 F-GPKN</td></tr><tr><td>Heure</td><td>17:30 locale (16:30 UTC)</td></tr><tr><td>Passagers</td><td>${BZ.pax} PAX</td></tr><tr><td>Croisière</td><td>FL ${BZ.fl}</td></tr><tr><td>Route FMS</td><td>BIQBIQ1 : 27 VAVI3W VAVIX, MONOX, ILS27</td></tr></table></div>
     <div><h4>ATIS ${BZ.atis} · 128.230</h4><table><tr><td>Piste</td><td>27 décollage et atterrissage, ILS Y 27</td></tr><tr><td>Vent</td><td>300° / 10 kt</td></tr><tr><td>Visibilité</td><td>7 000 m</td></tr><tr><td>Nuages</td><td>couvert 3 000 ft</td></tr><tr><td>T / Td</td><td>9 / 6</td></tr><tr><td>QNH / QFE</td><td>${BZ.qnh} / ${BZ.qfe}</td></tr></table></div>
     <div><h4>Fréquences</h4><table><tr><td>ATIS</td><td>128.230</td></tr><tr><td>Sol</td><td>121.950</td></tr><tr><td>Tour</td><td>118.700</td></tr><tr><td>Approche</td><td>125.600</td></tr><tr><td>VOR DME BTZ</td><td>114.15</td></tr><tr><td>LOC BZ 27</td><td>111.35 · 269°</td></tr></table></div>
-    <div><h4>Load sheet (simplifié)</h4><table><tr><td>DOW</td><td>14 000</td></tr><tr><td>PAX</td><td>${BZ.pax} × 84 kg</td></tr><tr><td>ZFW</td><td>${BZ.zfw} (max 19 000)</td></tr><tr><td>Take-off fuel</td><td>${BZ.tof} (block ${BZ.block}, taxi 200)</td></tr><tr><td>TOW</td><td>20 100 (MTOW 22 600)</td></tr><tr><td>MAC / TRIM</td><td>${BZ.mac} % / ${trimFromMac(BZ.mac).toFixed(1)}</td></tr><tr><td>Vitesses</td><td>${v}</td></tr></table></div>
+    <div><h4>Load sheet (simplifié)</h4><table><tr><td>DOW</td><td>14 000</td></tr><tr><td>PAX</td><td>${BZ.pax} × 84 kg</td></tr><tr><td>ZFW</td><td>${BZ.zfw} (max 19 000)</td></tr><tr><td>Take-off fuel</td><td>${BZ.tof} (block ${BZ.block}, taxi 200)</td></tr><tr><td>TOW</td><td>20 100 (MTOW 22 600)</td></tr><tr><td>MAC / TRIM</td><td>${BZ.mac} % / ${trimFromMac(BZ.mac)}</td></tr><tr><td>Vitesses</td><td>${v}</td></tr></table></div>
     <div><h4>Départ VAVIX 3W (RWY 27)</h4><p>Tout droit jusqu'à D2.6 BTZ, virage à droite route 360°, interception du radial 040 SSN vers VAVIX. Montée initiale FL 070. Pente mini 6 % jusqu'à 2 000 ft. Altitude de transition 5 000 ft. EO ACC 1 600 ft.</p></div>
     <div><h4>ILS Y 27</h4><p>IAF MONOX, arc 12 DME BTZ (MAX 210 kt), LOC 269° à D11.1 à 3 000 ft, FAF D7.2 BZ à 2 500 ft, plan 3°. DA 419 ft (200 ft). Remise de gaz : tout droit jusqu'à D2.6 BTZ, virage à droite (MAX 220 kt) route 360°, puis R-320 et arc 12 DME vers MONOX, montée 4 000 ft. Terrain 245 ft, seuil 27 à 219 ft.</p></div>
    </div><p class="note">Données d'entraînement simplifiées d'après les cartes Jeppesen du mémento (12 APR 24) : non utilisables pour le vol réel.</p></div></div>`); }

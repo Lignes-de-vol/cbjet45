@@ -192,7 +192,7 @@ var CK = (function(){
     const dn=new THREE.Vector3(0,-Math.cos(a),Math.sin(a)*-1); // direction "bas du panneau"
     const puBot=puTop.clone().add(new THREE.Vector3(0,-Math.cos(-a)*r.h,Math.sin(-a)*r.h));
     // console : réduite et légèrement relevée pour rester entièrement devant les yeux (évite les défauts d'affichage)
-    const pcS=0.66, pcw=W('pc')*pcS, pcA=-1.32; placePanel(panels.pc,'pc',new THREE.Vector3(-pcw/2,puBot.y-0.005,puBot.z+0.01),pcA,0,false,pcS);
+    const pcS=0.72, pcw=W('pc')*pcS, pcA=-1.32; placePanel(panels.pc,'pc',new THREE.Vector3(-pcw/2,puBot.y-0.005,puBot.z+0.01),pcA,0,false,pcS);
     const pedTopY=puBot.y; const pdM=ckGroup.children.find(m=>m.geometry&&m.geometry.parameters&&m.geometry.parameters.depth==0.95);
     const pcLen=H('pc')*pcS*Math.sin(-pcA);
     if(pdM){ const dz=Math.max(0.95,pcLen+0.12); pdM.scale.set(Math.max(puw,pcw)/0.70+0.05,(pedTopY-0.02)/0.55,dz/0.95); pdM.position.y=(pedTopY-0.02)/2; pdM.position.z=puBot.z+dz/2-0.08; }

@@ -488,3 +488,12 @@ body.school #v-ovh .pb.vlv:not(.bk) .box span{color:#222!important;text-shadow:n
 .mb.chr .btn{min-width:62px;font-weight:800;letter-spacing:.5px}
 .chrD{align-self:center;font:700 17px "B612 Mono",monospace;color:#ff8a3d;background:#0d0805;border:2px solid #2a2d31;border-radius:4px;padding:3px 7px;min-width:62px;text-align:center;box-shadow:inset 0 0 6px #000}
 .chrD.run{color:#ffb070;text-shadow:0 0 6px #ff7a1f}
+/* CDU : 14 lignes, étiquettes (petites) et données (grandes) collées aux mêmes bords, comme sur un FMC de B737 */
+#mcduScr{white-space:normal!important;display:flex;flex-direction:column}
+#mcduScr .mr{display:flex;align-items:baseline;white-space:pre;height:19.5px;line-height:19.5px;position:relative}
+#mcduScr .mr>.mc{position:absolute;left:0;right:0;text-align:center;pointer-events:none}
+#mcduScr .mr>span:last-child{margin-left:auto}
+#mcduScr .mr.s{font-size:11px;height:15px;line-height:17px;color:#e8ecef}
+#mcduScr .mr.b{font-size:15px}
+#mcduScr .mr.ttl .mc{color:#fff}
+#mcduScr .pgn{font-size:11px}

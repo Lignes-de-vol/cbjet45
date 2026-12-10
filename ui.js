@@ -82,7 +82,7 @@ $('#v-main').innerHTML = `<style>.gs{background:#2f3439;border-radius:10px;paddi
 .big .box{width:58px;height:40px}.tail{font:700 22px "B612 Mono",monospace;background:#e9ecef;color:#111;border-radius:4px;padding:2px 10px;display:inline-block}
 .clock{font:700 20px "B612 Mono",monospace;color:#ff8a3d;background:#110b06;border:4px solid #222;border-radius:50%;width:92px;height:92px;display:grid;place-items:center}</style>
 <div class="gs"><div class="row" style="flex-wrap:nowrap;align-items:stretch;margin:0">
- ${PN('AUVENT CDB',MB('chrono','CHRONO','CHRONO',()=>chronoBtn('chrono'),'chr')+'<div class="chrD" data-k="chrono">CHR</div>'+'<span class="big">'+PB('mc','',{top:'MASTER',on:'CAUTION'})+PB('mw','',{top:'MASTER',on:'WARNING'})+'</span>'+PB('stallL','',{top:'STALL',on:''})+PB('gpwsL','',{top:'GPWS',on:''})+PB('gsL','',{top:'G/S',on:''}))}
+ ${PN('AUVENT CDB',MB('chrono','CHRONO','CHRONO',()=>chronoBtn('chrono'),'chr')+'<span class="big">'+PB('mc','',{top:'MASTER',on:'CAUTION'})+PB('mw','',{top:'MASTER',on:'WARNING'})+'</span>'+PB('stallL','',{top:'STALL',on:''})+PB('gpwsL','',{top:'GPWS',on:''})+PB('gsL','',{top:'G/S',on:''}))}
  ${PN('FLIGHT CONTROL PANEL (FCP)',
   KB('crs1','CRS 1',{v:()=>pad(S.fcp.crs1),d:(s,b)=>S.fcp.crs1=wrap360(S.fcp.crs1+s*(b?10:1)),p:()=>S.fcp.crs1=Math.round(brgTo({x:0,y:0}))})+
   KB('spd','SPEED',{v:()=>S.fcp.mach?'M.'+String(S.fcp.machV||74):pad(S.fcp.spd),d:(s,b)=>{ if(S.fcp.mach) S.fcp.machV=clamp((S.fcp.machV||74)+s,50,85); else S.fcp.spd=clamp(S.fcp.spd+s*(b?10:1),100,340); },p:()=>{S.fcp.mach=!S.fcp.mach; if(S.fcp.mach) S.fcp.machV=Math.round(S.ac.mach*100)||74;}})+
@@ -120,7 +120,7 @@ $('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:440px 33
    `<div class="col" style="gap:2px">${KB('sel','SEL',{v:selVal,d:selAdj,p:()=>{if(['MDA','DH'].includes(sw('selMode'))) S.dcp.minOn=!S.dcp.minOn}})+KB('hpa','HPA',{v:()=>S.dcp.std?'STD':String(S.dcp.qnh),d:(s,b)=>{if(!S.dcp.std) S.dcp.qnh=clamp(S.dcp.qnh+s*(b?10:1),940,1060)},p:()=>S.dcp.std=!S.dcp.std})}</div>`+
    ROT('selMode','',['MDA','DH','V1','VR','V2','V3'],'DH',[-100,-62,-20,15,55,92],{w:100,r:32,h:70,cy:44}))}
  ${PN('EICAS CONTROL PANEL (ECP)',['PRI','STAT','AIR','HYD','ELAC','ELDC','FUEL','FCTL','AICE','DOOR','ENG','CB'].map(p=>MB('e'+p,'',{ELAC:'ELEC AC',ELDC:'ELEC DC',FCTL:'F/CTL',AICE:'A/ICE',CB:'C/B'}[p]||p,()=>ecpPage(p))).join('')+MB('eDN','','DN',()=>{})+MB('eUP','','UP',()=>{}))}
- ${PN('RADAR',ROT('gain','GAIN',['-3','-2','-1','0','+1','+2','+3'],'0',[-105,-70,-35,0,35,70,105],{w:96,r:30})+PB('rdTiltPb','',{on:'TILT'})+PB('rdStab','',{on:'STAB',i:true})+PB('gcs','',{on:'GCS',i:true})+ROT('rdMode','',['OFF','TEST','MAP','WX'],'OFF',[-55,-18,18,55],{w:96,r:30})+KB('tilt','TILT',{v:()=>(S.tilt>=0?'UP ':'DN ')+Math.abs(S.tilt).toFixed(1),d:(s,b)=>S.tilt=clamp(Math.round((S.tilt+s*(b?2:.5))*2)/2,-15,15)}))}
+ ${PN('RADAR',ROT('gain','GAIN',['-3','-2','-1','0','+1','+2','+3'],'0',[-105,-70,-35,0,35,70,105],{w:96,r:30})+PB('rdTiltPb','',{on:'TILT'})+PB('rdStab','',{on:'STAB',i:true})+PB('gcs','',{on:'GCS',i:true})+ROT('rdMode','',['OFF','TEST','MAP','WX'],'OFF',[-55,-18,18,55],{w:96,r:30})+KB('tilt','TILT',{v:()=>(S.tilt>=0?'UP ':'DN ')+Math.abs(S.tilt).toFixed(1),d:(s,b)=>S.tilt=clamp(Math.round((S.tilt+(s>0?.5:-.5))*2)/2,-15,15)}))}
  ${PN('TCAS · FREINS · TESTS',ROT('tcas','TCAS',['STBY','AUTO','TA'],'STBY',[-60,-25,10],{w:86})+MB('tcasTest','PTT','PTT',()=>toast('« TCAS SYSTEM TEST OK »'),'round')+TG3('askid','A-SKID','ARM','OFF','TEST','ARM')+MB('toConfig','T/O CONFIG TEST','TEST',toCfgTest,'round big')+MB('aural','AURAL TEST','TEST',()=>{sound('mw');sound('mc');toast('Test des alarmes sonores')},'round'))}
 </div>
 <div class="pLow" style="order:2">
@@ -135,7 +135,7 @@ $('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:440px 33
    <div class="col" style="gap:2px">${MB('kUP','','△',()=>eclKey('UP'))+MB('kDN','','▽',()=>eclKey('DN'))+MB('kVALID','','VALID',()=>eclKey('VALID'))}</div>
    ${PB('elt','',{top:'ELT',on:'ON'})}
    <div class="ctl ww flapl" data-id="flaps" tabindex="0"><div class="lbl">FLAPS</div>${['0','1','2','3','FULL'].map(v=>`<button data-v="${v}">${v}</button>`).join('')}</div>`)}
- ${PN('TRIMS · FREIN DE PARC',RK('tDn','tUp','PITCH','DN','UP',()=>S.stab=Math.round((S.stab-.1)*10)/10,()=>S.stab=Math.round((S.stab+.1)*10)/10)+KB('rudTrim','RUDDER',{v:()=>S.rud?(S.rud<0?'NOSE L ':'NOSE R ')+Math.abs(S.rud).toFixed(1):'0.0',d:s=>S.rud=clamp(S.rud+s*.5,-10,10)})+MB('trimReset','RESET','RESET',()=>S.rud=0,'round')+ROT('pbrake','PULL & TURN',['OFF','ON'],'ON',[0,90],{w:92,cx:40,r:28}))}
+ ${PN('TRIMS · FREIN DE PARC',RK('tDn','tUp','PITCH','DN','UP',()=>S.stab=clamp(Math.round(S.stab)-1,-2,10),()=>S.stab=clamp(Math.round(S.stab)+1,-2,10))+KB('rudTrim','RUDDER',{v:()=>S.rud?(S.rud<0?'NOSE L ':'NOSE R ')+Math.abs(Math.round(S.rud)):'0',d:s=>S.rud=clamp(Math.round(S.rud)+(s>0?1:-1),-10,10)})+MB('trimReset','RESET','RESET',()=>S.rud=0,'round')+ROT('pbrake','PULL & TURN',['OFF','ON'],'ON',[0,90],{w:92,cx:40,r:28}))}
 </div>
 <div class="col" style="order:1">
  <div class="pnl" data-id="MCDU" id="mcduBox"><div class="pt">MCDU (FMS)</div><div class="mcdu" style="max-width:none">
@@ -150,11 +150,11 @@ $('#v-ped').innerHTML = `<style>.ped{display:grid;grid-template-columns:440px 33
 
 // ---------- Pilotage ----------
 $('#v-fly').innerHTML = `<div class="row" style="flex-wrap:nowrap;align-items:stretch">
- ${PN('MINI-MANCHE',`<div class="ctl" data-id="stick" style="width:150px"><div class="lbl">Glisser · ou flèches / ZQSD</div><div class="stick" id="stick"><i></i></div></div>`)}
+ ${PN('MINI-MANCHE',`<div class="ctl" data-id="stick" style="width:150px"><div class="lbl">Glisser · ou flèches</div><div class="stick" id="stick"><i></i></div></div>`)}
  ${PN('POUSSÉE',`<div class="lever"><div class="thr" data-tg="thr"><div class="v" id="tlaL2">IDLE</div><input type="range" id="thrL2" min="0" max="100" value="0"><div class="lbl">L</div></div><div class="thr" data-tg="thr"><div class="v" id="tlaR2">IDLE</div><input type="range" id="thrR2" min="0" max="100" value="0"><div class="lbl">R</div></div></div>`+MB('toga','TOGA','TOGA',togaBtn))}
  ${PN('SOL',MB('brk','FREINS','MAINTENIR',()=>{})+`<div class="ctl ww flapl" data-id="flaps"><div class="lbl">FLAPS</div>${['0','1','2','3','FULL'].map(v=>`<button data-v="${v}">${v}</button>`).join('')}</div><div class="ctl ww gearl" data-id="gear"><div class="lbl">GEAR</div><div class="gl"><span data-g="0">NL</span><span data-g="1">L</span><span data-g="2">R</span></div><button data-v="UP">UP</button><button data-v="DOWN">DOWN</button></div>`)}
 </div>
-<div class="gBox" style="background:#2b3036;color:#e8ecef;border-color:#3a4048"><h4>Clavier</h4><p><kbd>↑</kbd><kbd>↓</kbd> ou <kbd>Z</kbd><kbd>S</kbd> : profondeur (↓/S = cabrer, comme tirer le manche) · <kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> : gauchissement (au sol, Q/E = roue avant si STEERING ON) · <kbd>PgUp</kbd><kbd>PgDn</kbd> ou <kbd>+</kbd><kbd>-</kbd> : poussée · <kbd>B</kbd> freins · <kbd>G</kbd> train · <kbd>F</kbd>/<kbd>V</kbd> volets −/+ · <kbd>T</kbd> TOGA · <kbd>P</kbd> pause.</p>
+<div class="gBox" style="background:#2b3036;color:#e8ecef;border-color:#3a4048"><h4>Clavier</h4><p><kbd>↑</kbd> cabrer · <kbd>↓</kbd> piquer · <kbd>←</kbd><kbd>→</kbd> gauchissement (appui bref ou maintenu) · <kbd>W</kbd><kbd>X</kbd> palonnier gauche / droite · <kbd>F</kbd> sortir les volets d'un cran · <kbd>R</kbd> rentrer d'un cran · <kbd>F1</kbd> volets 1 · <kbd>F2</kbd> volets 2 · <kbd>F3</kbd> volets 3 · <kbd>F4</kbd> volets FULL · <kbd>F5</kbd> manettes IDLE · <kbd>F6</kbd> réduire · <kbd>F7</kbd> augmenter · <kbd>F8</kbd> plein gaz (cran T/O) · <kbd>B</kbd> freins · <kbd>G</kbd> train · <kbd>T</kbd> TOGA · <kbd>P</kbd> pause.</p>
 <p style="font-size:13px;color:#b8c2cc">Commandes électriques en loi normale simplifiée : le manche commande un taux de tangage et de roulis, l'avion garde son assiette et son inclinaison manche lâché. Modèle de vol volontairement simple : il sert à dérouler les procédures, pas à évaluer le pilotage.</p></div>`;
 
 // ---------- Interactions ----------
@@ -174,7 +174,7 @@ function ctlAct(el,z,ev){
 function route(d){ if(window.NET&&NET.guest){ NET.send({t:'ctl',d}); return; } doCtl(d); if(window.VD) VD.onUser(d.id); }
 function doCtl(d){
   const id=d.id, ct=CT[id];
-  if(id=='flaps'&&(!d.v||d.v==sw('flaps')||d.dir)){ const fl=['0','1','2','3','FULL'], i=fl.indexOf(sw('flaps')); let st=d.dir||1; if(i+st>4||i+st<0) st=-st; d.v=fl[clamp(i+st,0,4)]; }
+  if(id=='flaps'&&(!d.v||d.v==sw('flaps')||d.dir)){ const fl=['0','1','2','3','FULL'], i=fl.indexOf(sw('flaps')); let st=d.dir||1; if(!d.noBounce&&(i+st>4||i+st<0)) st=-st; d.v=fl[clamp(i+st,0,4)]; }
   if(id=='gear'||id=='flaps'){ if(d.v) leverSet(id,d.v); return; }
   if(!ct) return;
   if(ct.k=='sw'){ const p=ct.p, i=p.indexOf(sw(id)); let st=d.dir?d.dir:(d.fx<.42?-1:1); if(d.dir&&(i+st<0||i+st>p.length-1)) st=-st; const ni=clamp(i+st,0,p.length-1); if(ni!=i){ setC(id,p[ni]); swChange(id,p[i],p[ni]); sound('click'); } }
@@ -251,7 +251,14 @@ function apBtn(){ if(S.fcp.ap){ apOff(true); return; } if(S.ac.gnd){toast('PA : 
   fdOn(); if(!S.fcp.lat) S.fcp.lat='ROLL'; if(!S.fcp.vert){S.fcp.vert='PITCH';S.fcp.pitchHold=S.ac.pitch;} S.fcp.ap=true; }
 function togaBtn(){ audioInit(); fdOn(); Object.assign(S.fcp,{lat:'TOGA',vert:'TOGA',togaHdg:S.ac.hdg,latArm:''}); S.togaGA=!S.ac.gnd; apOff(false); showGuide('toga'); }
 function chronoBtn(k){ if(typeof k!='string') k='chrono'; if(!S[k]) S[k]={run:false,t:0,shown:false}; const c=S[k]; if(!c.shown){c.shown=true;c.run=true;c.t=0;} else if(c.run) c.run=false; else {c.shown=false;c.t=0;} }
-function toCfgTest(){ if(toConfigCheck()){ S.toCfgT=6; S.toCfgOk=true; } else { S.noToCfgT=5; S.toCfgOk=false; } }
+// T/O CONFIG : bouton à maintenir — les messages (et le MASTER WARNING) disparaissent dès qu'on le relâche
+function toCfgTest(d){ const h=d&&d.hold;
+  if(h===0){ S.toCfgHold=false; S._toCfgUp=performance.now(); S.toCfgT=0; S.noToCfgT=0; return; }
+  if(h!==1&&performance.now()-(S._toCfgUp||0)<600) return; // clic qui suit un relâchement : déjà traité
+  const ok=toConfigCheck(); S.toCfgOk=ok; if(h===1) S.toCfgHold=true; const t=h===1?999:3; if(ok){ S.toCfgT=t; S.noToCfgT=0; } else { S.noToCfgT=t; S.toCfgT=0; } }
+(function(){ let on=false; const up=()=>{ if(!on) return; on=false; route({id:'toConfig',hold:0}); };
+  document.addEventListener('pointerdown',e=>{ if(e.button!==0) return; const el=e.target.closest&&e.target.closest('[data-id="toConfig"]'); if(!el) return; on=true; audioInit(); route({id:'toConfig',hold:1}); },true);
+  ['pointerup','pointercancel','blur'].forEach(t=>window.addEventListener(t,up,true)); })();
 function fireTest(){ S.testFireT=3; }
 function brgTo(p){ return wrap360(Math.atan2(p.x-S.ac.x,p.y-S.ac.y)/D2R); }
 function ecpPage(p){ if(p=='DOOR'&&S.page=='DOOR'){ toggleDoors(); return; } if(p=='PRI'){ S.msgs.filter(m=>m.c=='a').forEach(m=>S.boxA.add(m.t)); return; } if(p=='STAT'&&S.page=='STAT'){ S.msgs.filter(m=>m.c=='w').forEach(m=>S.boxW.add(m.t)); return; } S.page=p; }
@@ -294,8 +301,12 @@ document.addEventListener('keydown',e=>{
   if(k=='PageUp'||k=='+') th(.02); if(k=='PageDown'||k=='-') th(-.02);
   if(k==' ' && window.VD && VD.on){ VD.markSaid(); return; }
   if(k=='g') route({id:'gear',v:S.gearLever=='UP'?'DOWN':'UP'});
-  const fl=['0','1','2','3','FULL'], fi=fl.indexOf(sw('flaps'));
-  if(k=='f') route({id:'flaps',v:fl[Math.max(0,fi-1)]}); if(k=='v') route({id:'flaps',v:fl[Math.min(4,fi+1)]});
+  // volets : F = 0 (rentrés), F1 = 1, F2 = 2, F3 = 3, F4 = FULL
+  // volets : F = sortir d'un cran, R = rentrer d'un cran ; F1…F4 = cran direct (F1 = 1 … F4 = FULL)
+  if(k=='f'||k=='r'){ e.preventDefault(); route({id:'flaps',z:'',v:'',dir:k=='f'?1:-1,fx:.5,fy:.5,noBounce:1}); }
+  const FK={F1:'1',F2:'2',F3:'3',F4:'FULL'}; if(FK[k]){ e.preventDefault(); route({id:'flaps',v:FK[k]}); }
+  // manettes : F5 ralenti, F6 réduit par cran, F7 augmente par cran, F8 plein gaz
+  if(['F5','F6','F7','F8'].includes(k)){ e.preventDefault(); if((k=='F5'||k=='F8')&&window.CK&&CK.setThrDetent){ CK.setThrDetent(k=='F5'?'IDLE':'T/O'); } else { if(k=='F5') S.thr=[0,0]; if(k=='F8') S.thr=[1,1]; if(k=='F6') th(-.05); if(k=='F7') th(.05); S.thrDet=null; if(window.NET) NET.dirtyThr=true; if(window.VD&&VD.onUser) VD.onUser('thr'); } }
   if(k=='t') route({id:'toga'}); if(k=='p') togglePause();
   if((k=='PageUp'||k=='+'||k=='PageDown'||k=='-') && window.NET) NET.dirtyThr=true;
 });
@@ -337,7 +348,7 @@ function refreshPanels(){
   $('#rtuScr').textContent = dc ? [row('COM',r.com[0],r.com[1]),row('NAV',r.nav[0],r.nav[1]),row('ADF',r.adf[0],r.adf[1]),(r.sel=='ATC'?'▶':' ')+'ATC'+String(S.xpdr.side).padEnd(2)+S.xpdr.code.padStart(7)+'  '+S.xpdr.mode.padStart(8)].join('\n') : '\n\n\n';
   $('#stick i').style.transform=`translate(${S.stick.x*40}px,${S.stick.y*40}px)`;
   document.querySelectorAll('.chrD').forEach(e=>{ const c=S[e.dataset.k]; const v=c&&c.shown?pad(Math.floor(c.t/60),2)+':'+pad(Math.floor(c.t)%60,2):'CHR'; if(e.textContent!==v) e.textContent=v; e.classList.toggle('run',!!(c&&c.run)); });
-  const ck=$('#clockCdb'); if(ck){ const t=Math.floor(S.chrono.t); ck.textContent=S.chrono.shown?pad(Math.floor(t/60),2)+':'+pad(t%60,2):utcStr().slice(0,5); }
+  const ck=$('#clockCdb'); if(ck){ const t=Math.floor(S.chrono.t); ck.textContent=utcStr().slice(0,5); }
   if(S.cvrT>0) S.cvrT-=.1; if(S.testFireT>0) S.testFireT-=.1; if(S.identT>0) S.identT-=.1;
 }
 
@@ -676,7 +687,7 @@ $('#mcduBox').addEventListener('click',e=>{ S.mcduFocus=true; $('#mcduBox').styl
 document.addEventListener('click',e=>{ if(!e.target.closest('#mcduBox')&&S.mcduFocus){ S.mcduFocus=false; $('#mcduBox').style.outline=''; } });
 
 // ---------- Situations (presets) ----------
-function preset(k){
+function preset(k){ window.PAXQ=performance.now()+1500;
   for(const id in CT){ if(CT[id].i!==undefined) S.c[id]=CT[id].i; }
   Object.assign(S,{page:'STAT',thr:[0,0],tilt:0,gain:0,stab:0,rud:0,elev:0,gpuAv:false,doorOpen:true,gearLever:'DOWN',gearPos:1,flapPos:0,flap1F:true,
     apu:{st:'off',rpm:0,egt:20,t:0},hyd:[0,0,0],fuel:[2200,2200],fuelUsedApu:0,toCfgOk:false,toCfgT:0,noToCfgT:0,mcOn:false,mwOn:false,crash:'',fireH:[false,false],btl:[true,true],

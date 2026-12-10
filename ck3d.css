@@ -194,3 +194,26 @@ body.school .auv3 .ctl[data-id="mc"] .box:has(span.a),body.school .auv3 .ctl[dat
 /* carte de démonstration : la colonne « En attente » garde une largeur lisible */
 body.mode3d #vdCard.hudP .vrow{grid-template-columns:minmax(130px,1fr) minmax(170px,1.3fr) minmax(0,230px)!important}
 body.mode3d #vdCard.hudP:not(.cmp) [data-vd="skip"]{max-width:230px}
+/* ===== FCP sur une seule ligne comme le simulateur MAT-FC :
+   [CRS 1 · SPEED · HDG]  [HDG APP IAS ALT FD STBY | AP / NAV BC VS FD1 FD2 | XFR]  [DN-UP · ALT · CRS 2] ===== */
+body .gs3d .fcp3{width:1090px!important;flex:none}
+body .gs3d .auv3{width:320px!important;flex:none}
+.fcp3>.ctls{flex-wrap:nowrap!important;justify-content:space-between!important;align-items:center!important;gap:14px!important;padding:6px 10px!important}
+.fcp3 .fcpG{gap:22px!important;padding:12px 18px 10px!important;flex:none}
+.fcp3 .fcpb{display:grid!important;grid-template-columns:repeat(5,62px) 14px 62px;grid-template-rows:52px 52px;gap:12px 8px;flex:none;margin:0!important}
+.fcp3 .fcpb>.ctl:nth-child(-n+5){grid-row:1}.fcp3 .fcpb>.ctl:nth-child(6){grid-row:1;grid-column:7}
+.fcp3 .fcpb>.ctl:nth-child(n+7){grid-row:2}.fcp3 .fcpb>.ctl:nth-child(12){grid-column:7}
+.fcp3 .fcpb>.ctl{width:62px;height:52px;margin:0!important}
+.fcp3 .fcpb .lbl{display:none!important}
+/* boutons carrés blancs, texte noir, liseré noir (comme les poussoirs du FCP réel) */
+body .fcp3 .fcpb .mb .btn,body .fcp3 .fcpb .pb .box{width:58px!important;height:48px!important;min-width:0!important;border-radius:3px!important;background:linear-gradient(#fbfbf8,#e3e4e0)!important;box-shadow:0 0 0 3px #15171a,0 3px 4px #0008!important;display:flex;align-items:center;justify-content:center;flex-direction:column}
+body .fcp3 .fcpb .mb .btn{color:#15171a!important;font:800 14px "Barlow Condensed",sans-serif!important;text-shadow:none!important;white-space:normal;line-height:1.05;text-align:center;padding:0 2px}
+body .fcp3 .fcpb .pb .box span{color:#15171a!important;text-shadow:none!important;font:800 14px "Barlow Condensed",sans-serif!important;opacity:1!important}
+body .fcp3 .fcpb .pb .box span.g,body .fcp3 .fcpb .pb .box span.w,body .fcp3 .fcpb .pb .box span.a{color:#0a8a2a!important;text-shadow:0 0 5px #39ff6a!important}
+/* levier des volets du pupitre, grand comme sur le simulateur : poignée noire, grille, repères 0-1-2-3-FULL */
+body .pc3d .flapl{width:150px!important;padding:8px 10px 8px 40px!important;gap:0!important;position:relative;background:linear-gradient(90deg,transparent 64px,#c9ccd0 64px 92px,transparent 92px)!important;border-radius:4px}
+body .pc3d .flapl>.lbl{position:absolute!important;left:6px;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;text-orientation:upright;letter-spacing:2px;font:800 15px "Barlow Condensed",sans-serif!important;color:#f2f4f6!important}
+body .pc3d .flapl button{height:34px!important;min-height:34px!important;font:800 15px "Barlow Condensed",sans-serif!important;color:#f2f4f6!important;border-left:0!important;padding-left:0!important;text-align:left!important;position:relative;width:110px!important}
+body .pc3d .flapl button::after{left:-14px!important;width:12px!important;height:2px!important;background:#f2f4f6!important}
+body .pc3d .flapl button.on::before{left:20px!important;width:64px!important;height:40px!important;margin-top:-20px!important;background:linear-gradient(#2a2c2f,#060607)!important;border-radius:12px 12px 6px 6px!important;box-shadow:0 4px 8px #000c,inset 0 1px 0 #555!important}
+body .pc3d .flapl button.on{color:#ffd21a!important}

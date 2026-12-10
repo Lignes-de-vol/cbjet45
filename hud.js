@@ -26,8 +26,8 @@
       <h3>1. Mode</h3>
       <div class="hmModes">
         <button data-mode="demo"><b>▶ Démonstration</b><span>L'ordinateur joue le PF et le PM, le mécanicien, l'hôtesse et le contrôle. Vous regardez et écoutez.</span><i>Facile</i></button>
-        <button data-mode="PF"><b>Je suis PF</b><span>Place droite (OPL). L'ordinateur joue le PM (CDB, place gauche).</span><i>Moyen</i></button>
         <button data-mode="PM"><b>Je suis PM</b><span>Place gauche (CDB) : vous roulez et faites les actions du PM. L'ordinateur joue le PF.</span><i>Moyen</i></button>
+        <button data-mode="PF"><b>Je suis PF</b><span>Place droite (OPL). L'ordinateur joue le PM (CDB, place gauche).</span><i>Moyen</i></button>
         <button data-mode="free"><b>Cockpit libre</b><span>Sans scénario : vous manipulez toutes les commandes, l'avion réagit (choisissez la situation de départ).</span><i>Entraînement</i></button>
         <button data-mode="net"><b>À deux à distance</b><span>Chacun chez soi : vous voyez le curseur (ou le doigt) de votre binôme en magenta.</span><i>Difficile</i></button>
       </div>
@@ -131,8 +131,20 @@
   const AUD=new Map(); function aud(src){ let a=AUD.get(src); if(!a){ a=new Audio(); a.preload='auto'; a.src=src; try{ a.load(); }catch(e){} AUD.set(src,a); if(AUD.size>40){ const k=AUD.keys().next().value; AUD.delete(k); } } return a; }
   setInterval(()=>{ if(!VD.on||!VD.voice) return; for(let k=VD.i;k<Math.min(VD.steps.length,VD.i+5);k++){ const s=VD.steps[k]; if(s&&s.s){ const c=clip(sayText(s),s.r); if(c) aud(c[0]); } } },400);
   speakDur=function(t){ const c=clip(t,VD.cur()&&VD.cur().r); return c&&VD.voice ? c[1]*1000+1500 : dur0(t); };
+  const FEM=/Denise|Eloise|Vivienne|Brigitte|Celeste|Coralie|Jacqueline|Josephine|Yvette|Am[ée]lie|Audrey|Marie|Aur[ée]lie|Julie|Hortense|Sylvie|Caroline|Ariane|Virginie|Charlotte|Female|Femme/i,
+        MAL=/Henri|R[ée]my|Alain|Claude|Jerome|J[ée]r[ôo]me|Maurice|Thomas|Yves|Paul|Antoine|Jean|Daniel|Nicolas|Fabrice|Guillaume|Louis|Male|Homme/i;
+  window.frSysVoice=function(who){ let V=[]; try{ V=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang)&&/Natural|Online|Neural|Premium|Enhanced|Am[ée]lior/i.test(v.name)); }catch(e){}
+    if(!V.length) return null; V.sort((a,b)=>(/fr[-_]FR/i.test(b.lang)?1:0)-(/fr[-_]FR/i.test(a.lang)?1:0)); const male=/^(PM|MECA|AGENT|SOL|ATC)$/.test(who);
+    return V.find(v=>(male?MAL:FEM).test(v.name))||V[0]; };
   speak=function(txt,who){ const c=VD.voice&&clip(txt,who);
     { const k=who+'|'+txt, now=performance.now(); if(window._sayK===k&&now-window._sayT<2500) return; window._sayK=k; window._sayT=now; }
+    // français : si l'ordinateur possède une voix française naturelle (Edge : Denise/Henri « Online (Natural) », Mac : voix « Premium/Améliorée »),
+    // on l'utilise à la place de la voix enregistrée, nettement meilleure
+    const sv=VD.voice&&window.speechSynthesis&&!/^(ATC|ATIS|AVION)$/.test(who)&&(isFr(txt)||/^(PNC|MECA|AGENT)$/.test(who))?frSysVoice(who):null;
+    if(sv){ if(window.NET&&NET.host&&NET.conn) NET.send({t:'speak',txt,who}); try{ if(window._au) _au.pause(); speechSynthesis.cancel();
+        const u=new SpeechSynthesisUtterance(txt.replace(/\.\.\./g,', ').toLowerCase().replace(/(^|[.!?]\s+)([a-zàâéèêîôûç])/g,(m,a,b)=>a+b.toUpperCase()));
+        u.voice=sv; u.lang=sv.lang; u.rate=1.0; const d=dur0(txt); VD.speakEnd=performance.now()+d+1200; window.VOXBUSY=performance.now()+d+600;
+        u.onend=()=>{ VD.speakEnd=Math.min(VD.speakEnd,performance.now()+150); window.VOXBUSY=performance.now()+300; }; speechSynthesis.speak(u); return; }catch(e){} }
     if(!c) return speak0(txt,who);
     if(window.NET&&NET.host&&NET.conn) NET.send({t:'speak',txt,who});
     // session à deux : le micro est coupé pendant la réplique, sinon le binôme l'entend une 2e fois (écho de ses haut-parleurs)
@@ -167,7 +179,7 @@
   // ----- même fonction choisie des deux côtés : on confirme qui joue quoi -----
   function roleConflict(r){ let m=$('#roleDlg'); if(m) m.remove();
     m=el(`<div id="roleDlg"><div class="rdIn"><h3>⚠ Votre collègue a choisi la même fonction (${r})</h3><p>Confirmez qui joue quel rôle. Le premier qui répond décide pour les deux.</p>
-      <div class="rdB"><button data-me="PF"><b>Je suis PF</b><span>place droite · mon binôme est PM</span></button><button data-me="PM"><b>Je suis PM</b><span>place gauche (CDB) · mon binôme est PF</span></button></div></div></div>`);
+      <div class="rdB"><button data-me="PM"><b>Je suis PM</b><span>place gauche (CDB) · mon binôme est PF</span></button><button data-me="PF"><b>Je suis PF</b><span>place droite · mon binôme est PM</span></button></div></div></div>`);
     document.body.appendChild(m); m.addEventListener('pointerdown',e=>e.stopPropagation());
     m.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>{ const me=b.dataset.me, you=me=='PF'?'PM':'PF'; applyRoles(me,you,true); NET.send({t:'roleSet',you,me}); });
     try{ sound&&sound('mc'); }catch(e){} }
@@ -226,7 +238,7 @@
   // altimètre de secours, avec en bas l'anémomètre à bandeau (actif à partir de 60 kt), comme sur le simulateur réel
   function alt(){ let t=''; for(let i=0;i<50;i++){ const a=i*7.2*Math.PI/180, big=i%5==0; t+=`<line x1="${(Math.sin(a)*92).toFixed(1)}" y1="${(-Math.cos(a)*92).toFixed(1)}" x2="${(Math.sin(a)*(92-(big?13:7))).toFixed(1)}" y2="${(-Math.cos(a)*(92-(big?13:7))).toFixed(1)}" stroke="#f4f4f0" stroke-width="${big?2.4:1.2}"/>`; }
     for(let i=0;i<10;i++){ const a=i*36*Math.PI/180; t+=`<text x="${(Math.sin(a)*70).toFixed(1)}" y="${(-Math.cos(a)*70+6).toFixed(1)}" fill="#f4f4f0" font-size="17" font-weight="700" text-anchor="middle">${i}</text>`; }
-    const K=1.5; let tp=''; for(let v=40;v<=400;v+=5){ const x=v*K, maj=v%20==0, mid=v%10==0; tp+=`<line x1="${x}" y1="0" x2="${x}" y2="${maj?9:mid?6:4}" stroke="#f4f4f0" stroke-width="${maj?1.6:1}"/>`+(maj?`<text x="${x}" y="20" fill="#f4f4f0" font-size="11" font-weight="700" text-anchor="middle">${v}</text>`:''); }
+    const K=1.5; let tp=''; for(let v=60;v<=400;v+=5){ const x=v*K, maj=v%30==0, mid=v%10==0; tp+=`<line x1="${x}" y1="0" x2="${x}" y2="${maj?9:mid?6:4}" stroke="#f4f4f0" stroke-width="${maj?1.6:1}"/>`+(maj?`<text x="${x}" y="20" fill="#f4f4f0" font-size="11" font-weight="700" text-anchor="middle">${v}</text>`:''); }
     return `<svg viewBox="-110 -110 220 220"><defs><clipPath id="sbTapeC"><rect x="-44" y="50" width="88" height="25" rx="2"/></clipPath>
       <radialGradient id="alBez" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#3a3e43"/><stop offset="1" stop-color="#0c0d0f"/></radialGradient></defs>
       <circle r="109" fill="url(#alBez)"/><circle r="98" fill="#060708" stroke="#4a4f55"/>${t}
@@ -246,7 +258,7 @@
       <g clip-path="url(#sbCmpC)"><g id="sbCmp">${t}</g></g><path d="M0,26 l-4,-6 h8 z" fill="#111"/><line x1="0" y1="0" x2="0" y2="12" stroke="#d4141c" stroke-width="1.4"/></svg>`; }
   function build(){ const c=document.querySelector('.mp3d .sbiC')||document.querySelector('.sbiC'); if(!c) return false;
     c.innerHTML=`<div class="sbx">${att()}</div><div class="sbx">${alt()}</div><div class="sbc">${cmp()}</div><div class="sbl">STANDBY</div>`; c.classList.add('sb2'); return true; }
-  let ok=build(); const q=s=>document.getElementById(s);
+  let ok=build(); const q=s=>{ const c=document.querySelector('.mp3d .sbiC')||document.querySelector('.sbiC'); return c&&c.querySelector('#'+s); };
   setInterval(()=>{ if(!ok){ ok=build(); if(!ok) return; } if(typeof S=='undefined'||!S.ac) return; const a=S.ac, pw=true;
     const A=q('sbAtt'), B=q('sbBank'), I=q('sbIas'), L=q('sbAlt');
     if(A){ A.setAttribute('transform',`rotate(${-(a.bank||0)}) translate(0 ${(a.pitch||0)*3})`); B.setAttribute('transform',`rotate(${-(a.bank||0)})`); }
