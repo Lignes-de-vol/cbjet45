@@ -246,7 +246,7 @@ var W3D = (function(){
       if(tui&&fac) addTowns(tx(fac,1,1),tui); if(pin) addForest(pin);
     });
     // modèles
-    const N=['pilote-binome','pilote-pf','hotesse-pnc','coque-cabine','rangee-quatre-sieges','galley-avant','chariot-cabine','valise-cabine','facade-aerogare','mat-eclairage','cones-et-cales','jet-crj200-anime','turboprop-atr72','siege-cabine','passager-adulte','passagere-adulte','passager-chemise','passagere-veste-prune','passager-manteau','passagere-tenue-sport','passager-tshirt','passagere-tenue-sauge','coordonnateur','mecanicien','agent-piste','escalier-mobile','pompier-sslia-6x6','escorte-follow-me','tracteur-bagages','chariot-bagages'];
+    const N=['pilote-binome','pilote-pf','coque-cabine','rangee-quatre-sieges','galley-avant','chariot-cabine','valise-cabine','facade-aerogare','mat-eclairage','cones-et-cales','jet-crj200-anime','turboprop-atr72','siege-cabine','passager-adulte','passagere-adulte','passager-chemise','passagere-veste-prune','passager-manteau','passagere-tenue-sport','passager-tshirt','passagere-tenue-sauge','coordonnateur','mecanicien','agent-piste','escalier-mobile','pompier-sslia-6x6','escorte-follow-me','tracteur-bagages','chariot-bagages'];
     const gl=n=>new Promise(ok=>{ try{ L.parse(dec(P.glb[n]),'',g=>ok(g),e=>{ console.warn('pack',n,e); ok(null); }); }catch(e){ console.warn('pack',n,e); ok(null); } });
     Promise.all(N.map(n=>P.glb[n]?gl(n):Promise.resolve(null))).then(G=>{ const M={}; N.forEach((n,i)=>M[n]=G[i]);
       // matériaux : pas de métal sans carte d'environnement, et transparence par découpe (évite de voir la bouche et l'intérieur à travers la peau)
@@ -274,24 +274,26 @@ var W3D = (function(){
       if(P.pnc&&hostess){ try{ const A=mkPhotoPnc(P.pnc); hostess.clear(); hostess.rotation.set(0,0,0); hostess.add(A.object); PNC.av3=A; PNC.sp=null; PNC.on=true; if(!PNC.home) PNC.home=new THREE.Vector3(0.42,0,1.75); hostess.position.copy(PNC.home); }catch(e){ console.warn('pnc v5',e); } }
       // V4 : mécanicien sur le tarmac, devant le nez côté gauche (visible depuis le poste)
       // équipage au poste : PM (homme) en place gauche, PF (pilote blonde) en place droite, assis dans les sièges du poste
+      if(M['pilote-binome']&&!M['pilote-binome']._fit){ M['pilote-binome']._fit=1; fitPmHead(M['pilote-binome'].scene); }
       if(M['pilote-binome']&&M['pilote-pf']&&ckG){ for(const [k,n] of [['L','pilote-binome'],['R','pilote-pf']]){ const A=mkActor(M[n]); A.visual.traverse(o=>{ if(o.isMesh){ o.frustumCulled=false; } });
-          A.place(PILPOS[k],0); A.play('VeillePoste',{loop:true}); ckG.add(A.object); PIL[k]=A; } PIL.t=0; }
+          A.place(PILPOS[k],0); A.play('VeillePoste',{loop:true}); ckG.add(A.object); PIL[k]=A; A.ik=mkArmIK(A,k); } PIL.t=0; }
       // hôtesse assise sur son strapontin, harnais attaché (cabine prête : OK CABIN), face au poste
-      if(M['hotesse-pnc']&&M['passagere-adulte']&&cabin){ const g=new THREE.Group(); g.position.set(JSP[0],0,JSP[2]); cabin.add(g);
-        const grey=new THREE.MeshStandardMaterial({color:0x5b6068,roughness:.6}), dark=new THREE.MeshStandardMaterial({color:0x22262c,roughness:.7}), strap=new THREE.MeshStandardMaterial({color:0x3b3f47,roughness:.8}), buckle=new THREE.MeshStandardMaterial({color:0xb8bcc2,metalness:.7,roughness:.3});
+      if(P.pncSeat&&cabin){ const g=new THREE.Group(); g.position.set(JSP[0],0,JSP[2]); cabin.add(g);
+        const grey=new THREE.MeshStandardMaterial({color:0x5b6068,roughness:.6}), dark=new THREE.MeshStandardMaterial({color:0x22262c,roughness:.7});
         const B=(w,h,d,m,x,y,z,rx)=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); b.position.set(x,y,z); if(rx) b.rotation.x=rx; g.add(b); return b; };
-        B(.5,1.25,.05,grey,0,.72,.2);              // panneau d'appui
-        B(.46,.06,.36,dark,0,.44,.02);             // assise rabattue
-        B(.44,.5,.06,dark,0,.8,.155);              // dossier
-        B(.3,.16,.06,dark,0,1.16,.155);            // appui-tête
-        for(const x of [-.24,.24]){ B(.03,.06,.3,grey,x,.44,.02); }
-        const asis=M['passagere-adulte'].animations.find(c=>c.name=='Assis'); const A=mkActor({scene:M['hotesse-pnc'].scene,animations:M['hotesse-pnc'].animations.concat(asis?[asis]:[])}); A.visual.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; }); A.place([0,0.05,JSOFF-0.02],0); A.play('Assis',{loop:true}); g.add(A.object);
-        const H=new THREE.Group(); g.add(H);           // harnais : 2 bretelles + ceinture ventrale + boucle
-        const S2=(w,h,d,m,x,y,z,rx,rz)=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); b.position.set(x,y,z); b.rotation.set(rx||0,0,rz||0); H.add(b); return b; };
-        for(const x of [-.085,.085]) S2(.05,.46,.012,strap,x,.83,-.1+JSH,-.12,x<0?.12:-.12);
-        S2(.36,.05,.012,strap,0,.6,-.12+JSH); S2(.07,.07,.02,buckle,0,.61,-.13+JSH);
-        PNCSEAT={g,A,H}; g.visible=false; }
-      if(M['mecanicien']&&acG){ const A=mkActor(M['mecanicien']); A.place([-7.2,0,-4.5],0); A.play('Observer'); A.object.visible=false; acG.add(A.object); MECH.A=A; }
+        B(.5,1.25,.05,grey,0,.72,.2); B(.46,.06,.36,dark,0,.44,.02); B(.44,.5,.06,dark,0,.8,.155); B(.3,.16,.06,dark,0,1.16,.155); for(const x of [-.24,.24]) B(.03,.06,.3,grey,x,.44,.02);
+        // jambes en 3D (pantalon d'uniforme), le buste est la photo de l'hôtesse avec son harnais attaché
+        const tr=new THREE.MeshStandardMaterial({color:0x0f1220,roughness:.8}), sh=new THREE.MeshStandardMaterial({color:0x0b0b0d,roughness:.35,metalness:.2});
+        const cap=(r,L,m)=>new THREE.Mesh(new THREE.CapsuleGeometry(r,L,4,10),m);
+        for(const x of [-.085,.085]){ const t=cap(.075,.34,tr); t.rotation.x=Math.PI/2; t.position.set(x,.45,-.14); g.add(t);
+          const c=cap(.058,.36,tr); c.position.set(x*1.05,.27,-.33); c.rotation.x=.08; g.add(c);
+          const f=new THREE.Mesh(new THREE.BoxGeometry(.085,.07,.22),sh); f.position.set(x*1.05,.04,-.39); g.add(f); }
+        const im=new Image(), tx=new THREE.Texture(im); im.onload=()=>{ tx.needsUpdate=true; }; im.src=P.pncSeat; tx.encoding=THREE.sRGBEncoding;
+        const W=291*0.00197, H=446*0.00197, pl=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshBasicMaterial({map:tx,transparent:true,alphaTest:.15,toneMapped:false,side:THREE.DoubleSide}));
+        pl.rotation.y=Math.PI; pl.position.set(0,.5+H/2,.06); pl.renderOrder=2; g.add(pl);
+        PNCSEAT={g,A:null}; g.visible=false; }
+      if(M['mecanicien']&&acG){ const A=mkActor(M['mecanicien']); A.place([-7.2,0,-4.5],0); A.play('Observer'); A.object.visible=false; acG.add(A.object); MECH.A=A;
+        if(cabin){ const C=mkActor(M['mecanicien']); C.object.visible=false; cabin.add(C.object); MECH.C=C; } }
       if(M['pnc-cheffe-cabine']&&hostess&&!window.PNC2D&&!PNC.av3){ const A=av(M['pnc-cheffe-cabine']); hostess.clear(); hostess.add(A.visual); W3D.hostessBase=Math.PI/4; W3D.pncAv=A; A.set('idle'); }
       // agents de piste aux deux postes, escalier mobile à la porte passagers
       if(M['agent-piste']) for(const [st,h] of [[BZ.stand,180],[BD.stand,BD.standHdg]]){ const A=av(M['agent-piste']), w=pm(st), q=off2(w,h,15); A.visual.position.set(q.x,(st===BZ.stand?NDB.AP.LFBZ.rwys['27'].elev:NDB.AP.LFBD.rwys['23'].elev)*FT,q.z); A.visual.rotation.y=-(h+180)*Math.PI/180; world.add(A.visual); A.set('idle'); AGENTS.push(A); }
@@ -474,17 +476,62 @@ var W3D = (function(){
     return {people,seated,align,update,allSeated:()=>people.length===wanted&&people.every(p=>p.ph=='assis')}; }
   const MECH={A:null}; const CORX={A:null};
   let PNCSEAT=null; const JSP=[0.05,0,1.86], JSOFF=0.03, JSH=0.0;
-  function pncSeatTick(dt){ if(!PNCSEAT) return; const on=!!S.cabinOk&&S.pncAboard!==false; PNCSEAT.g.visible=on; if(hostess) hostess.visible=!on&&S.pncAboard!==false; if(on) PNCSEAT.A.update(dt); }
-  const PIL={}, PILPOS={L:[-.49,.03,.225],R:[.49,.03,.225]}, PILLOOK={L:'EchangeVersDroite',R:'EchangeVersGauche'};
+  function pncSeatTick(dt){ if(!PNCSEAT) return; const on=!!S.cabinOk&&S.pncAboard!==false; PNCSEAT.g.visible=on; if(hostess) hostess.visible=!on&&S.pncAboard!==false; }
+  const PIL={}, PILPOS={L:[-.49,.03,.155],R:[.49,.03,.155]}, PILLOOK={L:'EchangeVersDroite',R:'EchangeVersGauche'};
   // le pilote de la place où se trouve la caméra n'est pas dessiné (c'est vous) ; l'autre parle, agit ou surveille selon le scénario
+
+  // casquette du PM ramenée à la taille de la tête (surtout l'arrière) ; lunettes reculées sur le nez
+  function fitPmHead(root){ const CAP=/^(Bandeau|Bord de visi|Broche|Couronne|Couture|Galon|Liser|Visi[eè]re|[ÉE]cusson)/, GL=/^(Verre aviateur|Jonc aviateur|Branche dor|Pont nasal|Double pont|Embout)/;
+    root.traverse(o=>{ if(!o.isMesh||!o.geometry) return; const n=o.name.replace(/_/g,' '); if(/^(Cheveux courts|Liser|Broche|Aile brod)/.test(n)||CAP.test(n)||GL.test(n)){ o.visible=false; return; } /* PM tête nue (casquette retirée) */ const cap=CAP.test(n), gl=GL.test(n); if(!cap&&!gl) return;
+      const p=o.geometry.attributes.position; if(!p||p._fit) return; p._fit=1;
+      for(let i=0;i<p.count;i++){ let x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+        if(cap){ const pz=-0.06, py=1.69; x*=0.93; y=py+(y-py)*0.94-0.008; z=pz+(z-pz)*(z>pz?0.84:0.95); }
+        else { const hz=-0.13; z+=0.012; y+=0.004; if(/^(Branche|Embout)/.test(n)&&z>hz) z=hz+(z-hz)*0.78; }
+        p.setXYZ(i,x,y,z); }
+      p.needsUpdate=true; o.geometry.computeBoundingSphere(); }); }
+  // bras des pilotes : IK à 2 os (épaule-coude-main). Au repos les mains sont posées sur les cuisses ;
+  // quand le pilote agit, la main la plus proche va chercher la commande puis revient.
+  const _v=[0,1,2,3,4,5,6].map(()=>new THREE.Vector3()), _q=new THREE.Quaternion(), _q2=new THREE.Quaternion(), _q3=new THREE.Quaternion();
+  function mkArmIK(A,seat){ const B={}; A.visual.traverse(o=>{ if(o.isBone) B[o.name]=o; });
+    const arm=sd=>({u:B['upperarm_'+sd],l:B['lowerarm_'+sd],h:B['hand_'+sd],th:B['thigh_'+sd],ca:B['calf_'+sd],w:0,tw:0,tgt:null,hold:0,sd});
+    const ik={seat,arms:{l:arm('l'),r:arm('r')}}; if(!ik.arms.l.u||!ik.arms.r.u) return null; return ik; }
+  function rotBoneTo(b,from,to){ if(from.lengthSq()<1e-8||to.lengthSq()<1e-8) return; _q.setFromUnitVectors(from.clone().normalize(),to.clone().normalize());
+    b.getWorldQuaternion(_q2); _q2.premultiply(_q); b.parent.getWorldQuaternion(_q3); b.quaternion.copy(_q3.invert().multiply(_q2)); b.updateMatrixWorld(true); }
+  function solveArm(a,T,out){ const S=a.u.getWorldPosition(_v[0]), E=a.l.getWorldPosition(_v[1]), H=a.h.getWorldPosition(_v[2]);
+    const la=S.distanceTo(E), lb=E.distanceTo(H), D=_v[3].subVectors(T,S); let d=D.length(); if(d<1e-4) return; D.divideScalar(d); d=Math.min(la+lb-0.005,Math.max(Math.abs(la-lb)+0.01,d));
+    const ca=(la*la+d*d-lb*lb)/(2*la*d), al=la*ca, h=Math.sqrt(Math.max(0,la*la-al*al));
+    const P=_v[4].copy(out).sub(S); P.addScaledVector(D,-P.dot(D)); if(P.lengthSq()<1e-6) P.set(0,-1,0); P.normalize();
+    const E2=_v[5].copy(S).addScaledVector(D,al).addScaledVector(P,h), T2=_v[6].copy(S).addScaledVector(D,d);
+    rotBoneTo(a.u,new THREE.Vector3().subVectors(E,S),new THREE.Vector3().subVectors(E2,S));
+    const E3=a.l.getWorldPosition(new THREE.Vector3()), H3=a.h.getWorldPosition(new THREE.Vector3()); rotBoneTo(a.l,H3.sub(E3),T2.clone().sub(E3)); }
+  function armTick(A,dt){ const ik=A.ik; if(!ik) return; A.visual.updateMatrixWorld(true);
+    for(const sd of ['l','r']){ const a=ik.arms[sd]; if(!a.th||!a.ca) continue;
+      // repos : main posée sur le milieu de la cuisse
+      const th=a.th.getWorldPosition(new THREE.Vector3()), kn=a.ca.getWorldPosition(new THREE.Vector3()), rest=th.lerp(kn,.55).add(new THREE.Vector3(0,.075,0));
+      if(a.hold>0){ a.hold-=dt; if(a.hold<=0) a.tw=0; }
+      a.w+=(a.tw-a.w)*Math.min(1,dt*(a.tw>a.w?5:3.2)); let T=rest;
+      if(a.tgt&&a.w>0.002){ const g=a.tgt.clone(); ckG.localToWorld(g); T=rest.clone().lerp(g,a.w); } else if(a.tw==0&&a.w<0.002) a.tgt=null;
+      const S=a.u.getWorldPosition(new THREE.Vector3()), out=S.clone().add(new THREE.Vector3(0,-0.6,0)); const side=sd=='l'?-1:1; out.x+=0; 
+      const ow=new THREE.Vector3(side*0.35,-0.5,0.15); ckG.localToWorld(ow.add(ckG.worldToLocal(S.clone()))); solveArm(a,T,ow); } }
+  // demande d'atteinte : rôle (PM = gauche, PF = droite), commande(s) touchée(s)
+  function reach(role,ids){ const seat=role=='PM'||role=='CDB'?'L':role=='PF'||role=='OPL'?'R':null; if(!seat||!PIL[seat]||!PIL[seat].ik||!window.CK||!CK.ctlPos) return;
+    const id=(ids||[]).find(i=>i)||''; let p=CK.ctlPos(id,seat);
+    if(!p&&/^(stick|rotate|pedal)/.test(id)){ const x=PILPOS[seat][0]; p=new THREE.Vector3(x+(seat=='L'?-.12:.12),.72,-.12); }
+    if(!p&&/^(thr|manette|toga)/i.test(id)) p=CK.ctlPos('thrL',seat)||null;
+    if(!p) return; const A=PIL[seat]; const ax=A.object.position.x, sd=seat=='L'?(p.x>ax-0.05?'r':'l'):(p.x<ax+0.05?'l':'r');
+    const a=A.ik.arms[sd]; a.tgt=p.clone().add(new THREE.Vector3(0,0,.03)); a.tw=1; a.hold=1.15; }
   function pilotTick(dt){ if(!PIL.L) return; PIL.t+=dt; const ck=window.CK&&CK.cam, camSeat=ck?ck.seat:'L', cabin=ck&&ck.view=='cabin';
     const s=window.VD&&VD.on&&VD.cur(), spk=s&&(performance.now()<(VD.speakEnd||0)+300||VD.waitSay)?s.r:'', act=s&&s.acts&&s.acts.length&&!s.done?s.r:'';
     const rt=window.CK&&CK.remote&&performance.now()-CK.remote.t<1500&&CK.remote.touch;
     for(const k of ['L','R']){ const A=PIL[k], role=k=='L'?'PM':'PF'; A.object.visible=cabin||camSeat!==k;
       let c=((PIL.t+(k=='L'?0:7))%18)>12?'LectureInstruments':'VeillePoste';
-      if(spk==role||(spk=='CDB'&&k=='L')) c=PILLOOK[k]; else if(act==role||(rt&&window.NET&&NET.peerRole==role)) c='Commandes';
+      if(spk==role||(spk=='CDB'&&k=='L')) c=PILLOOK[k];
       if(A.cur!==c) A.play(c,{loop:true,fade:.35});
-      if(A.object.visible) A.update(dt); } }
+      // vol à distance : la main droite du PM / la main gauche du PF suit la souris du binôme, l'autre main reste sur la cuisse
+      if(A.ik&&window.NET&&NET.conn&&window.CK&&CK.remote&&performance.now()-CK.remote.t<1500&&(CK.remote.who||NET.peerRole)==role&&CK.remote.p){
+        const p=new THREE.Vector3(...CK.remote.p), a=A.ik.arms[k=='L'?'r':'l'], sh=new THREE.Vector3(PILPOS[k][0],1.25,PILPOS[k][2]);
+        if(p.distanceTo(sh)<1.25){ if(!a.fp) a.fp=p.clone(); a.fp.lerp(p,Math.min(1,dt*8)); a.tgt=a.fp.clone(); a.tw=1; a.hold=0.35; } }
+      if(A.object.visible){ A.update(dt); try{ armTick(A,dt); }catch(e){} } } }
   function phId(){ return window.VD&&VDP[VD.ph]?VDP[VD.ph].id:''; }
   // mécanicien : au casque devant le nez ; pour la mise en route il va surveiller le moteur 2 (droite), puis le moteur 1 (gauche),
   // puis il passe à droite devant l'avion, fait le signal visuel au pilote et s'en va par la droite.
@@ -493,7 +540,15 @@ var W3D = (function(){
     LOOK={nose:[-0.5,3.8,0], e2:[2.6,2.4,19.5], e1:[-2.6,2.4,19.5], sig:[0.5,3.8,0]};
   function mWalk(A,pts,cb){ A.follow(pts.map(p=>({position:p,speed:2.1})),cb); }
   function mFace(A,k){ const p=A.object.position, t=LOOK[k]; A.object.rotation.y=Math.atan2(-(t[0]-p.x),-(t[2]-p.z)); }
-  function mechTick(dt){ const A=MECH.A; if(!A) return; const a=S.ac, ph=phId();
+  // briefing du début (bd_meet) : le mécanicien monte à bord et vient à l'entrée du poste, comme le cordo, puis redescend
+  function mechCabinTick(dt){ const C=MECH.C; if(!C) return false; const ph=phId(), s=window.VD&&VD.on&&VD.cur();
+    let want=false; if(ph=='bd_meet'&&VD.steps){ let last=-1; VD.steps.forEach((x,i)=>{ if(x.r=='MECA') last=i; }); want=VD.i<=last; }
+    const pt=(x,y,z,clip,sp)=>({position:[x,y,z],clip,speed:sp});
+    if(want&&(!MECH.cs||MECH.cs=='gone')){ MECH.cs='come'; C.place([-0.83,0,1.25],-Math.PI/2); C.follow([pt(0.02,0,1.4),pt(0.02,0,0.66)],()=>{ MECH.cs='here'; C.object.rotation.y=0; },.85); }
+    if(!want&&(MECH.cs=='come'||MECH.cs=='here')){ MECH.cs='leave'; C.follow([pt(0.02,0,1.4),pt(-0.83,0,1.25)],()=>{ MECH.cs='gone'; C.object.visible=false; },.9); }
+    if(MECH.cs=='here'){ const talk=!!(s&&s.r=='MECA'); const c=talk?'Attente':'Observer'; if(C.cur!==c) C.play(c,{loop:true,fade:.3}); }
+    if(C.object.visible) C.update(dt); return MECH.cs=='come'||MECH.cs=='here'||MECH.cs=='leave'; }
+  function mechTick(dt){ const A=MECH.A; if(!A) return; if(mechCabinTick(dt)){ A.object.visible=false; return; } const a=S.ac, ph=phId();
     const want=a.gnd&&(a.v||0)<0.5&&/^bd_(meet|arr|prep|board|bstart|start|astart|park|deb)$/.test(ph)&&MECH.st!='gone';
     if(!(a.gnd&&(a.v||0)<0.5&&/^bd_(meet|arr|prep|board|bstart|start|astart|park|deb)$/.test(ph))){ if(MECH.st) { MECH.st=''; A.place(MP.nose,0); mFace(A,'nose'); } A.object.visible=false; return; }
     A.object.visible=want; if(!want) return;
@@ -600,5 +655,5 @@ var W3D = (function(){
     buildSky(scene); buildGround(); buildAirports(); buildCabin(ckGroup); try{ buildPnc(); }catch(e){ console.warn('pnc',e); }
     setTimeout(()=>{ try{ loadPack(); }catch(e){ console.warn('pack',e); } },50);
   }
-  return {init,update,elev,toM,pncReset,snapPax,_dbg:{CORDO,PNC,MECH,PIL}};
+  return {init,update,elev,toM,pncReset,snapPax,reach,_dbg:{CORDO,PNC,MECH,PIL}};
 })();

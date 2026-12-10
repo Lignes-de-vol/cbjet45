@@ -259,6 +259,8 @@ const VDP=[
 // ---------- Moteur ----------
 var VD={on:false,role:'PF',lvl:'deb',voice:true,assist:true,chain:false,ph:0,i:0,steps:[],t:0,entered:false,latch:[],saidF:false,
   botT:0,botStage:0,speakEnd:0,log:[],hints:0,shown:false,t0:0,peak:[0,0],rev:false,seats:{},stickHold:null,env:null,scripted:false,warn:'',hiShow:false};
+// la main du pilote (PM à gauche, PF à droite) va chercher la commande ; en session à deux, le binôme le voit aussi
+function pilotReach(r,ids,fromNet){ try{ if(window.W3D&&W3D.reach) W3D.reach(r,ids); if(!fromNet&&window.NET&&NET.conn) NET.send({t:'reach',r,ids}); }catch(e){} }
 function seatOf(r){ if(r=='SOL'||r=='AVION'||r=='ENV') return 'bot'; return VD.seats[r]||'bot'; }
 function expand(steps){
   const out=[];
@@ -349,7 +351,7 @@ VD.step=function(dt){
     if(VD.botStage==1){ VD.botT+=dt;
       const k=VD.latch.indexOf(false);
       if(k>=0 && VD.demo && !VD.shown && a0(s,k)){ VD.shown=true; }
-      if(k>=0 && VD.botT>(VD.demo?0.8:1.1) && performance.now()>VD.speakEnd-350){ const a=s.acts[k]; if(VD.demo&&a.ids[0]) focusCtl(a.ids[0]); a.doit(); flashIds(a.ids); VD.botT=0; VD.shown=false; if(a.check()) VD.latch[k]=true; }
+      if(k>=0 && VD.botT>(VD.demo?0.8:1.1) && performance.now()>VD.speakEnd-350){ const a=s.acts[k]; if(VD.demo&&a.ids[0]) focusCtl(a.ids[0]); pilotReach(s.r,a.ids); a.doit(); flashIds(a.ids); VD.botT=0; VD.shown=false; if(a.check()) VD.latch[k]=true; }
       if(s.clItem && VD.botT>0.8 && performance.now()>VD.speakEnd-350){ if(!eclItemOk(s)){ const [id,k2]=s.clItem; if(!S.ecl.list||S.ecl.list.id!=id) eclOpen(id); S.ecl.idx=k2; S.ecl.mode='list'; eclKey('VALID'); flashIds(['kVALID']); VD.botT=-1.2;
             if(!eclItemOk(s)){ VD.warn='Item non conforme : corrigez la configuration de l\'avion, l\'ordinateur revalidera.'; VD.dirty=true; } } }
       const actsOk=VD.latch.every(Boolean) && (!s.clItem||eclItemOk(s));

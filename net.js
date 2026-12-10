@@ -103,6 +103,7 @@ NET.onData=function(m){
   if(NET.host){
     if(m.t=='role'){ if(m.r==VD.role){ NET.send({t:'roleBusy',r:m.r}); } NET.peerRole=m.r; if(VD.on) VD.seatsUpdate(); netStatus('Connecté'); toast('Votre binôme est '+m.r); NET.renderBar(); }
     else if(m.t=='ctl'){ doCtl(m.d); VD.onUser(m.d.id); }
+    else if(m.t=='reach'){ if(window.pilotReach) pilotReach(m.r,m.ids,true); }
     else if(m.t=='thr'){ S.thr=[m.v[0],m.v[1]]; VD.onUser('thr'); }
     else if(m.t=='stick'){ NET.rStick={x:m.x,y:m.y,t:performance.now()}; }
     else if(m.t=='mcdu'){ mcduKeyPress0(m.k); }

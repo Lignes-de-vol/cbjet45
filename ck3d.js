@@ -4,7 +4,7 @@
 var CK = (function(){
   const X={};
   const PX = 0.00068;               // mètres par pixel de maquette (échelle commune à tous les panneaux)
-  const EYE = { L:new THREE.Vector3(-0.46,1.27,0.10), R:new THREE.Vector3(0.46,1.27,0.10) };   // assis un peu plus haut
+  const EYE = { L:new THREE.Vector3(-0.46,1.27,0.04), R:new THREE.Vector3(0.46,1.27,0.04) };   // assis un peu plus haut
   const VIEWS = {
     seat:   {yaw:0,   pitch:-14, fov:68},
     ovh:    {yaw:16,  pitch:60,  fov:64},
@@ -131,7 +131,7 @@ var CK = (function(){
     sh.moveTo(x,y-r); sh.lineTo(x+W,y-r); sh.quadraticCurveTo(x+W+r,y-r,x+W+r,y); sh.lineTo(x+W+r,y+H); sh.quadraticCurveTo(x+W+r,y+H+r,x+W,y+H+r); sh.lineTo(x,y+H+r); sh.quadraticCurveTo(x-r,y+H+r,x-r,y+H); sh.lineTo(x-r,y); sh.quadraticCurveTo(x-r,y-r,x,y-r);
     const b=Math.min(r,d/2.2), g=new THREE.ExtrudeGeometry(sh,{depth:Math.max(.001,d-2*b),bevelEnabled:true,bevelThickness:b,bevelSize:b*.8,bevelSegments:3,curveSegments:5}); g.translate(0,0,-(d-2*b)/2); g.computeVertexNormals(); return new THREE.Mesh(g,m); }
   function pilotSeat(s){
-    const g=new THREE.Group(); g.position.set(s*0.5,0,0.34);
+    const g=new THREE.Group(); g.position.set(s*0.5,0,0.27);   // un peu plus près de la planche
     const leather=new THREE.MeshStandardMaterial({color:0x26324a,roughness:.62,metalness:.05}), fleece=new THREE.MeshStandardMaterial({color:0xcfc3a6,roughness:.95}),
       metal=new THREE.MeshStandardMaterial({color:0x4a4f55,roughness:.45,metalness:.3}), blk=new THREE.MeshStandardMaterial({color:0x17191c,roughness:.7});
     for(const x of [-.15,.15]){ const r=box(.04,.03,.62,metal); r.position.set(x,.015,0); g.add(r); }           // rails
@@ -139,7 +139,7 @@ var CK = (function(){
     const pl=rbox(.42,.05,.44,.02,blk); pl.position.set(0,.34,.02); g.add(pl);
     const cu=rbox(.46,.1,.46,.045,leather); cu.position.set(0,.41,0); g.add(cu);                               // assise
     const cf=rbox(.42,.03,.42,.014,fleece); cf.position.set(0,.47,-.01); g.add(cf);
-    const bk=new THREE.Group(); bk.position.set(0,.45,.22); bk.rotation.x=-.2; g.add(bk);                   // dossier incliné
+    const bk=new THREE.Group(); bk.position.set(0,.45,.22); bk.rotation.x=.087; g.add(bk);   // dossier à 95° (5° vers l'arrière)                   // dossier incliné
     const lo=rbox(.44,.36,.11,.045,leather); lo.position.set(0,.2,0); bk.add(lo);
     const up=rbox(.4,.28,.1,.045,leather); up.position.set(0,.5,.005); bk.add(up);
     const fc=rbox(.4,.56,.03,.014,fleece); fc.position.set(0,.34,-.058); bk.add(fc);
@@ -264,6 +264,14 @@ var CK = (function(){
     const Q=PX*(root._s||1), lp=root._c?new THREE.Vector3(x*Q-root._w*Q/2,-y*Q+root._h*Q/2,0):new THREE.Vector3(x*Q,-y*Q,0);
     root._g.updateMatrixWorld(true); const wp=root._g.localToWorld(lp), p=ckGroup.worldToLocal(wp.clone()), e=camera.position, dx=p.x-e.x, dy=p.y-e.y, dz=p.z-e.z;
     cam.tYaw=Math.atan2(dx,-dz)/D2R; cam.tPitch=Math.atan2(dy,Math.hypot(dx,dz))/D2R; cam.tFov=fov||38; cam.view=''; return true; }
+  // position (repère du poste) d'une commande affichée en 3D ; côté OPL : on préfère la copie du panneau côté droit
+  function ctlPos(id,side){ const box=document.getElementById('ck3d'); if(!box) return null; let L=[...box.querySelectorAll(`[data-id="${id}"],[data-k="${id}"],[data-ecl="${id}"]`)];
+    if(!L.length&&id=='kVALID') L=[...box.querySelectorAll('[data-k="VALID"],[data-ecl="VALID"]')]; if(!L.length) return null;
+    const pts=[]; for(const el of L){ const root=el.closest('[data-p3d]'); if(!root||!root._g) continue;
+      let x=el.offsetWidth/2, y=el.offsetHeight/2, n=el; while(n&&n!==root){ x+=n.offsetLeft; y+=n.offsetTop; n=n.offsetParent; } if(n!==root) continue;
+      const Q=PX*(root._s||1), lp=root._c?new THREE.Vector3(x*Q-root._w*Q/2,-y*Q+root._h*Q/2,0):new THREE.Vector3(x*Q,-y*Q,0);
+      root._g.updateMatrixWorld(true); pts.push(ckGroup.worldToLocal(root._g.localToWorld(lp))); }
+    if(!pts.length) return null; const sx=side=='R'?.46:-.46; pts.sort((a,b)=>Math.abs(a.x-sx)-Math.abs(b.x-sx)); return pts[0]; }
   function openDoor(o){ X.doorOpen=o; }
   function screenDir(x,y){ const r=renderer.domElement.getBoundingClientRect(); const v=new THREE.Vector3(((x-r.left)/r.width)*2-1,-((y-r.top)/r.height)*2+1,0.5); v.unproject(camera); return v.sub(camera.getWorldPosition(new THREE.Vector3())).normalize(); }
   function bindInput(){
@@ -352,7 +360,7 @@ var CK = (function(){
     setSeat(VD.role=='PM'?'L':'R'); setView('seat');
     ready=true; requestAnimationFrame(frame);
   }
-  Object.assign(X,{init,setView,setSeat,openDoor,setThrDetent,detVal,aimEl,cam,DET});
+  Object.assign(X,{init,ctlPos,setView,setSeat,openDoor,setThrDetent,detVal,aimEl,cam,DET});
   Object.defineProperties(X,{scene:{get:()=>scene},camera:{get:()=>camera},ckGroup:{get:()=>ckGroup},acGroup:{get:()=>acGroup}});
   return X;
 })();

@@ -171,7 +171,7 @@ function ctlAct(el,z,ev){
   if(el.classList.contains('spring')){ el.classList.add('flick'); setTimeout(()=>el.classList.remove('flick'),350); }
   route(d);
 }
-function route(d){ if(window.NET&&NET.guest){ NET.send({t:'ctl',d}); return; } doCtl(d); if(window.VD) VD.onUser(d.id); }
+function route(d){ if(window.NET&&NET.conn&&(VD.role=='PM'||VD.role=='PF')&&window.pilotReach) pilotReach(VD.role,[d.id]); if(window.NET&&NET.guest){ NET.send({t:'ctl',d}); return; } doCtl(d); if(window.VD) VD.onUser(d.id); }
 function doCtl(d){
   const id=d.id, ct=CT[id];
   if(id=='flaps'&&(!d.v||d.v==sw('flaps')||d.dir)){ const fl=['0','1','2','3','FULL'], i=fl.indexOf(sw('flaps')); let st=d.dir||1; if(!d.noBounce&&(i+st>4||i+st<0)) st=-st; d.v=fl[clamp(i+st,0,4)]; }
