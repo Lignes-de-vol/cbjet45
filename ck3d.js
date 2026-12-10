@@ -123,6 +123,30 @@ var CK = (function(){
     ckGroup.add(g); g.updateMatrixWorld(true); return {g,w:w*P,h:h*P};
   }
 
+  // siège pilote : embase sur rails, assise et dossier galbés (cuir bleu nuit + housse mouton), appui-tête, accoudoirs
+  function rbox(w,h,d,r,m){ const sh=new THREE.Shape(), x=-w/2+r, y=-h/2+r, W=w-2*r, H=h-2*r;
+    sh.moveTo(x,y-r); sh.lineTo(x+W,y-r); sh.quadraticCurveTo(x+W+r,y-r,x+W+r,y); sh.lineTo(x+W+r,y+H); sh.quadraticCurveTo(x+W+r,y+H+r,x+W,y+H+r); sh.lineTo(x,y+H+r); sh.quadraticCurveTo(x-r,y+H+r,x-r,y+H); sh.lineTo(x-r,y); sh.quadraticCurveTo(x-r,y-r,x,y-r);
+    const b=Math.min(r,d/2.2), g=new THREE.ExtrudeGeometry(sh,{depth:Math.max(.001,d-2*b),bevelEnabled:true,bevelThickness:b,bevelSize:b*.8,bevelSegments:3,curveSegments:5}); g.translate(0,0,-(d-2*b)/2); g.computeVertexNormals(); return new THREE.Mesh(g,m); }
+  function pilotSeat(s){
+    const g=new THREE.Group(); g.position.set(s*0.5,0,0.34);
+    const leather=new THREE.MeshStandardMaterial({color:0x26324a,roughness:.62,metalness:.05}), fleece=new THREE.MeshStandardMaterial({color:0xcfc3a6,roughness:.95}),
+      metal=new THREE.MeshStandardMaterial({color:0x4a4f55,roughness:.45,metalness:.3}), blk=new THREE.MeshStandardMaterial({color:0x17191c,roughness:.7});
+    for(const x of [-.15,.15]){ const r=box(.04,.03,.62,metal); r.position.set(x,.015,0); g.add(r); }           // rails
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,.3,16),metal); col.position.set(0,.18,.02); g.add(col);
+    const pl=rbox(.42,.05,.44,.02,blk); pl.position.set(0,.34,.02); g.add(pl);
+    const cu=rbox(.46,.1,.46,.045,leather); cu.position.set(0,.41,0); g.add(cu);                               // assise
+    const cf=rbox(.42,.03,.42,.014,fleece); cf.position.set(0,.47,-.01); g.add(cf);
+    const bk=new THREE.Group(); bk.position.set(0,.45,.22); bk.rotation.x=-.2; g.add(bk);                   // dossier incliné
+    const lo=rbox(.44,.36,.11,.045,leather); lo.position.set(0,.2,0); bk.add(lo);
+    const up=rbox(.4,.28,.1,.045,leather); up.position.set(0,.5,.005); bk.add(up);
+    const fc=rbox(.4,.56,.03,.014,fleece); fc.position.set(0,.34,-.058); bk.add(fc);
+    const hr=rbox(.26,.13,.09,.04,leather); hr.position.set(0,.72,.01); bk.add(hr);                       // appui-tête
+    for(const x of [-.17,.17]){ const st=box(.015,.08,.015,metal); st.position.set(x*.5,.65,.01); bk.add(st); }
+    const ar=rbox(.06,.05,.34,.02,leather); ar.position.set(-s*.26,.68,-.04); g.add(ar);                    // accoudoir côté couloir
+    const as=box(.03,.22,.03,metal); as.position.set(-s*.26,.56,.1); g.add(as);
+    const bl=new THREE.Mesh(new THREE.TorusGeometry(.05,.008,6,16,Math.PI),metal); bl.position.set(s*.24,.4,-.12); bl.rotation.y=Math.PI/2; g.add(bl);   // manette de réglage
+    g.userData.pilotAnchor=new THREE.Vector3(0,.47,.05);   // point d'assise pour le pilote (pack à venir)
+    return g; }
   function buildShell(){
     const lining=mat(0xb9bcbf), dark=mat(0x25292d), mid=mat(0x3a3f45), floorM=mat(0x2e3135), seatM=mat(0x1f2a3a);
     // plancher, parois, plafond
@@ -130,7 +154,7 @@ var CK = (function(){
     // console latérale (tablettes)
     for(const s of [-1,1]){ const t=box(0.22,0.06,1.2,mid); t.position.set(s*0.9,0.78,-0.25); ckGroup.add(t); }
     // sièges
-    for(const s of [-1,1]){ const sb=box(0.5,0.12,0.5,seatM); sb.position.set(s*0.5,0.45,0.32); ckGroup.add(sb); const bk=box(0.5,0.75,0.12,seatM); bk.position.set(s*0.5,0.85,0.6); bk.rotation.x=-0.18; ckGroup.add(bk); const hd=box(0.3,0.2,0.1,seatM); hd.position.set(s*0.5,1.32,0.66); ckGroup.add(hd); }
+    X.seatG={}; for(const s of [-1,1]){ const g=pilotSeat(s); ckGroup.add(g); X.seatG[s<0?'L':'R']=g; }
     // cloison arrière + porte du poste
     const back=new THREE.Shape(); back.moveTo(-1.45,-0.45); back.lineTo(1.45,-0.45); back.lineTo(1.45,2.35); back.lineTo(-1.45,2.35); back.lineTo(-1.45,-0.45);
     const hole=new THREE.Path(); hole.moveTo(-0.33,0.02); hole.lineTo(0.33,0.02); hole.lineTo(0.33,1.85); hole.lineTo(-0.33,1.85); hole.lineTo(-0.33,0.02); back.holes.push(hole);
@@ -203,6 +227,8 @@ var CK = (function(){
     const k=Math.min(1,dt*8);
     cam.yaw+=(cam.tYaw-cam.yaw)*k; cam.pitch+=(cam.tPitch-cam.pitch)*k; cam.fov+=(cam.tFov-cam.fov)*k;
     camera.position.copy(EYE[cam.seat]);
+    if(X.seatG){ X.seatG.L.visible=cam.seat!='L'||cam.view=='cabin'; X.seatG.R.visible=cam.seat!='R'||cam.view=='cabin'; }
+    { const ay=Math.abs(((cam.yaw%360)+540)%360-180), b=Math.max(0,Math.min(1,(ay-80)/80)); if(b>0){ const sx=cam.seat=='R'?1:-1; camera.position.x-=sx*0.2*b; camera.position.y+=0.12*b; camera.position.z+=0.12*b; } }
     if(cam.view=='cabin') camera.position.set(0,1.55,0.7);
     camera.rotation.set(cam.pitch*Math.PI/180, cam.yaw*Math.PI/180*-1, 0,'YXZ');
     if(Math.abs(camera.fov-cam.fov)>.01){ camera.fov=cam.fov; camera.updateProjectionMatrix(); }

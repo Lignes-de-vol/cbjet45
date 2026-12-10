@@ -456,13 +456,36 @@ var W3D = (function(){
     return {people,seated,align,update,allSeated:()=>people.length===wanted&&people.every(p=>p.ph=='assis')}; }
   const MECH={A:null}; const CORX={A:null};
   function phId(){ return window.VD&&VDP[VD.ph]?VDP[VD.ph].id:''; }
-  // mécanicien au casque devant le nez, côté gauche : observe, surveille la mise en route, radio, signal
+  // mécanicien : au casque devant le nez ; pour la mise en route il va surveiller le moteur 2 (droite), puis le moteur 1 (gauche),
+  // puis il passe à droite devant l'avion, fait le signal visuel au pilote et s'en va par la droite.
+  // repère avion : nez vers -z, droite = +x ; moteurs arrière de fuselage vers z ≈ +19, x ≈ ±2.6
+  const MP={nose:[-6.5,0,-9], e2:[7.5,0,9], e1:[-7.5,0,9], sig:[7.5,0,-7.5], out:[30,0,-10]},
+    LOOK={nose:[0,1.4,-3], e2:[2.6,2.4,19.5], e1:[-2.6,2.4,19.5], sig:[0,2.2,-1.5]};
+  function mWalk(A,pts,cb){ A.follow(pts.map(p=>({position:p,speed:2.1})),cb); }
+  function mFace(A,k){ const p=A.object.position, t=LOOK[k]; A.object.rotation.y=Math.atan2(-(t[0]-p.x),-(t[2]-p.z)); }
   function mechTick(dt){ const A=MECH.A; if(!A) return; const a=S.ac, ph=phId();
-    const want=a.gnd&&(a.v||0)<0.5&&/^bd_(meet|arr|prep|board|bstart|start|astart|park|deb)$/.test(ph); A.object.visible=want; if(!want){ MECH.sig=0; return; }
-    const s=window.VD&&VD.on&&VD.cur(), talk=!!(s&&s.r=='MECA'), starting=typeof E!=='undefined'&&E.some(e=>e.n2>2&&!e.run), done=typeof E!=='undefined'&&E.every(e=>e.run);
-    let c='Observer'; if(talk) c='ParlerRadio'; else if(starting) c='Surveiller'; else if(done&&ph=='bd_astart'){ if(!MECH.sig){ MECH.sig=1; MECH.sigT=0; } }
-    if(MECH.sig==1){ MECH.sigT+=dt; c='SignalVisuel'; if(MECH.sigT>A.dur('SignalVisuel')+0.3) MECH.sig=2; }
-    if(A.cur!==c) A.play(c,{loop:c!='SignalVisuel',restart:true});
+    const want=a.gnd&&(a.v||0)<0.5&&/^bd_(meet|arr|prep|board|bstart|start|astart|park|deb)$/.test(ph)&&MECH.st!='gone';
+    if(!(a.gnd&&(a.v||0)<0.5&&/^bd_(meet|arr|prep|board|bstart|start|astart|park|deb)$/.test(ph))){ if(MECH.st) { MECH.st=''; A.place(MP.nose,0); mFace(A,'nose'); } A.object.visible=false; return; }
+    A.object.visible=want; if(!want) return;
+    const E2=typeof E!=='undefined'?E:[{},{}], r2=E2[1]&&E2[1].run, r1=E2[0]&&E2[0].run, sp2=E2[1]&&(E2[1].starter||E2[1].n2>1), sp1=E2[0]&&(E2[0].starter||E2[0].n2>1);
+    if(!MECH.st){ MECH.st='nose'; A.place(MP.nose,0); mFace(A,'nose'); }
+    if(/^bd_(park|deb)$/.test(ph)&&MECH.st!='nose'&&!A.moving()&&MECH.st!='toNose'){ MECH.st='toNose'; mWalk(A,[[ -9,0,-12 ],MP.nose],()=>{ MECH.st='nose'; mFace(A,'nose'); }); }
+    const startPh=/^bd_(start|astart)$/.test(ph);
+    if(startPh){
+      if(MECH.st=='nose'&&!r2) { MECH.st='toE2'; mWalk(A,[[-3,0,-11.5],[5,0,-10.5],[9,0,-2],MP.e2],()=>{ MECH.st='e2'; mFace(A,'e2'); }); }
+      else if(MECH.st=='nose'&&r2&&!r1){ MECH.st='e2'; }
+      if(MECH.st=='e2'&&r2&&!A.moving()&&(MECH.t2=(MECH.t2||0)+dt)>2.5){ MECH.t2=0; MECH.st='toE1'; mWalk(A,[[9,0,-2],[5,0,-10.5],[-5,0,-10.5],[-9,0,-2],MP.e1],()=>{ MECH.st='e1'; mFace(A,'e1'); }); }
+      if(MECH.st=='e1'&&r1&&r2&&!A.moving()&&(MECH.t1=(MECH.t1||0)+dt)>2.5){ MECH.t1=0; MECH.st='toSig'; mWalk(A,[[-9,0,-2],[-5,0,-10.5],[3,0,-10.5],MP.sig],()=>{ MECH.st='sig'; MECH.sigT=0; mFace(A,'sig'); }); }
+      if(MECH.st=='sig'){ MECH.sigT+=dt; if(MECH.sigT>A.dur('SignalVisuel')+0.6){ MECH.st='leave'; mWalk(A,[[14,0,-9],MP.out],()=>{ MECH.st='gone'; A.object.visible=false; }); } }
+    }
+    const s=window.VD&&VD.on&&VD.cur(), talk=!!(s&&s.r=='MECA');
+    if(!A.moving()){
+      let c='Observer';
+      if(MECH.st=='sig') c='SignalVisuel';
+      else if(talk) c='ParlerRadio';
+      else if((MECH.st=='e2'&&sp2&&!r2)||(MECH.st=='e1'&&sp1&&!r1)) c='Surveiller';
+      if(A.cur!==c) A.play(c,{loop:c!='SignalVisuel',restart:true});
+    }
     A.update(dt); }
   // cordo V4 : monte l'escalier (vue extérieure), entre par la porte avant, frappe, consulte puis remet le dossier
   function cordo4(dt,want){ const C=CORDO, A=C.A, X=C.X, st=W3D.stairs, sx=st?st.position.x:0, sz=st?st.position.z:0;
