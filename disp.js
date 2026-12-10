@@ -398,7 +398,7 @@ function pageSVG(p){
     s+=`<path d="M 580 178 l 70 -14 v 14 l -70 14 z" stroke="${CG}" fill="none" stroke-width="2"/>`+sv(625,182,String(fl),CG,11,'middle')+`<path d="M 764 178 l -70 -14 v 14 l 70 14 z" stroke="${CG}" fill="none" stroke-width="2"/>`+sv(719,182,String(fl),CG,11,'middle');
     s+=sv(560,252,'ELEV',CW,12,'middle')+sv(785,252,'ELEV',CW,12,'middle')+ptr(530,262+elv/2,elv,true)+br(568,252,38,1)+ptr(786,262+elv/2,elv,false)+br(780,252,38,-1);
     s+=`<path d="M 600 290 l 72 -30 l 72 30 v 6 h -144 z" stroke="${CW}" fill="none" stroke-width="2"/>`;
-    s+=sv(672,318,'RUDDER',CW,12,'middle')+`<path d="M 650 330 v -6 h 44 v 6" stroke="${CW}" fill="none" stroke-width="2"/>`+`<path d="M 660 338 l 12 -10 l 12 10 v 16 h -24 z" stroke="${CG}" fill="#000" stroke-width="2"/>`+sv(672,350,String(Math.round(Math.abs(S.rud))),CG,12,'middle');
+    s+=sv(672,318,'RUDDER',CW,12,'middle')+`<path d="M 650 330 v -6 h 44 v 6" stroke="${CW}" fill="none" stroke-width="2"/>`+(()=>{ const rd=(S.rud||0)+(S.pedal||0)*30, dx=clamp(rd,-30,30)*1.2; return `<path d="M ${660+dx} 338 l 12 -10 l 12 10 v 16 h -24 z" stroke="${CG}" fill="#000" stroke-width="2"/>`+sv(672+dx,350,String(Math.round(Math.abs(rd))),CG,12,'middle'); })();
     const sx=640, y0=372, y1=420, spv=v=>y1-(clamp(v,-2,10)+2)/12*(y1-y0);
     s+=sv(672,366,'STAB',CW,11,'middle')+sl(sx,y0,sx,y1,CW,2)+sv(sx-6,y0+4,'NU',CW,9,'end')+sv(sx-6,y1+4,'ND',CW,9,'end')+`<path d="M ${sx+2} ${spv(S.stab)} l 6 -8 h 16 v 16 h -16 z" stroke="${CG}" fill="#000" stroke-width="1.8"/>`+sv(sx+16,spv(S.stab)+4,Math.abs(S.stab).toFixed(0),CG,11,'middle');
     { const cx=800, cy=372, rr=24, P2=t=>[cx+rr*Math.cos(t*D2R), cy-rr*Math.sin(t*D2R)], p0=P2(-140), p1=P2(-40), q=P2(-90+clamp(S.rud,-10,10)*5);

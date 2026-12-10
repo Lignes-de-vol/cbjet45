@@ -10,6 +10,7 @@ var CK = (function(){
     ovh:    {yaw:16,  pitch:60,  fov:64},
     main:   {yaw:0,   pitch:-22, fov:50},
     ped:    {yaw:30,  pitch:-50, fov:56},     // depuis la place gauche (inversé à droite)
+    cons:   {yaw:40,  pitch:-66, fov:46},     // console arrière (manettes, volets, radio, audio, trims)
     out:    {yaw:0,   pitch:2,   fov:66},
     cabin:  {yaw:180, pitch:-8,  fov:70}
   };
@@ -30,6 +31,11 @@ var CK = (function(){
     // Auvent + FCP, avec l'auvent F/O (copie fonctionnelle)
     const gsSrc=$('#v-main .gs'); const gs=document.createElement('div'); gs.className='p3d gs3d'; gs.appendChild(gsSrc);
     const auv=pnlBy(gsSrc,'AUVENT'); if(auv){ const c=mirrorClone(auv); c._t='AUVENT OPL'; c.querySelector('.pt').textContent=c._t; c._fix=x=>{ const b=x.querySelector('[data-id="chrono"]'); if(b) b.dataset.id='chronoR'; const d=x.querySelector('.chrD'); if(d){ d.dataset.k='chronoR'; const r=S.chronoR; d.textContent=r&&r.shown?String(Math.floor(r.t/60)).padStart(2,'0')+':'+String(Math.floor(r.t)%60).padStart(2,'0'):'CHR'; d.classList.toggle('run',!!(r&&r.run)); } }; c._fix(c); gsSrc.querySelector('.row').appendChild(c); }
+    // FCP comme sur le simulateur : bloc noir CRS 1 / SPEED / HDG, boutons de modes, bloc noir molette DN-UP / ALT / CRS 2
+    { const f=pnlBy(gsSrc,'FLIGHT CONTROL'); const ct=f&&f.querySelector('.ctls'); if(ct&&!ct.querySelector('.fcpG')){ const kids=[...ct.children], fb=ct.querySelector('.fcpb'), i=kids.indexOf(fb);
+        const g1=document.createElement('div'), g2=document.createElement('div'); g1.className='fcpG'; g2.className='fcpG';
+        kids.slice(0,i).forEach(e=>g1.appendChild(e)); kids.slice(i+1).forEach(e=>g2.appendChild(e)); ct.insertBefore(g1,fb); ct.appendChild(g2); f.classList.add('fcp3'); } }
+    gs.querySelectorAll('.pnl').forEach(p=>{ const t=p.querySelector(':scope>.pt'); if(t&&/^AUVENT/.test(t.textContent.trim())) p.classList.add('auv3'); });
     panels.gs=gs;
     // Planche de bord : disposition du poste MAT-FC (photos)
     const mv=$('#v-main');
@@ -47,11 +53,27 @@ var CK = (function(){
     const dcp2=mirrorClone(dcp); dcp2._t='DISPLAY CONTROL PANEL (OPL)'; dcp2.querySelector('.pt').textContent=dcp2._t;
     pu.innerHTML='<div class="pcol pA"></div><div class="pcol pB"></div>'; pu.querySelector('.pA').append(dcp,ecp,rad,tc); pu.querySelector('.pB').append(dcp2,mcdu);
     panels.pu=pu;
+    // Console arrière, disposée comme le pupitre du simulateur MAT-FC (photo), de l'avant vers l'arrière :
+    // spoiler + manettes · ECL / ATC / ELT + volets · 2 boîtiers radio · 2 boîtiers audio · trims + frein de parc
     const pc=document.createElement('div'); pc.className='p3d pc3d';
     const man=pnlBy(pv,'MANETTES'), ecl=pnlBy(pv,'ECL'), trm=pnlBy(pv,'TRIMS'), rtu=pnlBy(pv,'RADIO TUNING');
-    pc.innerHTML='<div class="pcol pC"></div><div class="pcol pD"></div>'; pc.querySelector('.pC').append(man,ecl); pc.querySelector('.pD').append(trm,rtu);
+    pc.innerHTML='<div class="prow r1"></div><div class="prow r2"></div><div class="prow r3"></div><div class="prow r4"></div><div class="prow r5"></div>';
     panels.pc=pc;
     buildQuadrant(man);
+    const spP=document.createElement('div'); spP.className='pnl spl3p'; spP.innerHTML='<div class="pt">SPOILER</div><div class="ctls"></div>';
+    { const c=spP.querySelector('.ctls'), sp=man.querySelector('.splr3'); if(sp) c.appendChild(sp); const bx=document.createElement('div'); bx.className='spBtns';
+      ['spDisarm','audioCancel'].forEach(id=>{ const e=man.querySelector(`.ctl[data-id="${id}"]`); if(e) bx.appendChild(e); }); c.appendChild(bx); }
+    man.querySelectorAll(':scope>.ctls>br,:scope>.ctls>label.note').forEach(e=>e.remove());
+    const blank=document.createElement('div'); blank.className='pnl blank3';
+    const rtu2=mirrorClone(rtu); rtu2._t='RADIO TUNING UNIT (RTU 2)'; rtu2.querySelector('.pt').textContent=rtu2._t; rtu2._fix=x=>{ const d=x.querySelector('.ctls>div:first-child'); if(d) d.className='rtuS'; }; rtu2._fix(rtu2);
+    const acp=side=>{ const d=document.createElement('div'); const k=l=>`<div class="acK"><i></i><span>${l}</span></div>`, tg=(a,b)=>`<div class="acT"><span>${a}</span><i></i><span>${b}</span></div>`;
+      d.className='pnl acp3'; d.innerHTML=`<div class="pt">AUDIO CONTROL PANEL (${side})</div><div class="acG"><div class="acTop">${['VOR 1','VHF 1','VHF 2','INT','PA'].map(k).join('')}</div>
+        <div class="acMid"><div class="acCol">${k('VOR 2')+k('MKR')}</div><div class="acSel" data-p="0"><b></b></div><div class="acCol">${k('ADF 1')+k('ADF 2')}</div></div>
+        <div class="acBot">${k('DME 1')+k('DME 2')+tg('HIGH','LOW')+tg('VOICE','BOTH')+tg('INT','OFF')}</div></div>`;
+      d.addEventListener('click',e=>{ const t=e.target.closest('.acK,.acT,.acSel'); if(!t) return; e.stopPropagation(); audioInit(); sound('click');
+        if(t.classList.contains('acSel')){ t.dataset.p=(+t.dataset.p+1)%5; } else t.classList.toggle('on'); });
+      return d; };
+    pc.querySelector('.r1').append(spP,man,blank); pc.querySelector('.r2').append(ecl); pc.querySelector('.r3').append(rtu,rtu2); pc.querySelector('.r4').append(acp('CDB'),acp('OPL')); pc.querySelector('.r5').append(trm);
     // frein de parc : poignée en T rouge (tirée et tournée = serré)
     { const o=pc.querySelector('.ctl[data-id="pbrake"]'); if(o){ o.classList.add('hid3');
         const h=document.createElement('div'); h.className='pbk3'; h.dataset.tg='pbrake'; h.innerHTML='<div class="pbkW"><div class="pbkH"><i></i></div></div><span>PARKING BRAKE</span><em></em>'; o.parentElement.insertBefore(h,o);
@@ -170,9 +192,10 @@ var CK = (function(){
     const dn=new THREE.Vector3(0,-Math.cos(a),Math.sin(a)*-1); // direction "bas du panneau"
     const puBot=puTop.clone().add(new THREE.Vector3(0,-Math.cos(-a)*r.h,Math.sin(-a)*r.h));
     // console : réduite et légèrement relevée pour rester entièrement devant les yeux (évite les défauts d'affichage)
-    const pcS=0.78, pcw=W('pc')*pcS, pcA=-1.32; placePanel(panels.pc,'pc',new THREE.Vector3(-pcw/2,puBot.y-0.005,puBot.z+0.01),pcA,0,false,pcS);
+    const pcS=0.66, pcw=W('pc')*pcS, pcA=-1.32; placePanel(panels.pc,'pc',new THREE.Vector3(-pcw/2,puBot.y-0.005,puBot.z+0.01),pcA,0,false,pcS);
     const pedTopY=puBot.y; const pdM=ckGroup.children.find(m=>m.geometry&&m.geometry.parameters&&m.geometry.parameters.depth==0.95);
-    if(pdM){ pdM.scale.set(Math.max(puw,pcw)/0.70+0.05,(pedTopY-0.02)/0.55,1); pdM.position.y=(pedTopY-0.02)/2; pdM.position.z=puBot.z+0.33; }
+    const pcLen=H('pc')*pcS*Math.sin(-pcA);
+    if(pdM){ const dz=Math.max(0.95,pcLen+0.12); pdM.scale.set(Math.max(puw,pcw)/0.70+0.05,(pedTopY-0.02)/0.55,dz/0.95); pdM.position.y=(pedTopY-0.02)/2; pdM.position.z=puBot.z+dz/2-0.08; }
   }
 
   // ---------- Caméra et contrôles ----------
@@ -184,7 +207,7 @@ var CK = (function(){
     camera.rotation.set(cam.pitch*Math.PI/180, cam.yaw*Math.PI/180*-1, 0,'YXZ');
     if(Math.abs(camera.fov-cam.fov)>.01){ camera.fov=cam.fov; camera.updateProjectionMatrix(); }
   }
-  function setView(v){ const p=VIEWS[v]; if(!p) return; cam.view=v; const flip=(cam.seat=='R'&&(v=='ped'||v=='ovh'))?-1:1;
+  function setView(v){ const p=VIEWS[v]; if(!p) return; cam.view=v; const flip=(cam.seat=='R'&&(v=='ped'||v=='ovh'||v=='cons'))?-1:1;
     cam.tYaw=p.yaw*flip+(v=='seat'||v=='main'||v=='out'?(cam.seat=='R'?-6:6):0); cam.tPitch=p.pitch; cam.tFov=p.fov;
     if(v=='cabin'&&X.door) openDoor(true);
     $$('#vBar [data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view==v)); }
@@ -238,7 +261,7 @@ var CK = (function(){
         let dyw=((yaw-cam.tYaw+540)%360)-180; cam.tYaw+=dyw*k; cam.tPitch+=(pitch-cam.tPitch)*k; }
       cam.tFov=f1; cam.view=''; },{passive:false,capture:true});
     box.addEventListener('dblclick',e=>{ if(!isCtl(e.target)) setView('seat'); });
-    addEventListener('keydown',e=>{ if(e.target.closest('input,textarea')||S.mcduFocus) return; const k={'1':'seat','2':'main','3':'ovh','4':'ped','5':'out','6':'cabin'}[e.key]; if(k){ setView(k); }
+    addEventListener('keydown',e=>{ if(e.target.closest('input,textarea')||S.mcduFocus) return; const k={'1':'seat','2':'main','3':'ovh','4':'ped','5':'out','6':'cabin','7':'cons'}[e.key]; if(k){ setView(k); }
       if(e.key=='Escape') setView('seat'); });
     // les anciens zooms de zones ne s'appliquent plus
     window.zoomPanel=function(){};

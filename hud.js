@@ -7,7 +7,7 @@
     const ck=$('#ck3d');
     const hud=el(`<div id="hud">
       <div class="hT"><img src="${LOGO}" alt="" class="hLogo"><b>MChaCha</b> · ${BD.cs} Biarritz → Bordeaux <span id="hPh"></span></div>
-      <div class="hV" id="vBar">${[['seat','Siège',1],['main','Planche',2],['ovh','Plafond',3],['ped','Pupitre',4],['out','Dehors',5],['cabin','Cabine',6]].map(([k,n,i])=>`<button data-view="${k}" title="Touche ${i}">${n}</button>`).join('')}</div>
+      <div class="hV" id="vBar">${[['seat','Siège',1],['main','Planche',2],['ovh','Plafond',3],['ped','Pupitre',4],['cons','Console',7],['out','Dehors',5],['cabin','Cabine',6]].map(([k,n,i])=>`<button data-view="${k}" title="Touche ${i}">${n}</button>`).join('')}</div>
       <div class="hR"><select id="hJump" title="Aller directement à une étape (synchronisé en session à deux)"><option value="">Aller à l'étape…</option></select><button id="hRate" title="Accélération du temps">×1</button><button id="hPause">❚❚</button><button id="hVoice" title="Voix">🔊</button><button id="hMenuB">☰ Menu</button></div>
     </div>`);
     document.body.appendChild(hud);
@@ -223,23 +223,39 @@
       <g id="sbIas"><g filter="url(#asSh)"><path d="M-2.6,0 L-1.4,-80 L0,-90 L1.4,-80 L2.6,0 L3.2,22 L-3.2,22 Z" fill="#f6f6f2"/><rect x="-5" y="14" width="10" height="14" rx="2" fill="#1b1d20"/></g>
         <circle r="8.5" fill="url(#asHub)" stroke="#000" stroke-width="1"/><circle r="2.2" fill="#0a0a0a"/></g>
       <ellipse cx="-14" cy="-46" rx="74" ry="44" fill="url(#asGl)" transform="rotate(-18)"/></svg>`; }
-  function alt(){ let t=''; for(let i=0;i<50;i++){ const a=i*7.2*Math.PI/180, big=i%5==0; t+=`<line x1="${Math.sin(a)*92}" y1="${-Math.cos(a)*92}" x2="${Math.sin(a)*(92-(big?13:7))}" y2="${-Math.cos(a)*(92-(big?13:7))}" stroke="#fff" stroke-width="${big?2.2:1.2}"/>`; }
-    for(let i=0;i<10;i++){ const a=i*36*Math.PI/180; t+=`<text x="${Math.sin(a)*68}" y="${-Math.cos(a)*68+6}" fill="#fff" font-size="18" font-weight="700" text-anchor="middle">${i}</text>`; }
-    return `<svg viewBox="-110 -110 220 220"><circle r="108" fill="#15171a"/><circle r="98" fill="#060708"/>${t}
-      <rect x="-40" y="-34" width="80" height="26" rx="3" fill="#000" stroke="#777"/><text id="sbAltD" y="-15" fill="#fff" font-size="18" font-family="B612 Mono,monospace" text-anchor="middle">0</text>
-      <rect x="-30" y="30" width="60" height="20" rx="3" fill="#000" stroke="#777"/><text id="sbBaro" y="45" fill="#5dd2ff" font-size="13" font-family="B612 Mono,monospace" text-anchor="middle">1013</text>
-      <text y="22" fill="#9aa3ad" font-size="10" text-anchor="middle">ALT FT</text>
-      <g id="sbAlt"><path d="M-4,10 L0,-86 L4,10 Z" fill="#f2f2f2"/><circle r="9" fill="#2b2f34" stroke="#888"/></g></svg>`; }
+  // altimètre de secours, avec en bas l'anémomètre à bandeau (actif à partir de 60 kt), comme sur le simulateur réel
+  function alt(){ let t=''; for(let i=0;i<50;i++){ const a=i*7.2*Math.PI/180, big=i%5==0; t+=`<line x1="${(Math.sin(a)*92).toFixed(1)}" y1="${(-Math.cos(a)*92).toFixed(1)}" x2="${(Math.sin(a)*(92-(big?13:7))).toFixed(1)}" y2="${(-Math.cos(a)*(92-(big?13:7))).toFixed(1)}" stroke="#f4f4f0" stroke-width="${big?2.4:1.2}"/>`; }
+    for(let i=0;i<10;i++){ const a=i*36*Math.PI/180; t+=`<text x="${(Math.sin(a)*70).toFixed(1)}" y="${(-Math.cos(a)*70+6).toFixed(1)}" fill="#f4f4f0" font-size="17" font-weight="700" text-anchor="middle">${i}</text>`; }
+    const K=1.5; let tp=''; for(let v=40;v<=400;v+=5){ const x=v*K, maj=v%20==0, mid=v%10==0; tp+=`<line x1="${x}" y1="0" x2="${x}" y2="${maj?9:mid?6:4}" stroke="#f4f4f0" stroke-width="${maj?1.6:1}"/>`+(maj?`<text x="${x}" y="20" fill="#f4f4f0" font-size="11" font-weight="700" text-anchor="middle">${v}</text>`:''); }
+    return `<svg viewBox="-110 -110 220 220"><defs><clipPath id="sbTapeC"><rect x="-44" y="50" width="88" height="25" rx="2"/></clipPath>
+      <radialGradient id="alBez" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#3a3e43"/><stop offset="1" stop-color="#0c0d0f"/></radialGradient></defs>
+      <circle r="109" fill="url(#alBez)"/><circle r="98" fill="#060708" stroke="#4a4f55"/>${t}
+      <text y="-48" fill="#f4f4f0" font-size="10" font-weight="700" text-anchor="middle" letter-spacing="1">ALT</text>
+      <rect x="-30" y="-40" width="60" height="22" rx="2" fill="#000" stroke="#8a9096"/><text id="sbAltD" y="-23" fill="#f4f4f0" font-size="16" font-family="B612 Mono,monospace" text-anchor="middle">00000</text>
+      <text id="sbBaro" x="-56" y="30" fill="#f4f4f0" font-size="11" font-family="B612 Mono,monospace" text-anchor="middle">1013</text>
+      <text id="sbBaroIn" x="56" y="30" fill="#f4f4f0" font-size="11" font-family="B612 Mono,monospace" text-anchor="middle">2992</text>
+      <rect x="-45" y="49" width="90" height="27" rx="3" fill="#000" stroke="#8a9096"/>
+      <g clip-path="url(#sbTapeC)"><g id="sbIas" transform="translate(${-60*K} 51)">${tp}</g><rect id="sbIasOff" x="-44" y="50" width="88" height="25" fill="#000" opacity=".55"/></g>
+      <path d="M0,50 l-5,-7 h10 z" fill="#f4f4f0"/><line x1="0" y1="50" x2="0" y2="64" stroke="#ffd21a" stroke-width="2"/>
+      <text y="88" fill="#f4f4f0" font-size="9" font-weight="700" text-anchor="middle" letter-spacing="1">IAS</text>
+      <g id="sbAlt"><path d="M-3.5,10 L0,-88 L3.5,10 Z" fill="#f6f6f2"/><circle r="8" fill="#2b2f34" stroke="#000"/></g>
+      <circle cx="78" cy="78" r="9" fill="#1a1c1f" stroke="#555"/></svg>`; }
+  // compas de secours (bandeau de cap)
+  function cmp(){ let t=''; for(let h=0;h<720;h+=5){ const x=h*2, v=h%360; t+=`<line x1="${x}" y1="0" x2="${x}" y2="${v%30==0?9:5}" stroke="#111" stroke-width="1.2"/>`+(v%30==0?`<text x="${x}" y="22" fill="#111" font-size="12" font-weight="700" text-anchor="middle">${{0:'N',90:'E',180:'S',270:'W'}[v]||v/10}</text>`:''); }
+    return `<svg viewBox="-60 -2 120 30"><defs><clipPath id="sbCmpC"><rect x="-56" y="0" width="112" height="26"/></clipPath></defs><rect x="-58" y="-1" width="116" height="28" rx="3" fill="#e9e9e4" stroke="#333"/>
+      <g clip-path="url(#sbCmpC)"><g id="sbCmp">${t}</g></g><path d="M0,26 l-4,-6 h8 z" fill="#111"/><line x1="0" y1="0" x2="0" y2="12" stroke="#d4141c" stroke-width="1.4"/></svg>`; }
   function build(){ const c=document.querySelector('.mp3d .sbiC')||document.querySelector('.sbiC'); if(!c) return false;
-    c.innerHTML=`<div class="sbx">${att()}</div><div class="sbx">${asi()}</div><div class="sbx">${alt()}</div><div class="sbl">STANDBY</div>`; c.classList.add('sb2'); return true; }
+    c.innerHTML=`<div class="sbx">${att()}</div><div class="sbx">${alt()}</div><div class="sbc">${cmp()}</div><div class="sbl">STANDBY</div>`; c.classList.add('sb2'); return true; }
   let ok=build(); const q=s=>document.getElementById(s);
   setInterval(()=>{ if(!ok){ ok=build(); if(!ok) return; } if(typeof S=='undefined'||!S.ac) return; const a=S.ac, pw=true;
     const A=q('sbAtt'), B=q('sbBank'), I=q('sbIas'), L=q('sbAlt');
     if(A){ A.setAttribute('transform',`rotate(${-(a.bank||0)}) translate(0 ${(a.pitch||0)*3})`); B.setAttribute('transform',`rotate(${-(a.bank||0)})`); }
-    if(I) I.setAttribute('transform',`rotate(${asiAng(pw?(a.ias||0):0)})`);
+    // bandeau anémométrique : bloqué en butée à 60 kt en dessous (actif à partir de 60 kt)
+    if(I){ const v=Math.max(60,Math.min(400,a.ias||0)); I.setAttribute('transform',`translate(${(-v*1.5).toFixed(1)} 51)`); const o=q('sbIasOff'); if(o) o.setAttribute('opacity',(a.ias||0)<60?'.45':'0'); }
+    const C=q('sbCmp'); if(C){ const hd=((a.hdg||0)%360+360)%360; C.setAttribute('transform',`translate(${(-(hd+360)*2).toFixed(1)} 0)`); }
     const baro=S.dcp&&!S.dcp.std?(S.dcp.qnh||1013):1013, h=a.alt||0;
     if(L) L.setAttribute('transform',`rotate(${(h%1000)/1000*360})`);
-    const d=q('sbAltD'); if(d) d.textContent=Math.round(h/10)*10; const br=q('sbBaro'); if(br) br.textContent=(S.dcp&&S.dcp.std)?'STD':String(baro);
+    const d=q('sbAltD'); if(d) d.textContent=String(Math.max(0,Math.round(h/20)*20)).padStart(5,'0'); const br=q('sbBaro'); if(br) br.textContent=String(baro); const bi=q('sbBaroIn'); if(bi) bi.textContent=String(Math.round(baro*2.95300)).padStart(4,'0');
   },100);
 })();
 // ===================== Dialogue de l'hôtesse au seuil du poste =====================

@@ -31,7 +31,7 @@ body.mode3d .app{position:fixed!important;left:-40000px!important;top:0;width:16
 /* pupitre */
 .pu3d,.pc3d{display:flex;gap:10px;padding:12px;background:#b3b7bb;border-radius:8px;width:max-content;align-items:flex-start}
 .pu3d .pcol,.pc3d .pcol{display:flex;flex-direction:column;gap:10px}
-.pu3d .pA{width:440px}.pu3d .pB{width:470px}.pc3d .pC{width:330px}.pc3d .pD{width:470px}
+.pu3d .pA{width:440px}.pu3d .pB{width:470px}
 /* manettes à crans */
 .quad{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;margin:0 6px}
 .qTrack{position:relative;width:150px;height:250px;background:linear-gradient(90deg,#0e1013 0,#0e1013 44%,#2a2e33 44%,#2a2e33 56%,#0e1013 56%);border-radius:6px;box-shadow:inset 0 0 0 2px #444}
@@ -98,6 +98,7 @@ body.mode3d #vdCard.hudP .lh::before{content:"⠿";color:#c026a8;margin-right:4p
 .mp3d .mS{width:150px!important}
 .sbiC.sb2{display:flex;flex-direction:column;gap:6px;align-items:center;background:#1b1e22;padding:8px 6px;border-radius:10px;box-shadow:inset 0 0 0 2px #3a3f45}
 .sbiC.sb2 .sbx{width:132px;height:132px}.sbiC.sb2 .sbx svg{width:100%;height:100%;display:block;font-family:"Barlow Condensed",sans-serif}
+.sbiC.sb2 .sbc{width:132px;height:33px}.sbiC.sb2 .sbc svg{width:100%;height:100%;display:block;font-family:"Barlow Condensed",sans-serif}
 .sbiC.sb2 .sbl{font:700 10px "Barlow Condensed",sans-serif;letter-spacing:.18em;color:#9aa3ad}
 .gs3d{padding-bottom:34px!important;overflow:visible}
 .gs3d .pnl{overflow:visible}
@@ -137,3 +138,59 @@ body.mode3d #vdCard.hudP.cmp{width:auto;max-width:min(760px,calc(100vw - 20px))}
 .pbk3 em{font:700 11px "B612 Mono",monospace;font-style:normal;color:#5dff94}.pbk3.on em{color:#ff5a4a}
 .pbk3.tgt{outline:3px solid #ff2bd6;outline-offset:2px}
 .pc3d .hid3{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;overflow:hidden!important}
+
+/* ===== Console arrière façon simulateur MAT-FC ===== */
+.pc3d{flex-direction:column;gap:8px;width:760px;background:#b9bdc1}
+.pc3d .prow{display:flex;gap:8px;align-items:stretch;width:100%}
+body .pc3d .pnl{background:radial-gradient(circle at 8px 8px,#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),radial-gradient(circle at calc(100% - 8px) 8px,#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),radial-gradient(circle at 8px calc(100% - 8px),#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),radial-gradient(circle at calc(100% - 8px) calc(100% - 8px),#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),#141618!important;border-radius:6px;box-shadow:inset 0 0 0 2px #2b2f33;margin:0}
+body .pc3d .pnl>.pt{color:#d9dee3;background:transparent;font-size:10px;letter-spacing:.08em}
+body .pc3d .r1 .pnl{background:radial-gradient(circle at 8px 8px,#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),radial-gradient(circle at calc(100% - 8px) 8px,#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),radial-gradient(circle at 8px calc(100% - 8px),#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),radial-gradient(circle at calc(100% - 8px) calc(100% - 8px),#c3c9ce 0 1.2px,#5c636a 1.8px 2.6px,#1a1d20 3px 3.8px,transparent 4.2px),#c9cdd1!important}body .pc3d .r1 .pnl>.pt{color:#33383d;text-shadow:none}
+.pc3d .spl3p{width:170px;flex:none}.pc3d .spl3p .ctls{display:flex;flex-direction:column;align-items:center;gap:8px}
+.pc3d .spl3p .splr3 span{color:#2a2f34}.pc3d .spl3p .splr3 em{color:#2a2f34;right:-62px}
+.pc3d .spBtns{display:flex;gap:8px}.pc3d .spBtns .lbl{display:none}
+.pc3d .r1 .pnl:nth-child(2){flex:1}
+.pc3d .blank3{width:150px;flex:none}
+.pc3d .r2 .pnl{flex:1}.pc3d .r2 .ctls{align-items:center;justify-content:space-between}
+.pc3d .r3 .pnl,.pc3d .r4 .pnl{flex:1;min-width:0}
+.pc3d .r5 .pnl{flex:1}.pc3d .r5 .ctls{justify-content:space-around;align-items:center}
+.pc3d .lbl,.pc3d .val{color:#e8edf2}
+.pc3d .r1 .lbl,.pc3d .r1 .val{color:#2a2f34}
+/* boîtiers audio (décor fonctionnel : potentiomètres tirés/enfoncés, sélecteur) */
+.acp3 .acG{display:flex;flex-direction:column;gap:6px;padding:6px 8px 8px}
+.acp3 .acTop,.acp3 .acBot{display:flex;justify-content:space-between}
+.acp3 .acMid{display:flex;justify-content:space-between;align-items:center}
+.acp3 .acCol{display:flex;flex-direction:column;gap:6px}
+.acp3 .acK{display:flex;flex-direction:column-reverse;align-items:center;gap:2px;cursor:pointer;width:52px}
+.acp3 .acK span,.acp3 .acT span{font:700 10px "Barlow Condensed",sans-serif;color:#f2f4f6;letter-spacing:.04em}
+.acp3 .acK i{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3a3d40,#0b0c0d 70%);box-shadow:0 0 0 3px #d9dde0,0 2px 4px #000;position:relative}
+.acp3 .acK i::after{content:"";position:absolute;left:11px;top:3px;width:2px;height:8px;background:#e9ecef;border-radius:1px}
+.acp3 .acK.on i{box-shadow:0 0 0 3px #d9dde0,0 0 0 6px #5dff9466,0 4px 6px #000}
+.acp3 .acT{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;width:46px}
+.acp3 .acT i{width:12px;height:16px;border-radius:6px;background:linear-gradient(#f4f4f4,#9aa0a6);box-shadow:0 0 0 2px #555;transform:translateY(-3px);transition:transform .2s}
+.acp3 .acT.on i{transform:translateY(3px)}
+.acp3 .acSel{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f2f2f2,#b9bdc1 70%);box-shadow:0 3px 6px #000a;cursor:pointer;position:relative}
+.acp3 .acSel b{position:absolute;left:30px;top:6px;width:4px;height:26px;background:#111;border-radius:2px;transform-origin:2px 26px;transition:transform .25s;transform:rotate(-60deg)}
+.acp3 .acSel[data-p="1"] b{transform:rotate(-30deg)}.acp3 .acSel[data-p="2"] b{transform:rotate(0)}.acp3 .acSel[data-p="3"] b{transform:rotate(30deg)}.acp3 .acSel[data-p="4"] b{transform:rotate(60deg)}
+/* ===== Bandeau PA (FCP) et auvents façon simulateur ===== */
+.fcp3>.ctls{align-items:center;gap:10px}
+.fcp3 .fcpG{display:flex;gap:14px;align-items:center;background:#121416;border-radius:6px;padding:8px 14px;box-shadow:inset 0 0 0 2px #2b2f33}
+.fcp3 .fcpG .lbl,.fcp3 .fcpG .val{color:#f2f4f6}
+.auv3>.ctls{display:grid!important;grid-template-columns:auto auto auto auto;grid-template-areas:"chr st gp ." "chd big big gs";gap:6px 8px;align-items:center;background:#c9cdd1;border-radius:6px;padding:6px}
+.auv3 .ctl[data-id^="chrono"]{grid-area:chr}.auv3 .chrD{grid-area:chd}
+.auv3 .big{grid-area:big;display:flex;gap:8px}
+.auv3 .ctl[data-id="stallL"]{grid-area:st}.auv3 .ctl[data-id="gpwsL"]{grid-area:gp}.auv3 .ctl[data-id="gsL"]{grid-area:gs}
+
+.pc3d .rtuS{font:12px/17px "B612 Mono",monospace;background:#020303;color:#fff;padding:4px 8px;border-radius:4px;white-space:pre;width:100%;margin-bottom:4px;border:4px solid #0c0d0f;box-sizing:border-box}
+.fcp3 .fcpG{background:radial-gradient(circle at 6px 6px,#c3c9ce 0 1.2px,#5c636a 1.6px 2.6px,#1a1d20 3px 3.6px,transparent 4.2px),radial-gradient(circle at calc(100% - 6px) 6px,#c3c9ce 0 1.2px,#5c636a 1.6px 2.6px,#1a1d20 3px 3.6px,transparent 4.2px),radial-gradient(circle at 6px calc(100% - 6px),#c3c9ce 0 1.2px,#5c636a 1.6px 2.6px,#1a1d20 3px 3.6px,transparent 4.2px),radial-gradient(circle at calc(100% - 6px) calc(100% - 6px),#c3c9ce 0 1.2px,#5c636a 1.6px 2.6px,#1a1d20 3px 3.6px,transparent 4.2px),#121416!important}
+/* boutons ronds blancs (IDENT, COM, NAV…) comme sur le pupitre réel */
+body.school .pc3d .mb.round .btn{background:radial-gradient(circle at 40% 35%,#ffffff,#d5d8db 70%,#9aa0a6)!important;box-shadow:0 0 0 2px #2b2f33,0 2px 3px #000!important}
+/* voyants d'auvent : verres teintés même éteints (rouge STALL/GPWS/MASTER WARNING, jaune MASTER CAUTION et G/S) */
+body.school .auv3 .ctl[data-id="stallL"] .box,body.school .auv3 .ctl[data-id="gpwsL"] .box,body.school .auv3 .ctl[data-id="mw"] .box{background:#8e1616!important}
+body.school .auv3 .ctl[data-id="mc"] .box,body.school .auv3 .ctl[data-id="gsL"] .box{background:#b8a21c!important}
+body.school .auv3 .box span{color:#1d0b0b!important;text-shadow:none!important}
+body.school .auv3 .box span.r,body.school .auv3 .box span.a,body.school .auv3 .box span.g,body.school .auv3 .box span.w{color:#fff!important;text-shadow:0 0 6px #fff!important}
+body.school .auv3 .ctl[data-id="mw"] .box:has(span.r),body.school .auv3 .ctl[data-id="stallL"] .box:has(span.r),body.school .auv3 .ctl[data-id="gpwsL"] .box:has(span.r){background:#ff2a2a!important;box-shadow:0 0 14px #ff3b3b,0 0 0 2px #e9eaeb!important}
+body.school .auv3 .ctl[data-id="mc"] .box:has(span.a),body.school .auv3 .ctl[data-id="gsL"] .box:has(span.a){background:#ffd21a!important;box-shadow:0 0 14px #ffd21a,0 0 0 2px #e9eaeb!important}
+/* carte de démonstration : la colonne « En attente » garde une largeur lisible */
+body.mode3d #vdCard.hudP .vrow{grid-template-columns:minmax(130px,1fr) minmax(170px,1.3fr) minmax(0,230px)!important}
+body.mode3d #vdCard.hudP:not(.cmp) [data-vd="skip"]{max-width:230px}
