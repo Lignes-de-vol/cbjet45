@@ -609,3 +609,27 @@ body.school #v-ovh .pb.vlv:not(.bk) .box span{color:#222!important;text-shadow:n
 .prepDoc .fv{font:700 13px ui-monospace,Consolas,monospace}
 .prepDoc tr.tot td{border-top:1.5px solid #17202c;font-weight:700}
 .prepDoc button.pri{background:#2a5bd7;color:#fff;border-color:#2a5bd7}
+.carton .cr.big .c.sk.w4{grid-column:1/-1;min-height:150px}
+/* accès aux panneaux 2D : petit tableau de bord schématique */
+#flBar{flex-direction:column;align-items:stretch;gap:3px;padding:6px 6px 4px}
+#flBar .flT{font:700 10px system-ui,sans-serif;color:#aab6c2;letter-spacing:.06em;text-transform:uppercase;text-align:center}
+#flBar .flMap{width:196px;height:auto;display:block}
+#flBar .flz{cursor:pointer}
+#flBar .flz .p{fill:#3a434d;stroke:#8795a3;stroke-width:1}
+#flBar .flz:hover .p{fill:#4d5b69;stroke:#cfe0f0}
+#flBar .flz.on .p{fill:#2a5bd7;stroke:#9fc0ff}
+#flBar .flz .s{fill:#0e1418;stroke:#5e6b78;stroke-width:.6}
+#flBar .flz .d{fill:#c9d3dc}
+#flBar .flz .l{stroke:#c9d3dc;stroke-width:2.2;stroke-linecap:round}
+#flBar .flz text{font:700 7.5px system-ui,sans-serif;fill:#eef3f7;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:#1b2127;stroke-width:2px}
+#flBar .seat{fill:#262c33;stroke:#4a545e}
+#flBar .st{font:600 8px system-ui,sans-serif;fill:#7d8a96;text-anchor:middle}
+#flBar [data-prepbtn]{justify-content:center}
+#revDlg .rvWide{max-width:620px}
+#revDlg .rvSol{max-height:46vh;overflow:auto;margin:8px 0;padding:6px 8px 6px 28px;background:#f5f7fa;border-radius:8px;font:13px/1.45 system-ui,sans-serif;text-align:left;color:#1b2430}
+#revDlg .rvSol li{margin:2px 0}
+#revDlg .rvSol li b{display:inline-block;min-width:34px;font-size:11px;color:#55606d}
+#revDlg .rvSol li i{color:#2a5bd7;font-style:normal}
+#revDlg .rvSol li.me{font-weight:600}
+#revDlg .rvSol li.me.dn::marker{color:#1fa64a}
+#revDlg .rvSol li.me.td{background:#fff1dc;border-radius:4px}

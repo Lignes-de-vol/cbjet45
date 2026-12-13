@@ -6,7 +6,7 @@
   function build(){
     const ck=$('#ck3d');
     const hud=el(`<div id="hud">
-      <div class="hT"><img src="${LOGO}" alt="" class="hLogo"><b>MChaCha</b> · ${BD.cs} Biarritz → Bordeaux <span id="hPh"></span></div>
+      <div class="hT"><img src="${LOGO}" alt="" class="hLogo"><b>MChaCha</b> · <span id="hFlt">${FLT.info().cs} ${FLT.info().title}</span> <span id="hPh"></span></div>
       <div class="hV" id="vBar">${[['seat','Siège',1],['main','Planche',2],['ovh','Plafond',3],['ped','Pupitre',4],['cons','Console',7],['out','Dehors',5],['cabin','Cabine',6]].map(([k,n,i])=>`<button data-view="${k}" title="Touche ${i}">${n}</button>`).join('')}</div>
       <div class="hR"><select id="hJump" title="Aller directement à une étape (synchronisé en session à deux)"><option value="">Aller à l'étape…</option></select><button id="hRate" title="Accélération du temps">×1</button><button id="hPause">❚❚</button><button id="hVoice" title="Voix">🔊</button><button id="hMenuB">☰ Menu</button></div>
     </div>`);
@@ -22,33 +22,40 @@
     const J=$('#hJump'); J.innerHTML+=PH().map((p,i)=>`<option value="${i}">${i+1}. ${esc(p.n)}</option>`).join('');
     J.onchange=()=>{ const v=J.value; J.value=''; if(v==='') return; jumpTo(+v); };
     const m=el(`<div id="hMenu"><div class="hmIn">
-      <div class="hmH"><img src="${LOGO}" alt="MChaCha" class="hmLogo"><div style="flex:1"><h2>MChaCha · Vol Biarritz → Bordeaux</h2><p>${BD.cs} · CRJ (CBJET-45) · ${BD.pax} passagers · FL ${BD.fl} · de l'arrivée à l'avion à la sortie de l'avion à Mérignac</p></div><button class="hmX" id="hmX">✕</button></div>
-      <h3>1. Mode</h3>
+      <div class="hmH"><img src="${LOGO}" alt="MChaCha" class="hmLogo"><div style="flex:1"><h2 id="hmTitle"></h2><p id="hmSub"></p></div><button class="hmX" id="hmX">✕</button></div>
+      <h3>1. Vol</h3>
+      <div class="hmModes hmFlt">
+        <button data-flt="bb"><b>⟲ Biarritz → Biarritz</b><span>MT 110 BA · vol local : départ VAVIX 3W piste 27, FL 100, transition BIDAC pour l'ILS 27, retour au poste sur GPU.</span><i>LFBZ → LFBZ</i></button>
+        <button data-flt="bd"><b>✈ Biarritz → Bordeaux</b><span>MT 200 DU · départ VAVIX 3W, FL 140, arrivée VAVIX 1Z, ILS 23 à Mérignac, retour au poste sur GPU.</span><i>LFBZ → LFBD</i></button>
+      </div>
+      <h3>2. Mode</h3>
       <div class="hmModes">
         <button data-mode="demo"><b>▶ Démonstration</b><span>L'ordinateur joue le PF et le PM, le mécanicien, l'hôtesse et le contrôle. Vous regardez et écoutez.</span><i>Facile</i></button>
         <button data-mode="PM"><b>Je suis PM</b><span>Place gauche (CDB) : vous roulez et faites les actions du PM. L'ordinateur joue le PF.</span><i>Moyen</i></button>
         <button data-mode="PF"><b>Je suis PF</b><span>Place droite (OPL). L'ordinateur joue le PM (CDB, place gauche).</span><i>Moyen</i></button>
-        <button data-mode="prep"><b>🗂 Préparer le vol</b><span>Dans l'ordre du vrai simulateur : dossier, carburant, limitation structurale, table de limitation de Biarritz, cartons, fiches de Biarritz et de Bordeaux.</span><i>Préparation</i></button>
+        <button data-mode="prep"><b>🗂 Préparer le vol</b><span>Dans l'ordre du vrai simulateur : dossier, carburant, limitation structurale, table de limitation de Biarritz, cartons et fiches du vol choisi.</span><i>Préparation</i></button>
         <button data-mode="rev"><b>📘 Réviser les procédures</b><span>On vous montre le déclencheur d'une procédure (BEFORE START, AFTER TAKE OFF…), puis vous la faites seule, check-list comprise.</span><i>Par cœur</i></button>
         <button data-mode="free"><b>Cockpit libre</b><span>Sans scénario : vous manipulez toutes les commandes, l'avion réagit (choisissez la situation de départ).</span><i>Entraînement</i></button>
         <button data-mode="net"><b>À deux à distance</b><span>Chacun chez soi : vous voyez le curseur (ou le doigt) de votre binôme en magenta.</span><i>Difficile</i></button>
       </div>
       <div id="hmNet"></div>
-      <h3>2. Niveau</h3>
+      <h3>3. Niveau</h3>
       <div class="hmSeg" data-set="lvl"><button data-v="deb">Débutant : annonces affichées, commandes montrées</button><button data-v="conf">Confirmé : vous annoncez seul (bouton Aide)</button></div>
-      <h3 id="hmPhT">3. Commencer à</h3>
+      <h3 id="hmPhT">4. Commencer à</h3>
       <select id="hmPh"></select><div id="hmRev" style="display:none"><select id="hmRevP"></select><div class="hmSeg" id="hmRevR"><button data-v="PF">Je fais le PF (place droite)</button><button data-v="PM">Je fais le PM (place gauche)</button></div></div><select id="hmFree" style="display:none">
         <option value="bdcold">Avion froid au parking de Biarritz (porte ouverte)</option><option value="bdpwr">Avion sous tension sur APU</option><option value="bdready">Prêt pour la mise en route</option>
         <option value="bdastart">Moteurs en route, au parking</option><option value="bdhp">Au point d'attente piste 27</option><option value="bdlineup">Aligné piste 27</option>
         <option value="bdclimb">En montée après le décollage</option><option value="bdcrz">En croisière au FL 140</option><option value="bdapp">En approche de Bordeaux</option><option value="bdlanded">Au sol à Bordeaux après l'atterrissage</option><option value="bdparked">Au parking de Bordeaux, moteurs arrêtés</option></select>
-      <div class="hmGo"><button id="hmStart" class="pri">▶ Commencer le vol</button><label><input type="checkbox" id="hmOne"> seulement cette étape</label></div>
+      <div class="hmGo"><button id="hmStart" class="pri">▶ Commencer le vol</button><label><input type="checkbox" id="hmOne"> seulement cette étape</label><label id="hmGaL"><input type="checkbox" id="hmGa"> remise de gaz à la 1<sup>re</sup> approche</label></div>
       <p class="hmNote">Commandes : glisser pour regarder, molette ou pincement pour zoomer (vers le pointeur), double-clic ou <kbd>Échap</kbd> pour revenir au siège, touches <kbd>1</kbd>…<kbd>6</kbd> pour les vues. Manettes à 5 crans sur le pupitre (IDLE, DES, CRZ, CLB, T/O). Pendant les roulages, réglez la vitesse dans la carte du scénario. Les étapes longues (croisière, roulage) ont un bouton ⏩ pour avancer.</p>
     </div></div>`);
     document.body.appendChild(m);
-    $('#hmPh').innerHTML=PH().map((p,i)=>`<option value="${i}">${i+1}. ${esc(p.n)}</option>`).join('');
+    fillFlt();
     try{ $('#hmRevP').innerHTML=VD.revList().map((r,i)=>`<option value="${i}">${i+1}. ${esc(r.k)}</option>`).join(''); }catch(e){ console.warn(e); }
     HUD.revRole=HUD.revRole||'PF'; m.querySelectorAll('#hmRevR button').forEach(b=>b.onclick=()=>{ HUD.revRole=b.dataset.v; refreshMenu(); });
     m.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ HUD.mode=b.dataset.mode; refreshMenu(); });
+    m.querySelectorAll('[data-flt]').forEach(b=>b.onclick=()=>{ if(b.dataset.flt!=FLT.k){ setFlight(b.dataset.flt); toast('Vol choisi : '+FLT.info().long); } refreshMenu(); });
+    $('#hmGa').checked=!!FLT.ga; $('#hmGa').onchange=()=>{ FLT.ga=$('#hmGa').checked; S.gaOpt=FLT.ga; };
     m.querySelectorAll('[data-set] button').forEach(b=>b.onclick=()=>{ VD.lvl=b.dataset.v; refreshMenu(); });
     $('#hmX').onclick=()=>menu(false);
     $('#hmStart').onclick=()=>startFlight(+$('#hmPh').value, $('#hmOne').checked);
@@ -58,25 +65,39 @@
   function refreshMenu(){
     const m=$('#hMenu'); if(!m) return;
     m.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode==HUD.mode));
+    m.querySelectorAll('[data-flt]').forEach(b=>b.classList.toggle('on',b.dataset.flt==FLT.k));
     m.querySelectorAll('[data-set="lvl"] button').forEach(b=>b.classList.toggle('on',b.dataset.v==VD.lvl));
     const box=$('#hmNet'); const v=$('#v-net');
     if(HUD.mode=='net'){ if(v&&v.parentElement!==box){ box.appendChild(v); } if(v){ v.style.display='block'; renderNet(); } box.style.display='block'; }
     else box.style.display='none';
     const fr=HUD.mode=='free', rv=HUD.mode=='rev', pp=HUD.mode=='prep'; $('#hmPh').style.display=fr||rv?'none':''; $('#hmFree').style.display=fr?'':'none'; $('#hmRev').style.display=rv?'':'none';
     m.querySelectorAll('#hmRevR button').forEach(b=>b.classList.toggle('on',b.dataset.v==HUD.revRole));
-    $('#hmPhT').textContent=fr?'3. Situation de départ':rv?'3. Procédure à réviser':'3. Commencer à';
+    $('#hmPhT').textContent=fr?'4. Situation de départ':rv?'4. Procédure à réviser':'4. Commencer à';
     m.querySelector('[data-set="lvl"]').style.opacity=fr?.4:1; $('#hmOne').parentElement.style.display=fr?'none':'';
     $('#hmStart').disabled = HUD.mode=='net' && !(window.NET&&NET.conn&&NET.conn.open);
     $('#hmStart').textContent = HUD.mode=='net'&&NET.guest ? 'L\'hôte lance le vol' : fr?'▶ Ouvrir le cockpit':rv?'▶ Voir le déclencheur':pp?'▶ Préparer le vol':'▶ Commencer le vol';
-    $('#hmOne').parentElement.style.display=fr||rv||pp?'none':''; if(pp){ $('#hmPh').style.display='none'; $('#hmPhT').textContent='3. Le cockpit est mis sous tension, la préparation s\'ouvre'; }
+    $('#hmOne').parentElement.style.display=fr||rv||pp?'none':''; $('#hmGaL').style.display=FLT.k=='bb'&&!fr&&!rv&&!pp?'':'none'; $('#hmGa').checked=!!FLT.ga; if(pp){ $('#hmPh').style.display='none'; $('#hmPhT').textContent='4. Le cockpit est mis sous tension, la préparation s\'ouvre'; }
   }
+  // ----- vol choisi : titres et listes -----
+  const FREE={bd:[['bdcold','Avion froid au parking de Biarritz (porte ouverte)'],['bdpwr','Avion sous tension sur APU'],['bdready','Prêt pour la mise en route'],['bdastart','Moteurs en route, au parking'],['bdhp','Au point d\'attente piste 27'],['bdlineup','Aligné piste 27'],['bdclimb','En montée après le décollage'],['bdcrz','En croisière au FL 140'],['bdapp','En approche de Bordeaux'],['bdlanded','Au sol à Bordeaux après l\'atterrissage'],['bdparked','Au parking de Bordeaux, moteurs arrêtés']],
+    bb:[['bbcold','Avion froid au parking de Biarritz (porte ouverte)'],['bbpwr','Avion sous tension sur APU'],['bbready','Prêt pour la mise en route'],['bbastart','Moteurs en route, au parking'],['bbhp','Au point d\'attente piste 27'],['bblineup','Aligné piste 27'],['bbclimb','En montée après le décollage (VAVIX 3W)'],['bbcrz','En montée vers le FL 100'],['bbdes','Au FL 100, direct BIDAC'],['bbapp','En approche de BIDAC'],['bblanded','Au sol à Biarritz après l\'atterrissage'],['bbparked','Au poste à Biarritz, moteurs arrêtés (GPU)']]};
+  function fillFlt(){ const I=FLT.info();
+    const t=$('#hmTitle'); if(t) t.textContent='MChaCha · '+I.long;
+    const p=$('#hmSub'); if(p) p.textContent=I.cs+' · CRJ (CBJET-45) · 44 passagers · FL '+I.fl+' · de l\'arrivée à l\'avion à la sortie de l\'avion'+(I.k=='bb'?' à Biarritz':' à Mérignac');
+    const h=$('#hFlt'); if(h) h.textContent=I.cs+' '+I.title;
+    const ph=$('#hmPh'); if(ph) ph.innerHTML=PH().map((p,i)=>`<option value="${i}">${i+1}. ${esc(p.n)}</option>`).join('');
+    const fr=$('#hmFree'); if(fr) fr.innerHTML=FREE[I.k].map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join('');
+    const J=$('#hJump'); if(J) J.innerHTML='<option value="">Aller à l\'étape…</option>'+PH().map((p,i)=>`<option value="${i}">${i+1}. ${esc(p.n)}</option>`).join('');
+    VD._revL=null; try{ const rp=$('#hmRevP'); if(rp) rp.innerHTML=VD.revList().map((r,i)=>`<option value="${i}">${i+1}. ${esc(r.k)}</option>`).join(''); }catch(e){}
+    try{ document.title='MChaCha · '+I.long; }catch(e){} }
   function menu(show){ const m=$('#hMenu'); if(!m) return; m.style.display=show?'flex':'none'; if(show) refreshMenu(); }
   function startFlight(ph,one){
     audioInit(); VD.voice=!S.mute; $('#hVoice').textContent=VD.voice?'🔊':'🔇';
     VD.onePhase=!!one; clearTimeout(VD.chT);
-    if(HUD.mode=='free'){ try{ VD.stop(); }catch(e){} VD.finished=false; VD.role=VD.role=='PM'?'PM':'PF'; bdPreset($('#hmFree').value); S.paused=false; VD.render(true); CK.setView('seat'); menu(false); toast('Cockpit libre : toutes les commandes sont actives'); const ph=$('#hPh'); if(ph) ph.textContent='· cockpit libre'; return; }
+    FLT.ga=$('#hmGa')&&$('#hmGa').checked; S.gaOpt=!!FLT.ga;
+    if(HUD.mode=='free'){ try{ VD.stop(); }catch(e){} VD.finished=false; VD.role=VD.role=='PM'?'PM':'PF'; vdPreset($('#hmFree').value); S.paused=false; VD.render(true); CK.setView('seat'); menu(false); toast('Cockpit libre : toutes les commandes sont actives'); const ph=$('#hPh'); if(ph) ph.textContent='· cockpit libre'; return; }
     if(HUD.mode=='rev'){ menu(false); revCard(+$('#hmRevP').value); return; }
-    if(HUD.mode=='prep'){ try{ VD.stop(); }catch(e){} VD.finished=false; VD.role=VD.role=='PM'?'PM':'PF'; bdPreset('bdpwr'); S.paused=false; VD.render(true); CK.setSeat(VD.role=='PM'?'L':'R'); CK.setView('seat'); menu(false); PREP.open(); return; }
+    if(HUD.mode=='prep'){ try{ VD.stop(); }catch(e){} VD.finished=false; VD.role=VD.role=='PM'?'PM':'PF'; vdPreset(FLT.k=='bb'?'bbpwr':'bdpwr'); S.paused=false; VD.render(true); CK.setSeat(VD.role=='PM'?'L':'R'); CK.setView('seat'); menu(false); PREP.open(); return; }
     if(HUD.mode=='demo'){ VD.role='BOTH'; VD.demo=true; }
     else if(HUD.mode=='net'){ VD.demo=false; if(NET.guest){ NET.send({t:'vdstart',ph}); menu(false); return; } }
     else { VD.role=HUD.mode; VD.demo=false; }
@@ -89,14 +110,17 @@
     c=el(`<div id="revDlg"><div class="rvIn"><div class="rvTag">📘 Réviser les procédures · ${n+1}/${VD.revList().length}</div><h3>${esc(R.k)}</h3>
       <div class="rvT"><b>Déclencheur</b><p>${esc(R.trig)}</p></div>
       <p class="rvRole">Vous êtes <b>${role}</b> (${role=='PM'?'place gauche, CDB':'place droite, OPL'}). L'ordinateur fait l'autre pilote.</p>
-      <p class="rvHint">Faites les annonces et les actions dans l'ordre. Bonne action : coche verte et on avance tout seul. Mauvaise action : croix rouge. ${VD.lvl=='deb'?'Niveau débutant : les commandes à actionner sont montrées.':'Niveau confirmé : de mémoire (bouton Aide si besoin).'}</p>
+      <p class="rvHint">Prenez votre temps : il n'y a pas de chrono. Faites les annonces et les actions dans l'ordre (Espace pour une annonce). Bonne action : coche verte. Mauvaise action : croix rouge. Le bouton « Terminer · voir la solution » affiche toute la procédure quand vous le décidez. ${VD.lvl=='deb'?'Niveau débutant : les commandes à actionner sont montrées.':'Niveau confirmé : de mémoire (bouton Aide si besoin).'}</p>
       <div class="rvB"><button class="pri" id="rvGo">▶ Faire la procédure</button><button id="rvMenu">Menu</button></div></div></div>`);
     document.body.appendChild(c); c.addEventListener('pointerdown',e=>e.stopPropagation());
     $('#rvMenu').onclick=()=>{ c.remove(); menu(true); };
     $('#rvGo').onclick=()=>{ c.remove(); audioInit(); VD.voice=!S.mute; VD.revStart(n,role); CK.setSeat(role=='PM'?'L':'R'); CK.setView('seat'); }; }
-  window.revDone=function(R,sec){ let c=$('#revDlg'); if(c) c.remove(); const L=VD.revList(), nx=R.n+1<L.length?R.n+1:null;
-    c=el(`<div id="revDlg"><div class="rvIn"><div class="rvTag">📘 Réviser les procédures</div><h3>${R.errs?'Procédure terminée':'✓ Procédure parfaite'}</h3>
-      <p class="rvRes"><b>${esc(R.k)}</b><br>${R.errs?`${R.errs} erreur${R.errs>1?'s':''} (croix rouges)`:'Aucune erreur'} · ${Math.floor(sec/60)} min ${sec%60} s</p>
+  window.revDone=function(R,info){ let c=$('#revDlg'); if(c) c.remove(); const L=VD.revList(), nx=R.n+1<L.length?R.n+1:null; info=info||{list:[]};
+    const ok=!R.errs&&!info.stopped, mine=info.list.filter(x=>x.me), todo=mine.filter(x=>!x.done).length;
+    const sol=info.list.map(x=>`<li class="${x.me?'me':''} ${x.done?'dn':'td'}"><b>${esc(ROLEFR[x.r]||x.r)}</b>${x.t?' « '+esc(x.t)+' »':''}${x.a.length?'<i> → '+esc(x.a.join(' · '))+'</i>':''}</li>`).join('');
+    c=el(`<div id="revDlg"><div class="rvIn rvWide"><div class="rvTag">📘 Réviser les procédures</div><h3>${ok?'✓ Procédure parfaite':info.stopped?'Solution':'Procédure terminée'}</h3>
+      <p class="rvRes"><b>${esc(R.k)}</b><br>${R.errs?`${R.errs} erreur${R.errs>1?'s':''} (croix rouges)`:'Aucune erreur'}${info.stopped&&todo?` · ${todo} étape${todo>1?'s':''} à vous non faite${todo>1?'s':''} (en orange)`:''}</p>
+      <ol class="rvSol">${sol}</ol>
       <div class="rvB"><button id="rvAgain">↻ Recommencer</button>${nx!=null?`<button class="pri" id="rvNext">Suivante : ${esc(L[nx].k)} ▶</button>`:''}<button id="rvMenu">Menu</button></div></div></div>`);
     document.body.appendChild(c); c.addEventListener('pointerdown',e=>e.stopPropagation());
     $('#rvAgain').onclick=()=>revCard(R.n); if(nx!=null) $('#rvNext').onclick=()=>revCard(nx); $('#rvMenu').onclick=()=>{ c.remove(); menu(true); }; };
@@ -105,7 +129,7 @@
     if(window.NET&&NET.conn&&NET.conn.open){ if(NET.guest){ NET.send({t:'vdstart',ph}); toast('Étape demandée à l\'hôte : '+(ph+1)); return; } NET.send({t:'hush'}); VD.demo=false; }
     else if(HUD.mode=='demo'){ VD.demo=true; } else if(HUD.mode=='free'){ HUD.mode=VD.role=='PM'?'PM':'PF'; VD.demo=false; }
     VD.start(ph); if(window.W3D&&W3D.pncReset) W3D.pncReset(); toast('Étape '+(ph+1)+' : '+VDP[ph].n); }
-  window.HUD={mode:'demo',menu,refreshMenu,build,jumpTo,hush};
+  window.HUD={mode:'demo',menu,refreshMenu,build,jumpTo,hush,fltChanged:()=>{ fillFlt(); refreshMenu(); vdCard&&vdCard(); }};
   const enter0=VD.enter; VD.enter=function(i){ const s=VD.steps[i];
     if(s&&!VD.demo&&(VD.role=='PF'||VD.role=='PM')&&!(window.NET&&NET.conn&&NET.conn.open)&&s.acts&&s.acts.some(a=>/^thr=/.test(a.spec))&&s.r!=VD.role&&(s.r=='PF'||s.r=='PM')){ s.r=VD.role; s._mine=1; }
     return enter0.apply(VD,arguments); };
@@ -114,7 +138,7 @@
   const card0=vdCard;
   vdCard=function(){ card0(); const c=$('#vdCard'); if(!c||VD.scn!='bd'||c.style.display=='none') return;
     c.querySelectorAll('.lh span').forEach(s=>s.innerHTML=s.innerHTML.replace('Vol local Biarritz ·','').replace('Vol développé ·',''));
-    const cab=c.querySelector('.bzT'); if(cab) cab.textContent='LFBZ → LFBD · '+BD.cs; const doc=c.querySelector('[data-bzdoc]'); if(doc) doc.remove();
+    const cab=c.querySelector('.bzT'); if(cab) cab.textContent=FLT.info().route+' · '+FLT.info().cs; const doc=c.querySelector('[data-bzdoc]'); if(doc) doc.remove();
     if(S.tx && !VD.min){ const kts=[5,10,15,20,25,30];
       c.insertAdjacentHTML('beforeend',`<div class="txBox"><b>🛞 ROULAGE</b> vers ${esc(S.tx.name)} · <span id="txGs">${Math.round(S.ac.gs||0)}</span> kt · vitesse visée :
         ${kts.map(k=>`<button class="ibtn ${S.taxiKt==k?'pri':''}" data-tkt="${k}">${k}</button>`).join('')}<button class="ibtn" data-tkt="ff">⏩ Arriver</button></div>`); }
@@ -187,7 +211,7 @@
       if(m&&m.t=='hush'){ hush(); return; }
       if(m&&m.t=='vdstart'&&NET.host){ jumpTo(m.ph); return; }
       if(m&&m.t=='snap'&&NET.guest){ const ph0=VD.ph, on0=VD.on; const r=od.call(NET,m);
-        try{ const a=S.ac, want=dist(a,BD.arp)<dist(a,BZ.arp)?'LFBD':'LFBZ'; if((want=='LFBD')!=(RWY.thr.x==BD.thr.x)) setAirport(want);
+        try{ const a=S.ac, want=FLT.k=='bb'?'LFBZ':dist(a,BD.arp)<dist(a,BZ.arp)?'LFBD':'LFBZ'; if((want=='LFBD')!=(RWY.thr.x==BD.thr.x)) setAirport(want);
           const ra=S.fms&&S.fms.ra; const sig=ra&&ra.legs?ra.co+'|'+ra.legs.length+'|'+(ra.star||''):''; if(sig!==NET._rsig){ NET._rsig=sig; ROUTE=ra&&ra.legs?legGeo(ra.legs):[]; }
           if(VD.ph!==ph0||(VD.on&&!on0)){ hush(); if(window.W3D&&W3D.pncReset) W3D.pncReset(); if(window.W3D&&W3D.snapPax) W3D.snapPax(); } }catch(e){}
         return r; }
@@ -224,7 +248,7 @@
     try{ CK.init(); }catch(e){ console.error(e); }
     try{ setScn('bd',{force:true}); }catch(e){ console.error(e); }
     try{ setMode(false); }catch(e){}
-    build(); menu(true);
+    build(); fillFlt(); menu(true);
     document.addEventListener('keydown',e=>{ if(e.target.closest&&e.target.closest('input,select,textarea')) return; if(e.key==' '&&VD.on){ e.preventDefault(); vdCmd('said'); } },true);
   });
 })();

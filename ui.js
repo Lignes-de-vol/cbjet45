@@ -176,7 +176,7 @@ let LASTPT={x:innerWidth/2,y:innerHeight/2,t:0};
 addEventListener('pointerdown',e=>{ LASTPT={x:e.clientX,y:e.clientY,t:performance.now()}; },true);
 function clickMark(ok){ const m=document.createElement('div'); m.className='ckMark '+(ok?'ok':'ko'); m.innerHTML=ok?'<b>✓</b>':'<b>✗</b><span>Ce n\'est pas ça</span>';
   m.style.left=(LASTPT.x+14)+'px'; m.style.top=(LASTPT.y-16)+'px'; document.body.appendChild(m); setTimeout(()=>m.classList.add('out'),ok?650:1500); setTimeout(()=>m.remove(),ok?1000:1900); }
-function clickCheck(id){ try{ if(!window.VD||!VD.expectIds) return; if(performance.now()-LASTPT.t>900) return; const ex=VD.expectIds(); if(!ex) return; const b=String(id).replace(/R$/,''); const ok=ex.includes(id)||ex.includes(b); clickMark(ok); if(!ok&&VD.rev) VD.rev.errs++; }catch(e){} }
+function clickCheck(id){ try{ if(!window.VD||!VD.expectIds) return; if(performance.now()-LASTPT.t>900) return; const ex=VD.expectIds(); if(!ex) return; const b=String(id).replace(/R$/,''); const ok=ex.includes(id)||ex.includes(b); clickMark(ok); if(ok&&VD.anticipate) VD.anticipate(id); if(!ok&&VD.rv) VD.rv.errs++; }catch(e){} }
 function route(d){ if(d&&d.id&&!d.fromNet) clickCheck(d.id); if(window.NET&&NET.conn&&(VD.role=='PM'||VD.role=='PF')&&window.pilotReach) pilotReach(VD.role,[d.id]); if(window.NET&&NET.guest){ NET.send({t:'ctl',d}); return; } doCtl(d); if(window.VD) VD.onUser(d.id); }
 function doCtl(d){
   const id=d.id, ct=CT[id];

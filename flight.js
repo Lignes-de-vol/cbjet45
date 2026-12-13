@@ -112,7 +112,7 @@ VD.preTick=function(dt){
     if(!a.gnd && ['CRZ','DES'].includes(S.thrDet) && /^(ALT|VS|GS)/.test(S.fcp.vert||'')){
       const lo=S.thrDet=='CRZ'?.3:0, hi=S.thrDet=='CRZ'?.8:.45, e=(S.fcp.spd||250)-a.ias, t=clamp(S.thr[0]+clamp(e*0.004,-.03,.03)*dt*10,lo,hi); S.thr=[t,t]; }
     if(a.gnd && S.thrDet=='DES' && S.thr[0]!=.37 && a.ias<40) S.thr=[.37,.37];
-    if(!a.gnd){ const want=dist(a,BD.arp)<dist(a,BZ.arp)?'LFBD':'LFBZ'; if((want=='LFBD')!=(RWY.thr.x==BD.thr.x)) setAirport(want); }
+    if(!a.gnd){ const want=(window.FLT&&FLT.k=='bb')?'LFBZ':dist(a,BD.arp)<dist(a,BZ.arp)?'LFBD':'LFBZ'; if((want=='LFBD')!=(RWY.thr.x==BD.thr.x)) setAirport(want); }
   }
   preTickBZ(dt);
 };
@@ -300,7 +300,7 @@ const finishBZ=VD.finish;
 VD.finish=function(){ if(VD.scn!='bd') return finishBZ();
   const P=VDP[VD.ph], nx=VD.ph+1;
   VD.log.push({r:'NARR',s:'',a:['— fin de la phase « '+P.n+' » —'],me:'bot'});
-  if(nx>=VDP.length || VD.onePhase){ VD.on=false; VD.finished=true; VD.doneMsg=nx>=VDP.length?'Vol Biarritz → Bordeaux terminé ✓':'Phase terminée ✓'; VD.demo=false; S.botStick=false; highlight([]); VD.render(true); toast(VD.doneMsg); return; }
+  if(nx>=VDP.length || VD.onePhase){ VD.on=false; VD.finished=true; VD.doneMsg=nx>=VDP.length?((window.FLT?FLT.info().long:'Vol')+' terminé ✓'):'Phase terminée ✓'; VD.demo=false; S.botStick=false; highlight([]); VD.render(true); toast(VD.doneMsg); return; }
   VD.on=false; VD.finished=true; VD.doneMsg='Phase suivante : '+VDP[nx].n+'…'; VD.render(true);
   const demo=VD.demo; clearTimeout(VD.chT);
   VD.chT=setTimeout(()=>{ VD.demo=demo; if(VDP[nx].mod) VDP[nx].mod(); VD.start(nx,{keep:true}); }, 2200);

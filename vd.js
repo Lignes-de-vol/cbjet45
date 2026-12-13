@@ -285,15 +285,15 @@ function sayText(s){ return typeof s.s=='function'?s.s():s.s; }
 
 VD.start=function(ph,opt={}){
   if(VD.role=='BOTH' && !(window.NET&&NET.conn)) VD.demo=true;
-  Object.assign(VD,{rev:null,on:true,ph,i:0,t:0,entered:false,log:[],hints:0,t0:performance.now(),peak:[0,0],rev:false,warn:'',stickHold:null,env:null});
+  Object.assign(VD,{rv:null,on:true,ph,i:0,t:0,entered:false,log:[],hints:0,t0:performance.now(),peak:[0,0],rev:false,warn:'',stickHold:null,env:null});
   const P=VDP[ph];
   if(!opt.keep){ vdPreset(P.pre); if(P.mod) P.mod(); }
-  VD.steps=expand(P.steps); VD.enter(0);
+  VD.steps=expand(P.steps); VD.steps.forEach(s=>{ delete s._said; }); VD.enter(0);
   if(!(window.NET&&NET.conn)) VD.seats=VD.demo?{PF:'bot',PM:'bot'}:{PF:VD.role=='PF'?'me':'bot',PM:VD.role=='PM'?'me':'bot'};
   curLes=null; highlight([]); renderLesBar(); setMode(false); if(!ZONES.includes(curView)) showView('home');
   VD.render(true); if(window.NET&&NET.host) NET.push();
 };
-VD.stop=function(){ VD.rev=null; VD.demo=false; clearTimeout(VD.demoT); VD.on=false; S.botStick=false; S.scripted=false; S.trBrake=false; highlight([]); frameScreen(null); VD.render(true); try{speechSynthesis.cancel();}catch(e){} };
+VD.stop=function(){ VD.rev=false; VD.rv=null; VD.demo=false; clearTimeout(VD.demoT); VD.on=false; S.botStick=false; S.scripted=false; S.trBrake=false; highlight([]); frameScreen(null); VD.render(true); try{speechSynthesis.cancel();}catch(e){} };
 VD.enter=function(i){ VD.i=i; VD.t=0; VD.entered=false; VD.saidF=false; VD.botStage=0; VD.botT=0; VD.hiShow=false; VD.warn='';
   const s=VD.steps[i]; VD.latch=s?s.acts.map(()=>false):[]; VD.dirty=true; };
 VD.cur=()=>VD.steps[VD.i];
@@ -317,15 +317,19 @@ VD.revList=function(){ if(VD._revL) return VD._revL; const out=[]; let ph=0, i0=
 VD.revStart=function(n,role){ const R=VD.revList()[n]; if(!R) return; VD.demo=false; VD.role=role; VD.start(R.ph);
   for(let j=0;j<R.i;j++){ const s=VD.steps[j]; if(s.clOpen) try{ eclOpen(s.clOpen); }catch(e){} (s.acts||[]).forEach(a=>{ try{ a.doit(); }catch(e){} }); }
   if(S.ecl) S.ecl.mode='menu';
-  VD.enter(R.i); VD.rev={n,k:R.k,end:R.e,errs:0,t0:performance.now()}; VD.render(true); };
-function revEnd(){ const R=VD.rev; VD.rev=null; VD.on=false; VD.finished=true; S.botStick=false; highlight([]); frameScreen(null); VD.render(true);
-  if(window.revDone) revDone(R,Math.round((performance.now()-R.t0)/1000)); }
-VD.next=function(){ if(VD.rev&&VD.i>=VD.rev.end){ const s=VD.cur(); if(s) VD.log.push({r:s.r,s:s.s?sayText(s):'',a:s.acts.map(a=>a.txt),me:seatOf(s.r)}); revEnd(); return; } const s=VD.cur(); if(s){ VD.log.push({r:s.r,s:s.s?sayText(s):'',a:s.acts.map(a=>a.txt),me:seatOf(s.r)}); if(VD.log.length>40) VD.log.shift(); }
+  VD.enter(R.i); VD.rv={n,k:R.k,start:R.i,end:R.e,errs:0}; VD.render(true); };
+function revEnd(stopped){ const R=VD.rv; if(!R) return; const upto=stopped?VD.i:R.end+1;
+  const list=VD.steps.slice(R.start,R.end+1).map((s,k)=>{ let t=''; try{ t=s.s?String(sayText(s)):''; }catch(e){}
+    return {r:s.r,t,a:(s.acts||[]).map(a=>a.txt).filter(Boolean).concat(s.clItem?['VALID sur l\'ECL']:[]),me:seatOf(s.r)=='me',done:R.start+k<upto,env:s.r=='ENV'}; }).filter(x=>!x.env&&(x.t||x.a.length));
+  VD.rv=null; VD.on=false; VD.finished=true; S.botStick=false; highlight([]); frameScreen(null); VD.render(true);
+  if(window.revDone) revDone(R,{list,stopped:!!stopped}); }
+VD.revFinish=()=>{ if(VD.rv) revEnd(true); };
+VD.next=function(){ if(VD.rv&&VD.i>=VD.rv.end){ const s=VD.cur(); if(s) VD.log.push({r:s.r,s:s.s?sayText(s):'',a:s.acts.map(a=>a.txt),me:seatOf(s.r)}); revEnd(); return; } const s=VD.cur(); if(s){ VD.log.push({r:s.r,s:s.s?sayText(s):'',a:s.acts.map(a=>a.txt),me:seatOf(s.r)}); if(VD.log.length>40) VD.log.shift(); }
   if(VD.i+1>=VD.steps.length){ VD.finish(); return; } VD.enter(VD.i+1); };
 VD.finish=function(){ const P=VDP[VD.ph], sec=Math.round((performance.now()-VD.t0)/1000);
   PROG.vd=PROG.vd||{}; const k=P.id+'_'+VD.role+'_'+VD.lvl, prev=PROG.vd[k];
   if(!prev||VD.hints<prev.h||(VD.hints==prev.h&&sec<prev.s)) PROG.vd[k]={h:VD.hints,s:sec};
-  saveProg(); VD.doneMsg=`Phase terminée en ${Math.floor(sec/60)} min ${sec%60} s, ${VD.hints} aide${VD.hints>1?'s':''}.`;
+  saveProg(); VD.doneMsg=`Phase terminée, ${VD.hints} aide${VD.hints>1?'s':''}.`;
   if(VD.demo && VD.demoOne){ VD.demo=false; VD.demoOne=false; }
   else if(VD.demo && VD.ph+1<VDP.length){ VD.doneMsg='Phase suivante : '+VDP[VD.ph+1].n+'…'; VD.on=false; VD.finished=true; VD.render(true); const nx=VD.ph+1; VD.demoT=setTimeout(()=>{ if(VD.demo) VD.start(nx); },3500); return; }
   if(VD.demo){ VD.demo=false; VD.doneMsg='Vol complet terminé ✓'; }
@@ -337,9 +341,18 @@ VD.markSaid=function(){ const s=VD.cur(); if(s&&s.s&&seatOf(s.r)=='me'){ VD.said
 VD.hint=function(){ VD.hiShow=true; VD.hints++; VD.dirty=true; };
 VD.onUser=function(id){ VD.dirty=true; };
 // commandes attendues de MOI à l'étape en cours (dans l'ordre si l'étape est séquentielle) ; null = pas mon tour / pas de scénario
-VD.expectIds=function(){ const s=VD.cur(); if(!s||!VD.on||VD.demo||s.r=='ENV'||seatOf(s.r)!=='me') return null; const L=VD.latch||[]; let ids=[];
-  for(let k=0;k<s.acts.length;k++){ if(L[k]) continue; ids.push(...s.acts[k].ids); if(s.seq) break; }
-  if(s.clItem||s.cl) ids.push('kVALID'); return ids; };
+// commandes attendues de moi : l'étape en cours et, par anticipation, ma prochaine étape d'action
+// (on peut agir pendant que l'autre pilote parle ou avant d'avoir cliqué « J'ai annoncé »)
+function myNext(){ const out=[]; const s=VD.cur(); if(!s||!VD.on||VD.demo) return out; const L=VD.latch||[];
+  for(let j=VD.i;j<VD.steps.length&&j<VD.i+30;j++){ const t=VD.steps[j]; if(t.r=='ENV'&&j>VD.i) break; if(seatOf(t.r)!=='me') continue;
+    const ids=[], acts=t.acts||[]; for(let k=0;k<acts.length;k++){ if(j==VD.i&&L[k]) continue; ids.push(...acts[k].ids); if(t.seq) break; }
+    if(t.clItem||(t.cl&&j==VD.i)) ids.push('kVALID'); out.push({j,ids}); if(acts.length||t.clItem) break; }
+  return out; }
+VD.expectIds=function(){ const s=VD.cur(); if(!s||!VD.on||VD.demo) return null; const M=myNext(), ids=[].concat(...M.map(m=>m.ids));
+  return ids.length||seatOf(s.r)=='me'?ids:null; };
+// une commande d'une étape suivante a été faite : mes annonces intermédiaires sont considérées comme faites
+VD.anticipate=function(id){ const b=String(id).replace(/R$/,''); const M=myNext(); const m=M.find(x=>x.ids.includes(id)||x.ids.includes(b)); if(!m) return;
+  for(let j=VD.i;j<m.j;j++){ const t=VD.steps[j]; if(seatOf(t.r)=='me'&&!(t.acts&&t.acts.length)&&!t.clItem) t._said=true; } if(m.j>VD.i) VD.dirty=true; };
 VD.holdStick=function(x,y){ VD.stickHold={x,y,t:1.1}; };
 VD.scriptedNow=()=>S.scripted;
 
@@ -360,7 +373,7 @@ VD.preTick=function(dt){
 };
 VD.step=function(dt){
   const s=VD.cur(); if(!s||!VD.on) return;
-  if(s.w && !s.w()){ VD.waiting=true; return; }
+  if(s.w && !VD.entered && !s.w()){ VD.waiting=true; return; }   // condition de déclenchement : vérifiée jusqu'à l'entrée dans l'étape
   VD.waiting=false;
   if(!VD.entered){ VD.entered=true; VD.dirty=true;
     if(s.clOpen) eclOpen(s.clOpen);
@@ -387,10 +400,12 @@ VD.step=function(dt){
     return;
   }
   // humain (moi ou partenaire)
+  if(s._said && !(s.acts&&s.acts.length) && !s.clItem && VD.t>0.15){ VD.next(); return; }
   if(s.cl && !s.clItem && !(s.acts&&s.acts.length)){
     const nx=VD.steps.slice(VD.i+1).find(x=>x.clItem);
     if(nx && eclItemOk(nx) && VD.t>0.15){ VD.next(); return; }                    // item déjà validé : on passe à l'item suivant
-    const txt=s.s?sayText(s):''; if(VD.t>(txt?speakDur(txt)/1000:0)+0.5){ VD.next(); return; }   // le temps de le dire, puis on enchaîne
+    const txt=s.s?sayText(s):''; if(!VD.rv && VD.t>(txt?speakDur(txt)/1000:0)+0.5){ VD.next(); return; }   // le temps de le dire, puis on enchaîne (en révision : à votre rythme)
+    if(VD.rv && VD.saidF){ VD.next(); return; }
     return; }
   // vérification visuelle (N2, N1, FUEL FLOW, ITT, OIL PRESSURE, LOC STAR, POSITIVE CLIMB…) : pas d'action, on regarde l'instrument.
   // La condition est remplie (sinon on attend plus haut) : on laisse le temps de l'annoncer puis on enchaîne seul.
@@ -407,12 +422,14 @@ VD.step=function(dt){
 VD.envStart=function(e0){
   const e={}; for(const k in e0) e[k]=(typeof e0[k]=='function'&&k!='p')?e0[k]():e0[k];
   const a=S.ac; VD.env={d:e.d||4,t:0,from:{alt:a.alt,ias:a.ias,hdg:a.hdg,pitch:a.pitch,x:a.x,y:a.y},to:e,done:false};
-  if(e.p){ const p=typeof e.p=='function'?e.p():e.p; VD.env.p=p; VD.env.brg=wrap360(Math.atan2(p.x-a.x,p.y-a.y)/D2R); }
+  if(e.p){ const p=typeof e.p=='function'?e.p():e.p; VD.env.p=p; VD.env.brg=wrap360(Math.atan2(p.x-a.x,p.y-a.y)/D2R);
+    // l'avion a déjà dépassé ce point (annonces plus longues que prévu) : on ne revient pas en arrière
+    if(!a.gnd && !e.gnd && /^LOC/.test(S.fcp.lat||'') && RWY&&RWY.thr && Math.hypot(p.x-RWY.thr.x,p.y-RWY.thr.y)>Math.hypot(a.x-RWY.thr.x,a.y-RWY.thr.y)+0.03 && Math.abs(angDiff(VD.env.brg,a.hdg))>100){ VD.env.p=null; VD.env.behind=true; if(/^GS/.test(S.fcp.vert||'')) e.alt=null; e.hdg=null; } }
   if(e.fma) Object.assign(S.fcp,e.fma);
   if(e.gnd){ }
 };
 VD.envTick=function(dt){
-  const e=VD.env, a=S.ac; if(!e||e.done) { moveAc(dt); return; }
+  const e=VD.env, a=S.ac; if(!e||e.done||e.behind){ if(e&&!e.done&&e.behind){ e.t+=dt; const f=Math.min(1,e.t/e.d); if(e.to.ias!=null){ const ni=e.from.ias+(e.to.ias-e.from.ias)*f; a.iasRate=(ni-a.ias)/dt; a.ias=ni; } if(f>=1) e.done=true; } const k=finalPace(); moveAc(dt*k); glideHold(dt*k); return; }
   e.t+=dt; const f=Math.min(1,e.t/e.d), L=(k)=> e.to[k]!=null ? e.from[k]+(e.to[k]-e.from[k])*f : null;
   if(e.to.alt!=null){ const na=L('alt'); a.vs=(na-a.alt)/dt*60; a.alt=na; } else if(e.to.vs!=null){ a.vs=e.to.vs; a.alt=Math.max(RWY.elev,a.alt+a.vs*dt/60); } else a.vs=0;
   if(e.to.ias!=null){ const ni=L('ias'); a.iasRate=(ni-a.ias)/dt; a.ias=ni; } else a.iasRate=0;
@@ -423,6 +440,14 @@ VD.envTick=function(dt){
   if(e.p){ const sig=atmo(a.alt).sig; a.tas=a.ias/Math.sqrt(sig); a.v=a.tas*KT; a.gs=a.tas; a.mach=a.v/340; a.x=e.from.x+(e.p.x-e.from.x)*f; a.y=e.from.y+(e.p.y-e.from.y)*f; } else moveAc(dt);
   if(f>=1){ e.done=true; if(e.to.gnd){ a.gnd=true; a.vs=0; } }
 };
+// en finale, entre deux segments scriptés : l'avion ralentit sa progression avant le point suivant pour laisser le temps aux annonces
+function finalPace(){ const a=S.ac; if(a.gnd||!S.scripted||!/^LOC/.test(S.fcp.lat||'')||!RWY||!RWY.thr) return 1;
+  const nx=VD.steps.slice(VD.i+1).find(s=>s.env&&s.env.p); if(!nx) return 1;
+  let p=nx.env.p; try{ p=typeof p=='function'?p():p; }catch(e){ return 1; } if(!p) return 1;
+  const T=RWY.thr, rem=Math.hypot(a.x-T.x,a.y-T.y)-Math.hypot(p.x-T.x,p.y-T.y); return clamp(rem/0.6,0.06,1); }
+// entre deux segments scriptés, sur le glide : l'avion reste sur le plan à 3° au lieu de voler en palier
+function glideHold(dt){ const a=S.ac; if(a.gnd||!/^GS/.test(S.fcp.vert||'')||!RWY||!RWY.thr) return;
+  const d=Math.hypot(a.x-RWY.thr.x,a.y-RWY.thr.y), want=RWY.elev+50+d*318; if(want<a.alt){ const na=Math.max(want,a.alt-1500*dt/60*Math.max(1,(a.gs||140)/140)); a.vs=(na-a.alt)/dt*60; a.alt=na; } }
 function moveAc(dt){ const a=S.ac, sig=atmo(a.alt).sig; a.tas=a.ias/Math.sqrt(sig); a.v=a.tas*KT; a.gs=a.tas; a.alpha=4;
   a.x+=a.gs*KT*Math.sin(a.hdg*D2R)*dt/NM; a.y+=a.gs*KT*Math.cos(a.hdg*D2R)*dt/NM; a.mach=a.v/340; }
 
@@ -488,7 +513,7 @@ function vdCard(){
       ${s.acts.length?`<ul class="vacts">${s.acts.map((a,k)=>`<li class="${VD.latch[k]?'ok':''}">${VD.latch[k]?'✓':'○'} ${show?esc(a.txt):'action à faire'}</li>`).join('')}</ul>`:''}
       ${s.clItem?`<ul class="vacts"><li class="${eclItemOk(s)?'ok':''}">${eclItemOk(s)?'✓':'○'} ${show?'VALID sur l\'ECL (pupitre)':'action à faire'}</li></ul>`:''}
       ${s.n&&show?`<small>${esc(s.n)}</small>`:''}
-      <div class="vbtns">${txt&&!VD.saidF?'<button class="ibtn pri" data-vd="said">J\'ai annoncé ✓ <kbd>Espace</kbd></button>':''}${!deb&&!VD.hiShow?'<button class="ibtn" data-vd="hint">? Aide</button>':''}
+      <div class="vbtns">${txt&&!VD.saidF?'<button class="ibtn pri" data-vd="said">J\'ai annoncé ✓ <kbd>Espace</kbd></button>':''}${VD.rv?'<button class="ibtn" data-vd="revfin">Terminer · voir la solution</button>':''}${!deb&&!VD.hiShow?'<button class="ibtn" data-vd="hint">? Aide</button>':''}
        ${s.acts.some(a=>a.spec=='brk')&&!S.trBrake?'':s.acts.some(a=>a.spec=='brk')?'<button class="ibtn" data-vd="brk">Relâcher les freins</button>':''}
        ${s.acts.some(a=>/^rev/.test(a.spec))?'<button class="ibtn" data-vd="rev">'+(VD.rev?'Désarmer':'Armer')+' les reverses</button>':''}
        ${s.acts.map((a,k)=>a.btn&&!VD.latch[k]?`<button class="ibtn" data-vd="act${k}">${esc(a.btn)}</button>`:'').join('')}
@@ -502,6 +527,7 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-vd]'); if
   vdCmd(k); });
 function vdCmd(k){ const s=VD.cur();
   if(k=='said') VD.markSaid();
+  if(k=='revfin'){ VD.revFinish(); return; }
   if(/^act\d/.test(k)&&s){ const a=s.acts[+k.slice(3)]; if(a){ a.doit(); } }
   if(k=='hint') VD.hint(); if(k=='brk') S.trBrake=false; if(k=='rev') VD.rev=!VD.rev;
   if(k=='ff'&&s&&s.ff) s.ff(); if(k=='show'&&s){ const ids=s.acts.flatMap(a=>a.ids); if(ids[0]) focusCtl(ids[0]); }

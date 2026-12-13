@@ -3,7 +3,7 @@
 // Données d'aérodrome simplifiées pour l'entraînement : non utilisables pour le vol réel.
 (function(){
 const $q=(s,r=document)=>r.querySelector(s), $$q=(s,r=document)=>[...r.querySelectorAll(s)];
-const LS='mchachaPrep1';
+const LS='mchachaPrep1'; const FI=()=>(window.FLT?FLT.info():{cs:'MT 200 DU',route:'LFBZ → LFBD',k:'bd'}); const BB=()=>FI().k=='bb'; const LSK=()=>LS+(BB()?'_bb':'');
 const n0=v=>String(v).toUpperCase().replace(/[\s.,'’\/()]/g,'').replace(/KG$|FT$|KT$|°C?$/,'');
 const fmtK=v=>v==null?'—':String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 
@@ -26,7 +26,7 @@ const DAY0={atis:'K',atisT:'1600',wd:300,ws:10,vis:7000,cl:'O',clb:3000,t:9,td:6
 function rnd(a,b,st=1){ return a+Math.floor(Math.random()*((b-a)/st+1))*st; }
 function newDay(){ const t=rnd(-2,34); return {atis:'ABCDEFGHJKLMNOPQRSTUVW'[rnd(0,20)],atisT:String(rnd(6,19)).padStart(2,'0')+['00','30'][rnd(0,1)],
   wd:rnd(18,36)*10, ws:rnd(0,20), vis:[9999,8000,6000,4000,1200][rnd(0,4)], cl:['F','S','B','O'][rnd(0,3)], clb:rnd(5,40)*100, t, td:t-rnd(0,9), qnh:rnd(995,1030), apu:Math.random()>.18, precip:Math.random()<.2}; }
-const LD={pax:44,dow:14000,zfw:17700,mac:24,trip:800,alt:700,altAd:'LFBO Toulouse-Blagnac',taxi:200,fin:600};
+const LD={pax:44,dow:14000,zfw:17700,mac:26,trip:800,alt:700,altAd:'LFBO Toulouse-Blagnac',taxi:200,fin:600};
 const ARR={atis:'R',atisT:'1700',wd:250,ws:8,vis:10000,cl:'B',clb:2500,t:11,td:7,qnh:1016,rwy:'23',star:'VAVIX 1Z',app:'ILS 23',da:'360 (200)',rvr:550,eoAcc:1700,ga:3000,flap:'FULL'};
 
 // ---------- Calculs attendus (avec l'explication) ----------
@@ -63,14 +63,14 @@ function calc(D){ const x={}, why={};
   return {x,why}; }
 
 // ---------- état ----------
-let P=load(); function load(){ try{ const o=JSON.parse(localStorage.getItem(LS)); if(o&&o.day) return o; }catch(e){} return {day:Object.assign({},DAY0),rand:false,done:{},cards:{to:{},ldg:{}},forms:{}}; }
-function save(){ try{ localStorage.setItem(LS,JSON.stringify(P)); }catch(e){} }
+let P=load(); function load(){ try{ const o=JSON.parse(localStorage.getItem(LSK())); if(o&&o.day) return o; }catch(e){} return {day:Object.assign({},DAY0),rand:false,done:{},cards:{to:{},ldg:{}},forms:{}}; }
+function save(){ try{ localStorage.setItem(LSK(),JSON.stringify(P)); }catch(e){} }
 window.PREPOAT=()=>P.day.t;
 
 // ---------- Contenus ----------
 const atisTxt=D=>`BIARRITZ INFORMATION ${natoName(D.atis)}, RECORDED AT ${D.atisT} UTC. RUNWAY IN USE 27, EXPECT ILS Y APPROACH. WIND ${String(D.wd).padStart(3,'0')} DEGREES ${D.ws} KNOTS. VISIBILITY ${D.vis>=9999?'10 KILOMETERS OR MORE':D.vis+' METERS'}${D.precip?', LIGHT RAIN':''}. ${({F:'FEW',S:'SCATTERED',B:'BROKEN',O:'OVERCAST'})[D.cl]} ${D.clb} FEET. TEMPERATURE ${D.t}, DEW POINT ${D.td}. QNH ${D.qnh}. TRANSITION LEVEL 60.${D.apu?'':' NOTAM: APU OF YOUR AIRCRAFT INOPERATIVE (MEL).'} ACKNOWLEDGE INFORMATION ${natoName(D.atis)} ON FIRST CONTACT.`;
 function natoName(l){ return {A:'ALPHA',B:'BRAVO',C:'CHARLIE',D:'DELTA',E:'ECHO',F:'FOXTROT',G:'GOLF',H:'HOTEL',J:'JULIETT',K:'KILO',L:'LIMA',M:'MIKE',N:'NOVEMBER',O:'OSCAR',P:'PAPA',Q:'QUEBEC',R:'ROMEO',S:'SIERRA',T:'TANGO',U:'UNIFORM',V:'VICTOR',W:'WHISKEY'}[l]||l; }
-const ATIS_ARR=`BORDEAUX MERIGNAC INFORMATION ROMEO, RECORDED AT 1700 UTC. RUNWAY IN USE 23, EXPECT ILS APPROACH. WIND 250 DEGREES 8 KNOTS. VISIBILITY 10 KILOMETERS. BROKEN 2500 FEET. TEMPERATURE 11, DEW POINT 7. QNH 1016. TRANSITION LEVEL 60.`;
+const ATIS_ARR_BD=`BORDEAUX MERIGNAC INFORMATION ROMEO, RECORDED AT 1700 UTC. RUNWAY IN USE 23, EXPECT ILS APPROACH. WIND 250 DEGREES 8 KNOTS. VISIBILITY 10 KILOMETERS. BROKEN 2500 FEET. TEMPERATURE 11, DEW POINT 7. QNH 1016. TRANSITION LEVEL 60.`;
 
 function el(h){ const d=document.createElement('div'); d.innerHTML=h.trim(); return d.firstChild; }
 function tableHTML(){ const D=P.day, {x}=calc(D);
@@ -93,6 +93,17 @@ function ficheBZ(){ return `<div class="fiche"><div class="fh"><b>LFBZ / BIQ</b>
  <div><h4>Panne moteur au décollage</h4><p>${AD.eoProc} · EO ACC <b>${AD.eoAcc} ft</b> · retour ILS Y 27.</p></div>
  <div><h4>Affichages pour le départ</h4><table><tr><td>FCP</td><td>ALT FL 070 (7 000) · HDG 269 · CRS 1 269</td></tr><tr><td>NAV 1</td><td>BTZ 114.15</td></tr><tr><td>NAV 2</td><td>SSN 117.90</td></tr><tr><td>Secours ILS</td><td>BZ 111.35 (retour)</td></tr><tr><td>COM 1 / COM 2</td><td>Sol 121.950, attente Tour 118.700 / Opérations 131.650</td></tr></table></div></div>
  <p class="fnote">Données simplifiées pour l'entraînement au simulateur, d'après l'AIP et les cartes utilisées en séance : non utilisables pour le vol réel.</p></div>`; }
+const ATIS_ARR_BB='BIARRITZ INFORMATION LIMA, RECORDED AT 1700 UTC. RUNWAY IN USE 27, EXPECT ILS APPROACH, TRANSITION BIDAC. WIND 300 DEGREES 10 KNOTS. VISIBILITY 7 KILOMETERS. OVERCAST 3000 FEET. TEMPERATURE 9, DEW POINT 6. QNH 1018. TRANSITION LEVEL 60.';
+const ATIS_ARR_=()=>BB()?ATIS_ARR_BB:ATIS_ARR_BD;
+function ficheBZarr(){ return `<div class="fiche"><div class="fh"><b>LFBZ / BIQ</b><span>BIARRITZ · ARRIVÉE ILS 27</span><i>Fiche d'entraînement MChaCha</i></div>
+ <div class="fg"><div><h4>Aérodrome</h4><table><tr><td>Altitude</td><td>245 ft · seuil 27 à 219 ft</td></tr><tr><td>Piste 27</td><td>2 250 m × 45 m · QFU 269° · dégagement à droite à mi-piste</td></tr><tr><td>Altitude de transition</td><td>5 000 ft · niveau de transition 60</td></tr><tr><td>Poste</td><td>groupe de parc (GPU) disponible à l'arrivée</td></tr></table></div>
+ <div><h4>Fréquences</h4><table><tr><td>ATIS</td><td>128.230</td></tr><tr><td>Biarritz Approche</td><td>125.600</td></tr><tr><td>Biarritz Tour</td><td>118.700</td></tr><tr><td>Biarritz Sol</td><td>121.950</td></tr></table></div>
+ <div><h4>Moyens radio</h4><table><tr><td>ILS 27 · LOC BZ</td><td>111.35 · CRS 269°</td></tr><tr><td>VOR DME BTZ</td><td>114.15</td></tr></table></div>
+ <div><h4>Transition BIDAC</h4><p>BIDAC (IAF) <b>4 000 ft</b> → route <b>293°</b>, descente <b>3 000 ft</b> → interception du LOC 269 vers 10 NM → FAF D7.2 BZ à <b>2 500 ft</b>, plan 3°.</p>
+  <svg viewBox="0 0 260 120" class="fsk"><rect x="20" y="58" width="50" height="9" fill="#555"/><text x="22" y="82" font-size="10">RWY 27</text><path d="M70 62 L200 62" stroke="#1b4fbf" stroke-width="2.5"/><path d="M250 100 L190 62" stroke="#1b4fbf" stroke-width="2.5" fill="none"/><circle cx="250" cy="100" r="4" fill="none" stroke="#000"/><text x="200" y="116" font-size="10">BIDAC 4000</text><text x="150" y="54" font-size="9">LOC 269° · 3000</text><path d="M20 62 H8 Q2 62 2 54 V14" stroke="#c03" stroke-width="2" stroke-dasharray="5 3" fill="none"/><text x="8" y="12" font-size="9" fill="#c03">RDG : 360°, 4000</text></svg></div>
+ <div><h4>ILS 27</h4><p>DA <b>419 ft (200 ft)</b> · RVR mini <b>550 m</b>.<br>Remise de gaz : <b>tout droit jusqu'à D2.6 BTZ, virage à droite route 360°, montée 4 000 ft</b>.<br>EO ACC <b>1 600 ft</b>.</p></div>
+ <div><h4>Affichages pour l'arrivée</h4><table><tr><td>NAV 1 / NAV 2</td><td>ILS 111.35 CRS 269 / BTZ 114.15</td></tr><tr><td>Minimums</td><td>DA 419 (DH 200)</td></tr><tr><td>Altitude de remise de gaz</td><td>4 000 ft</td></tr></table></div></div>
+ <p class="fnote">Données simplifiées pour l'entraînement au simulateur : non utilisables pour le vol réel.</p></div>`; }
 function ficheBD(){ return `<div class="fiche"><div class="fh"><b>LFBD / BOD</b><span>BORDEAUX MÉRIGNAC</span><i>Fiche d'entraînement MChaCha</i></div>
  <div class="fg"><div><h4>Aérodrome</h4><table><tr><td>Altitude</td><td>162 ft · seuil 23 à 151 ft</td></tr><tr><td>Piste 23</td><td>3 100 m × 45 m · QFU 226° · première sortie à gauche</td></tr><tr><td>Altitude de transition</td><td>5 000 ft · niveau de transition 60</td></tr></table></div>
  <div><h4>Fréquences</h4><table><tr><td>ATIS</td><td>131.050</td></tr><tr><td>Bordeaux Approche</td><td>118.600</td></tr><tr><td>Mérignac Tour</td><td>118.300</td></tr><tr><td>Mérignac Sol</td><td>121.900</td></tr></table></div>
@@ -102,20 +113,20 @@ function ficheBD(){ return `<div class="fiche"><div class="fh"><b>LFBD / BOD</b>
   <svg viewBox="0 0 260 120" class="fsk"><rect x="150" y="90" width="60" height="10" fill="#555"/><text x="156" y="114" font-size="10">RWY 23</text><path d="M10 20 L150 95" stroke="#1b4fbf" stroke-width="2.5" fill="none"/><text x="18" y="16" font-size="10">LOC 226° · 3 000 ft</text><path d="M210 95 L250 95 Q258 95 258 85 V40" stroke="#c03" stroke-width="2" stroke-dasharray="5 3" fill="none"/><text x="190" y="40" font-size="9" fill="#c03">RDG : 3 000</text></svg></div>
  <div><h4>Affichages pour l'arrivée</h4><table><tr><td>NAV 1 / NAV 2</td><td>ILS 109.70 CRS 226 / BMC 115.65</td></tr><tr><td>Minimums</td><td>DA 360 (DH 200)</td></tr><tr><td>Altitude de remise de gaz</td><td>3 000 ft</td></tr></table></div></div>
  <p class="fnote">Données simplifiées pour l'entraînement au simulateur : non utilisables pour le vol réel.</p></div>`; }
-function dossierHTML(){ const D=P.day; return `<div class="fiche dossier"><div class="fh"><b>DOSSIER DU VOL</b><span>MT 200 DU · LFBZ → LFBD · CBJET 45 F-GPKN</span><i>${D.apu?'':'MEL : APU inopérant'}</i></div>
+function dossierHTML(){ const D=P.day; return `<div class="fiche dossier"><div class="fh"><b>DOSSIER DU VOL</b><span>${FI().cs} · ${FI().route} · CBJET 45 F-GPKN</span><i>${D.apu?'':'MEL : APU inopérant'}</i></div>
  <div class="fg"><div><h4>Météo</h4><pre>METAR LFBZ ${D.atisT.slice(0,2)}${D.atisT.slice(2)}Z ${String(D.wd).padStart(3,'0')}${String(D.ws).padStart(2,'0')}KT ${D.vis>=9999?'9999':String(D.vis).padStart(4,'0')} ${D.precip?'-RA ':''}${({F:'FEW',S:'SCT',B:'BKN',O:'OVC'})[D.cl]}${String(D.clb/100).padStart(3,'0')} ${D.t<0?'M'+(-D.t):D.t}/${D.td<0?'M'+(-D.td):D.td} Q${D.qnh}
 TAF LFBZ 25010KT 9999 SCT030 BECMG 4000 -RA BKN012
 METAR LFBD 1700Z 25008KT 9999 BKN025 11/07 Q1016
 TAF LFBD 24010KT 9999 BKN025 PROB30 TEMPO 4000 SHRA
 METAR LFBO 1700Z 29012KT CAVOK 13/05 Q1017</pre></div>
  <div><h4>NOTAM</h4><p>LFBZ : RAS pour la piste 27. LFBD : taxiway W fermé. ${D.apu?'':'<b>Avion : APU inopérant (MEL) → décollage BLEED ON.</b>'}</p></div>
- <div><h4>OFP (extrait)</h4><table><tr><td>Délestage LFBZ → LFBD</td><td>${LD.trip} kg · 35 min · FL 140</td></tr><tr><td>Dégagement</td><td>${LD.altAd} : ${LD.alt} kg</td></tr><tr><td>Passagers prévus</td><td>${LD.pax}</td></tr><tr><td>ZFW estimée</td><td>${fmtK(LD.zfw)} kg</td></tr></table></div></div></div>`; }
-function loadsheetHTML(){ const {x}=calc(P.day); return `<div class="fiche"><div class="fh"><b>LOAD SHEET</b><span>MT 200 DU · LFBZ → LFBD</span><i>édition finale</i></div><div class="fg"><div><table>
+ <div><h4>OFP (extrait)</h4><table><tr><td>Délestage ${FI().route}</td><td>${LD.trip} kg · 35 min · FL ${BB()?100:140}</td></tr><tr><td>Dégagement</td><td>${LD.altAd} : ${LD.alt} kg</td></tr><tr><td>Passagers prévus</td><td>${LD.pax}</td></tr><tr><td>ZFW estimée</td><td>${fmtK(LD.zfw)} kg</td></tr></table></div></div></div>`; }
+function loadsheetHTML(){ const {x}=calc(P.day); return `<div class="fiche"><div class="fh"><b>LOAD SHEET</b><span>${FI().cs} · ${FI().route}</span><i>édition finale</i></div><div class="fg"><div><table>
  <tr><td>Passagers</td><td>${LD.pax} (44 / 0 / 0)</td></tr><tr><td>DOW</td><td>${fmtK(LD.dow)}</td></tr><tr><td>ZFW</td><td>${fmtK(LD.zfw)} (max 19 000)</td></tr><tr><td>Take-off fuel</td><td>${fmtK(x.tof)}</td></tr><tr><td>TOW</td><td><b>${fmtK(x.tow)}</b> (MTOW utile ${fmtK(x.mtow)})</td></tr><tr><td>Trip</td><td>${LD.trip}</td></tr><tr><td>LAW</td><td>${fmtK(x.lw)} (max 21 000)</td></tr><tr><td>MAC TOW</td><td>${LD.mac} %</td></tr></table></div>
  <div><h4>À faire (§ 6.2)</h4><p>Le CDB annonce les passagers et la ZFW, l'OPL la rentre page PERF INIT et annonce la GW. Page TAKE OFF 1 : PRE-FLT COMPLETE, MAC → trim, puis sélectionner V1 VR V2. Recopier TOW, TRIM et vitesses sur le carton.</p></div></div></div>`; }
 
 // ---------- Formulaires carburant / limitation structurale ----------
-function fuelForm(){ const {x}=calc(P.day); const L=[['taxi','A · Roulage (départ)'],['trip','B · Délestage LFBZ → LFBD'],['rr','C · Réserve de route (5 %, mini 300)'],['alt','D · Dégagement '+LD.altAd],['fin','E · Réserve finale (30 min)'],['min','Total minimum'],['block','BLOCK proposé']];
+function fuelForm(){ const {x}=calc(P.day); const L=[['taxi','A · Roulage (départ)'],['trip','B · Délestage '+FI().route],['rr','C · Réserve de route (5 %, mini 300)'],['alt','D · Dégagement '+LD.altAd],['fin','E · Réserve finale (30 min)'],['min','Total minimum'],['block','BLOCK proposé']];
   return `<div class="pform" data-form="fuel"><h4>Plan de vol carburant · CDB</h4><p class="ph">Valeurs proposées par le plan de vol (OFP). Le CDB les contrôle (règles du § 3.6), décide d'un éventuel supplément, puis valide. Le mécanicien a fait le plein à ${fmtK(x.block)} kg.</p>
   <table>${L.map(([k,t])=>`<tr class="${k=='block'?'tot':''}"><td>${t}</td><td><b class="fv">${fmtK(x[k])}</b> kg</td></tr>`).join('')}
   <tr><td>Carburant au décollage (block − roulage)</td><td><b class="fv">${fmtK(x.tof)}</b> kg</td></tr></table>
@@ -126,7 +137,7 @@ function structForm(){ const f=P.forms.struct||{}; const L=[['zfwL','ZFW : 19 00
 // ---------- Cartons (même présentation que le mémento) ----------
 function inp(card,k,w,ph=''){ const v=(P.cards[card]||{})[k]||''; return `<input class="ci" data-card="${card}" data-k="${k}" style="width:${w}px" value="${String(v).replace(/"/g,'&quot;')}" placeholder="${ph}">`; }
 function tog(card,k,opts){ const v=(P.cards[card]||{})[k]||''; return `<span class="ctg" data-card="${card}" data-k="${k}">${opts.map(o=>`<b class="${v==o?'on':''}" data-v="${o}">${o}</b>`).join('')}</span>`; }
-function cardTO(){ return `<div class="carton" data-cardid="to"><div class="cr r1"><div class="c w2"><small>FLIGHT</small><span class="fx">MT 200 DU</span></div><div class="c logo">✈ MAT·FC</div></div>
+function cardTO(){ return `<div class="carton" data-cardid="to"><div class="cr r1"><div class="c w2"><small>FLIGHT</small><span class="fx">${FI().cs}</span></div><div class="c logo">✈ MAT·FC</div></div>
  <div class="cr"><div class="c"><small>ATIS</small>${inp('to','atis',70,'K / 1600')}</div><div class="c w2"><small>CLEARANCE</small>${inp('to','clr',190,'')}</div></div>
  <div class="cr"><div class="c"><small>RWY</small>${tog('to','cond',['D','W','C'])}${inp('to','rwy',34)}</div><div class="c"><small>WIND</small>${inp('to','wind',64,'300/10')}</div><div class="c"><small>TEMP</small>${inp('to','temp',52,'9/6')}</div><div class="c"><small>CLOUD</small>${inp('to','cloud',62,'O 3000')}</div></div>
  <div class="cr"><div class="c"><small>FLAP</small>${inp('to','flap',30)}</div><div class="c"><small>VIS</small>${inp('to','vis',56)}</div><div class="c"><small>QNH</small>${inp('to','qnh',50)}</div><div class="c"></div></div>
@@ -139,13 +150,13 @@ function cardTO(){ return `<div class="carton" data-cardid="to"><div class="cr r
    <span class="ska">${inp('to','eoalt',44,'alt')}</span><span class="skt">${inp('to','eotrk',70,'route')}</span></div></div>
  <div class="cr"><div class="c w3"><small>RETOUR</small>${inp('to','ret',110,'ILS …')}</div></div>
  <div class="cfoot"><button data-chkcard="to">Vérifier le carton</button><button data-solcard="to">Voir les explications</button><span class="cres"></span></div><p class="psol"></p></div>`; }
-function cardLDG(){ return `<div class="carton" data-cardid="ldg"><div class="cr r1"><div class="c w2"><small>FLIGHT</small><span class="fx">MT 200 DU</span></div><div class="c logo">✈ MAT·FC</div></div>
- <div class="cr"><div class="c"><small>ATIS</small>${inp('ldg','atis',70,'R 1700')}</div><div class="c"><small>WIND</small>${inp('ldg','wind',64)}</div><div class="c"><small>TEMP</small>${inp('ldg','temp',52)}</div><div class="c"><small>CLOUD</small>${inp('ldg','cloud',62)}</div></div>
+function cardLDG(){ return `<div class="carton" data-cardid="ldg"><div class="cr r1"><div class="c w2"><small>FLIGHT</small><span class="fx">${FI().cs}</span></div><div class="c logo">✈ MAT·FC</div></div>
+ <div class="cr"><div class="c"><small>ATIS</small>${inp('ldg','atis',70,BB()?'L 1700':'R 1700')}</div><div class="c"><small>WIND</small>${inp('ldg','wind',64)}</div><div class="c"><small>TEMP</small>${inp('ldg','temp',52)}</div><div class="c"><small>CLOUD</small>${inp('ldg','cloud',62)}</div></div>
  <div class="cr"><div class="c"><small>RWY</small>${tog('ldg','cond',['D','W','C'])}${inp('ldg','rwy',34)}</div><div class="c"><small>VIS</small>${inp('ldg','vis',56)}</div><div class="c"><small>QNH</small>${inp('ldg','qnh',50)}</div><div class="c"></div></div>
  <div class="cr"><div class="c"><small>LW</small>${inp('ldg','lw',62)}</div><div class="c"><small>FLAP</small>${inp('ldg','flap',50)}</div><div class="c"><small>EO ACC</small>${inp('ldg','eoacc',50)}</div></div>
- <div class="cr big"><div class="c sk w4"><svg viewBox="0 0 300 150"><path d="M20 20 L50 44" stroke="#111" stroke-width="2"/><path d="M50 44 l-10 -1 l5 -8z" fill="#111"/><path d="M150 128 V60 Q150 30 120 30 Q95 30 95 60 V84" fill="none" stroke="#111" stroke-width="2"/><path d="M95 84 l-5 -9 l10 0z" fill="#111"/><path d="M134 128 L166 128 L160 146 L140 146 Z" fill="none" stroke="#111"/><text x="142" y="141" font-size="10">23</text></svg>
+ <div class="cr big"><div class="c sk w4"><svg viewBox="0 0 300 150"><path d="M20 20 L50 44" stroke="#111" stroke-width="2"/><path d="M50 44 l-10 -1 l5 -8z" fill="#111"/><path d="M150 128 V60 Q150 30 120 30 Q95 30 95 60 V84" fill="none" stroke="#111" stroke-width="2"/><path d="M95 84 l-5 -9 l10 0z" fill="#111"/><path d="M134 128 L166 128 L160 146 L140 146 Z" fill="none" stroke="#111"/><text x="142" y="141" font-size="10">${BB()?27:23}</text></svg>
    <span class="skS">${inp('ldg','star',90,'arrivée')}</span><span class="skG">${inp('ldg','ga',50,'alt')}</span></div></div>
- <div class="cr"><div class="c"><small>APP</small>${inp('ldg','app',80)}</div><div class="c w2"><small>MDA / DA</small>${inp('ldg','da',90,'360 (200)')}</div></div>
+ <div class="cr"><div class="c"><small>APP</small>${inp('ldg','app',80)}</div><div class="c w2"><small>MDA / DA</small>${inp('ldg','da',90,BB()?'419 (200)':'360 (200)')}</div></div>
  <div class="cr"><div class="c"><small>RVR / VIS</small>${inp('ldg','rvr',60)}</div><div class="c w2"></div></div>
  <div class="cfoot"><button data-chkcard="ldg">Vérifier le carton</button><button data-solcard="ldg">Voir les explications</button><span class="cres"></span></div><p class="psol"></p></div>`; }
 
@@ -155,6 +166,8 @@ function expect(card){ const D=P.day, {x}=calc(D);
     vis:D.vis>=9999?['9999','10000','10KM']:[String(D.vis)],qnh:[String(D.qnh)],flap:['2'],ai:[x.ai],tf:x.tf?[String(x.tf)]:['—','-','NON','NO',''],n1flx:x.n1flx?[x.n1flx.toFixed(1)]:['—','-',''],
     n1to:['91.6'],n1clb:['89.7'],n1mct:['92.7'],pltow:x.pltow?[String(x.pltow)]:['FORBIDDEN'],mtow:x.mtow?[String(x.mtow)]:['—'],msa:['2300'],eoacc:['1600'],
     tow:[String(x.tow)],trim:[String(x.trim),'+'+x.trim,x.trim+'.0','+'+x.trim+'.0'],v1:[String(x.v1)],vr:[String(x.vr)],v2:[String(x.v2)],eoalt:['800'],eotrk:['360','360TRACK','360°','360TRK','R360'],ret:['ILS27','ILSY27','ILSZ27']}; }
+  if(BB()) return {atis:['L1700'],wind:['300/10'],temp:['9/6'],cloud:['O3000'],rwy:['27'],cond:['D'],vis:['7000','7KM'],qnh:['1018'],lw:[String(x.lw)],flap:['FULL'],eoacc:['1600'],
+    star:['BIDAC'],ga:['4000'],app:['ILS27','ILSZ27','ILSY27'],da:['419(200)','419/200','419'],rvr:['550']};
   const A=ARR; return {atis:['R1700'],wind:['250/8','250/08'],temp:['11/7'],cloud:['B2500'],rwy:['23'],cond:['D'],vis:['10000','9999','10KM'],qnh:['1016'],lw:[String(x.lw)],flap:['FULL'],eoacc:['1700'],
     star:['VAVIX1Z','VAVI1Z'],ga:['3000'],app:['ILS23'],da:['360(200)','360/200','360'],rvr:['550']}; }
 const PART1=['atis','rwy','cond','wind','temp','cloud','vis','qnh','flap','ai','tf','n1flx','n1to','n1clb','n1mct','pltow','mtow','msa','eoacc','eoalt','eotrk','ret'], PART2=['tow','trim','v1','vr','v2'];
@@ -164,6 +177,7 @@ function checkCard(card,silent){ const E=expect(card), V=P.cards[card]||{}, root
   return {bad,part1Bad,n}; }
 function solCard(card){ const D=P.day, {x,why}=calc(D);
   if(card=='to') return `<b>ATIS / météo</b> : relevés de l'ATIS ${natoName(D.atis)}. Nuages : première lettre de la couverture + base (O 3000 = couvert 3 000 ft).<br><b>Anti-icing</b> : givrant si OAT &lt; 10 °C avec humidité (T − Td &lt; 2, visibilité &lt; 1 500 m ou précipitations) → ${x.ai}.<br><b>PLTOW</b> : ${why.pl}<br><b>MTOW</b> : ${why.mtow}<br><b>T FLEX</b> : ${why.tf}<br><b>N1</b> : ${why.n1} N1 FLEX = ${x.n1flx??'—'}.<br><b>MSA, EO ACC, trouée</b> : table et fiche de Biarritz (2 300, 1 600, 800 ft puis route 360).<br><b>2e partie</b> (après le load sheet) : TOW ${fmtK(x.tow)}, TRIM ${x.trim} (MAC ${LD.mac} %), V1 ${x.v1} VR ${x.vr} V2 ${x.v2} lus page TAKE OFF du FMS.`;
+  if(BB()) return `<b>ATIS Lima</b> de Biarritz. <b>LW</b> = TOW ${fmtK(x.tow)} − délestage ${LD.trip} = ${fmtK(x.lw)}. Volets FULL. <b>EO ACC</b> 1 600 ft (table de Biarritz). Arrivée : transition BIDAC, ILS 27, DA 419 (200) soit 200 ft au-dessus du seuil à 219 ft, RVR 550, remise de gaz tout droit jusqu'à D2.6 BTZ, virage à droite route 360, montée 4 000 ft.`;
   return `<b>ATIS Romeo</b> de Mérignac. <b>LW</b> = TOW ${fmtK(x.tow)} − délestage ${LD.trip} = ${fmtK(x.lw)}. Volets FULL. <b>EO ACC</b> : plus grande de l'altitude publiée et de l'altitude terrain + 1 500 ft (162 + 1 500 → 1 700). Arrivée VAVIX 1Z, ILS 23, DA 360 (200), RVR 550, remise de gaz tout droit 3 000 ft.`; }
 
 // ---------- Fenêtres ----------
@@ -182,7 +196,7 @@ const STEPS=[
  {k:'to1',t:'ATIS, table de limitation → carton décollage (1re partie)',who:'PF',open:()=>{ openWin('atis','ATIS Biarritz',`<div class="fiche"><div class="fh"><b>ATIS</b><span>Biarritz 128.230</span><i></i></div><p class="atx">${atisTxt(P.day)}</p><div class="pb"><button data-say="dep">▶ Écouter</button></div></div>`,520,220); openWin('tab','Table de limitation LFBZ 27',tableHTML(),660,760); openCard('to'); }},
  {k:'dep',t:'Départ : fiche de Biarritz, affichages radionav',who:'PF + PM',open:()=>openWin('fbz','Fiche LFBZ Biarritz',ficheBZ()+`<div class="pb"><button data-chkaff="1">Vérifier mes affichages dans le cockpit</button></div><p class="psol aff"></p>`,640,760)},
  {k:'to2',t:'Load sheet → carton décollage (2e partie)',who:'CDB + OPL',open:()=>{ openWin('ls','Load sheet',loadsheetHTML(),560,320); openCard('to'); }},
- {k:'arr',t:'Arrivée : fiche de Bordeaux, ATIS → carton atterrissage',who:'PM (en croisière)',open:()=>{ openWin('fbd','Fiche LFBD Bordeaux',ficheBD(),640,640); openWin('atis2','ATIS Mérignac',`<div class="fiche"><div class="fh"><b>ATIS</b><span>Mérignac 131.050</span><i></i></div><p class="atx">${ATIS_ARR}</p><div class="pb"><button data-say="arr">▶ Écouter</button></div></div>`,520,200); openCard('ldg'); }}];
+ {k:'arr',get t(){ return BB()?'Arrivée : fiche ILS 27 de Biarritz, ATIS → carton atterrissage':'Arrivée : fiche de Bordeaux, ATIS → carton atterrissage'; },who:'PM (en croisière)',open:()=>{ if(BB()) openWin('fbd','Fiche LFBZ arrivée ILS 27',ficheBZarr(),640,640); else openWin('fbd','Fiche LFBD Bordeaux',ficheBD(),640,640); openWin('atis2',BB()?'ATIS Biarritz (arrivée)':'ATIS Mérignac',`<div class="fiche"><div class="fh"><b>ATIS</b><span>${BB()?'Biarritz 128.230':'Mérignac 131.050'}</span><i></i></div><p class="atx">${ATIS_ARR_()}</p><div class="pb"><button data-say="arr">▶ Écouter</button></div></div>`,520,200); openCard('ldg'); }}];
 function quizHTML(){ const q=P.forms.quiz||{}; return `<div class="pform" data-form="quiz"><h4>Accessibilité (CDB)</h4>
  <p>Dégagement au décollage nécessaire ? ${['Oui','Non'].map(v=>`<label><input type="radio" name="q1" value="${v}" ${q.q1==v?'checked':''}> ${v}</label>`).join(' ')}</p>
  <p>Nombre de dégagements à destination ? ${['0','1','2'].map(v=>`<label><input type="radio" name="q2" value="${v}" ${q.q2==v?'checked':''}> ${v}</label>`).join(' ')}</p>
@@ -193,11 +207,11 @@ function stepDone(k){ const r=k=>checkCard('to',true);
 function mainHTML(){ return `<div class="prepMain"><p class="ph">Dans l'ordre du vol développé (§ 6.1 et 6.2). Remplissez les cases au clavier ; un carton complet et juste se pose au milieu de la planche de bord.</p>
  <ol>${STEPS.map((s,i)=>`<li class="${stepDone(s.k)?'dn':''}"><button data-step="${i}"><span class="n">${stepDone(s.k)?'✓':i+1}</span><span class="t">${s.t}</span><span class="w">${s.who}</span></button></li>`).join('')}</ol>
  <div class="pb"><label><input type="checkbox" data-rand ${P.rand?'checked':''}> Météo du jour au hasard (entraînement)</label><button data-newday>↻ Nouvelle situation</button><button data-reset>Tout effacer</button></div>
- <p class="ph">Consulter : <button data-open="tab">Table LFBZ 27</button> <button data-open="fbz">Fiche Biarritz</button> <button data-open="fbd">Fiche Bordeaux</button> <button data-open="cto">Carton décollage</button> <button data-open="cldg">Carton atterrissage</button></p></div>`; }
+ <p class="ph">Consulter : <button data-open="tab">Table LFBZ 27</button> <button data-open="fbz">Fiche Biarritz</button> <button data-open="fbd">${BB()?'Fiche arrivée ILS 27':'Fiche Bordeaux'}</button> <button data-open="cto">Carton décollage</button> <button data-open="cldg">Carton atterrissage</button></p></div>`; }
 function refreshMain(){ const w=WINS.main; if(!w||w.closed) return; const e=w.el; e.innerHTML=mainHTML(); }
 window.prepOpen=function(){ if(WINS.main&&!WINS.main.closed){ WINS.main.front(); return; }
   const e=el(`<div class="prepDoc">${mainHTML()}</div>`); e.style.width='520px';
-  WINS.main=FloatWin({title:'Préparation du vol · MT 200 DU LFBZ → LFBD',icon:'🗂',el:e,w:520,h:560,cls:'prepWin',x:20,y:70,scale:Math.min(1,innerHeight*.8/560),onClose:()=>{ delete WINS.main; }}); };
+  WINS.main=FloatWin({title:'Préparation du vol · '+FI().cs+' '+FI().route,icon:'🗂',el:e,w:520,h:560,cls:'prepWin',x:20,y:70,scale:Math.min(1,innerHeight*.8/560),onClose:()=>{ delete WINS.main; }}); };
 
 // ---------- Interactions ----------
 document.addEventListener('input',e=>{ const i=e.target;
@@ -208,11 +222,11 @@ document.addEventListener('keydown',e=>{ if(e.target.classList&&(e.target.classL
 document.addEventListener('click',e=>{ const t=e.target;
   const tg=t.closest&&t.closest('.ctg b'); if(tg){ const s=tg.parentElement; (P.cards[s.dataset.card]=P.cards[s.dataset.card]||{})[s.dataset.k]=tg.dataset.v; s.querySelectorAll('b').forEach(b=>b.classList.toggle('on',b==tg)); save(); return; }
   const st=t.closest&&t.closest('[data-step]'); if(st){ STEPS[+st.dataset.step].open(); return; }
-  const op=t.closest&&t.closest('[data-open]'); if(op){ const k=op.dataset.open; if(k=='tab') openWin('tab','Table de limitation LFBZ 27',tableHTML(),660,760); if(k=='fbz') STEPS[4].open(); if(k=='fbd') openWin('fbd','Fiche LFBD Bordeaux',ficheBD(),640,640); if(k=='cto') openCard('to'); if(k=='cldg') openCard('ldg'); return; }
-  if(t.closest&&t.closest('[data-newday]')){ P.day=P.rand?newDay():Object.assign({},DAY0); P.cards={to:{},ldg:P.cards.ldg||{}}; P.forms={}; P.done={}; save(); Object.keys(WINS).forEach(k=>{ if(k!='main') WINS[k].close(); }); refreshMain(); placeCards(); toast&&toast(P.rand?'Nouvelle situation tirée au hasard':'Situation du vol MT 200 DU'); return; }
+  const op=t.closest&&t.closest('[data-open]'); if(op){ const k=op.dataset.open; if(k=='tab') openWin('tab','Table de limitation LFBZ 27',tableHTML(),660,760); if(k=='fbz') STEPS[4].open(); if(k=='fbd'&&BB()) STEPS[6].open(); else if(k=='fbd') openWin('fbd','Fiche LFBD Bordeaux',ficheBD(),640,640); if(k=='cto') openCard('to'); if(k=='cldg') openCard('ldg'); return; }
+  if(t.closest&&t.closest('[data-newday]')){ P.day=P.rand?newDay():Object.assign({},DAY0); P.cards={to:{},ldg:P.cards.ldg||{}}; P.forms={}; P.done={}; save(); Object.keys(WINS).forEach(k=>{ if(k!='main') WINS[k].close(); }); refreshMain(); placeCards(); toast&&toast(P.rand?'Nouvelle situation tirée au hasard':'Situation du vol '+FI().cs); return; }
   if(t.closest&&t.closest('[data-reset]')){ P={day:P.rand?P.day:Object.assign({},DAY0),rand:P.rand,done:{},cards:{to:{},ldg:{}},forms:{}}; save(); Object.keys(WINS).forEach(k=>{ if(k!='main') WINS[k].close(); }); refreshMain(); placeCards(); return; }
   const rd=t.closest&&t.closest('[data-rand]'); if(rd){ P.rand=rd.checked; save(); return; }
-  const say=t.closest&&t.closest('[data-say]'); if(say){ try{ audioInit(); speak(say.dataset.say=='dep'?atisTxt(P.day):ATIS_ARR,'ATIS'); }catch(err){} return; }
+  const say=t.closest&&t.closest('[data-say]'); if(say){ try{ audioInit(); speak(say.dataset.say=='dep'?atisTxt(P.day):ATIS_ARR_(),'ATIS'); }catch(err){} return; }
   const ck=t.closest&&t.closest('[data-chk]'); if(ck){ const k=ck.dataset.chk, f=ck.closest('.pform'), {x,why}=calc(P.day); let ok=true;
     if(k=='fuel'){ if(opened.cdb){ setTimeout(()=>{ if(WINS.fuel) WINS.fuel.close(); STEPS[2].open(); },900); } f.querySelector('.psol').textContent='✓ Plan carburant validé : block '+fmtK(x.block)+' kg, carburant au décollage '+fmtK(x.tof)+' kg (à reporter dans la limitation structurale).'; }
     else if(k=='quiz'){ const q=P.forms.quiz||{}; ok=q.q1=='Non'&&q.q2=='1'; f.querySelector('.psol').innerHTML=ok?'✓ Juste : le départ est accessible (pas de dégagement au décollage) et la destination aussi (un seul dégagement à destination).':'✗ Revoyez : départ accessible → pas de dégagement au décollage ; destination accessible → un seul dégagement.'; }
@@ -229,7 +243,7 @@ document.addEventListener('click',e=>{ const t=e.target;
 
 // ---------- Cartons posés au milieu de la planche de bord ----------
 function miniHTML(card){ const V=P.cards[card]||{}; const rows=card=='to'?[['ATIS',V.atis],['RWY',V.rwy],['WIND',V.wind],['QNH',V.qnh],['T FLEX',V.tf],['PLTOW',V.pltow],['MTOW',V.mtow],['TOW',V.tow],['V1 VR V2',[V.v1,V.vr,V.v2].join(' ')]]:[['ATIS',V.atis],['RWY',V.rwy],['WIND',V.wind],['QNH',V.qnh],['LW',V.lw],['APP',V.app],['DA',V.da],['EO ACC',V.eoacc]];
-  return `<div class="miniCard" data-minicard="${card}" title="Cliquer pour afficher le carton en 2D"><b>${card=='to'?'DÉCOLLAGE':'ATTERRISSAGE'} · MT 200 DU</b>${rows.map(r=>`<div><span>${r[0]}</span><i>${r[1]||''}</i></div>`).join('')}</div>`; }
+  return `<div class="miniCard" data-minicard="${card}" title="Cliquer pour afficher le carton en 2D"><b>${card=='to'?'DÉCOLLAGE':'ATTERRISSAGE'} · ${FI().cs}</b>${rows.map(r=>`<div><span>${r[0]}</span><i>${r[1]||''}</i></div>`).join('')}</div>`; }
 function placeCards(){ const mp=window.CK&&CK.panels&&CK.panels.mp; if(!mp) return; let host=null;
   // si la planche est affichée en 2D, ses éléments sont dans la fenêtre : on cherche le conteneur où qu'il soit
   host=document.querySelector('.cartHost'); if(!host){ host=document.createElement('div'); host.className='cartHost'; (mp.querySelector('.duE')||mp).appendChild(host); }
@@ -248,7 +262,7 @@ const GATE={dos:{ok:()=>!!P.done.dos,open:()=>STEPS[0].open(),msg:'Préparation 
  cdb:{ok:()=>P.done.fuel&&P.done.struct,open:()=>{ STEPS[P.done.fuel?2:1].open(); },msg:'Préparation : plan carburant puis limitation structurale (CDB).'},
  to1:{ok:()=>checkCard('to',true).part1Bad==0,open:()=>STEPS[3].open(),msg:'Préparation : ATIS, table de limitation et carton décollage, 1re partie (PF).'},
  to2:{ok:()=>checkCard('to',true).bad==0,open:()=>STEPS[5].open(),msg:'Load sheet : complétez la 2e partie du carton décollage.'},
- ldg:{ok:()=>checkCard('ldg',true).bad==0,open:()=>STEPS[6].open(),msg:'Préparation de l\'arrivée : fiche de Bordeaux et carton atterrissage.'}};
+ ldg:{ok:()=>checkCard('ldg',true).bad==0,open:()=>STEPS[6].open(),get msg(){ return BB()?'Préparation de l\'arrivée : fiche ILS 27 (transition BIDAC) et carton atterrissage.':'Préparation de l\'arrivée : fiche de Bordeaux et carton atterrissage.'; }}};
 const opened={};
 function flightDay(){ if(P.rand||JSON.stringify(P.day)!=JSON.stringify(DAY0)){ P.rand=false; P.day=Object.assign({},DAY0); P.cards={to:{},ldg:{}}; P.forms={}; P.done={}; save(); refreshMain(); placeCards(); } }
 function gate(k){ const G=GATE[k]; if(!G) return true;
@@ -259,8 +273,10 @@ function gate(k){ const G=GATE[k]; if(!G) return true;
 function autofill(k){ flightDay(); fillAll(k); Object.keys(WINS).forEach(w=>{ if(w!='main') WINS[w].close(); }); refreshMain(); placeCards(); delete opened[k]; }
 // vol lancé à une étape plus loin : ce qui précède est considéré comme préparé
 const GPH={dos:'bd_meet',cdb:'bd_prep',to1:'bd_prep',to2:'bd_board',ldg:'bd_crz'};
+const gphIdx=(L,k)=>{ const i=L.indexOf(GPH[k]); return i>=0||k!='ldg'?i:L.indexOf('bb_crz'); };
 if(window.VD){ const st0=VD.start; VD.start=function(ph,...r){ try{ Object.keys(opened).forEach(k=>delete opened[k]); const L=(typeof VDP!='undefined'?VDP:[]).map(p=>p.id);
-    for(const k in GPH){ const i=L.indexOf(GPH[k]); if(i>=0&&i<ph&&!GATE[k].ok()){ flightDay(); fillAll(k); } } placeCards(); refreshMain(); }catch(e){ console.warn(e); }
+    for(const k in GPH){ const i=gphIdx(L,k); if(i>=0&&i<ph&&!GATE[k].ok()){ flightDay(); fillAll(k); } } placeCards(); refreshMain(); }catch(e){ console.warn(e); }
   return st0.call(this,ph,...r); }; }
-window.PREP={gate,autofill,open:prepOpen,calc:()=>calc(P.day),state:()=>P,placeCards};
+function reload(){ P=load(); Object.keys(WINS).forEach(w=>{ if(w!='main') WINS[w].close(); }); refreshMain(); const h=document.querySelector('.cartHost'); if(h) h.innerHTML=''; placeCards(); }
+window.PREP={reload,gate,autofill,open:prepOpen,calc:()=>calc(P.day),state:()=>P,placeCards};
 })();

@@ -287,7 +287,17 @@ var CK = (function(){
   const FLICON='<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1" y="1" width="22" height="14" rx="2.5" fill="#2b3138" stroke="#9aa6b2" stroke-width="1.2"/><rect x="3.5" y="3.5" width="5.5" height="5" rx=".8" fill="#0c1a2a" stroke="#4fd1ff" stroke-width=".8"/><rect x="10" y="3.5" width="5.5" height="5" rx=".8" fill="#0c1a2a" stroke="#4fd1ff" stroke-width=".8"/><circle cx="19.2" cy="6" r="2" fill="none" stroke="#e8edf2" stroke-width="1"/><rect x="3.5" y="10.5" width="3" height="2.5" rx=".5" fill="#f2b33d"/><rect x="7.5" y="10.5" width="3" height="2.5" rx=".5" fill="#e8edf2"/><rect x="11.5" y="10.5" width="3" height="2.5" rx=".5" fill="#e8edf2"/><rect x="15.5" y="10.5" width="5" height="2.5" rx=".5" fill="#57d36b"/></svg>';
   function flBtns(){ let bar=document.getElementById('flBar');
     if(!bar){ bar=document.createElement('div'); bar.id='flBar'; document.body.appendChild(bar);
-      bar.innerHTML=Object.keys(FLN).map(k=>`<button data-fl="${k}" title="Afficher ${FLN[k].toLowerCase()} en 2D">${FLICON}<span>${{ovh:'Plafond',gs:'FCP',mp:'Planche',pu:'Pupitre',pc:'Console'}[k]}</span></button>`).join('');
+      // petit tableau de bord schématique : on clique sur la zone à afficher en 2D
+      const Z=(k,shape,lab,lx,ly,deco='')=>`<g class="flz" data-fl="${k}"><title>${FLN[k]} : afficher en 2D (cliquer à nouveau pour fermer)</title>${shape}${deco}<text x="${lx}" y="${ly}">${lab}</text></g>`;
+      const dots=(x0,y0,n,dx)=>Array.from({length:n},(_,i)=>`<circle cx="${x0+i*dx}" cy="${y0}" r="1.6" class="d"/>`).join('');
+      const scr=[18,56,94,128,166].map(x=>`<rect x="${x}" y="50" width="${x==94?32:34}" height="22" rx="2" class="s"/>`).join('');
+      bar.innerHTML=`<div class="flT">Cockpit en 2D</div><svg class="flMap" viewBox="0 0 220 134">
+        ${Z('ovh','<polygon points="62,3 158,3 172,27 48,27" class="p"/>','PLAFOND',110,18,dots(72,9,10,8.4)+dots(68,23,0,0))}
+        ${Z('gs','<rect x="38" y="31" width="144" height="13" rx="3" class="p"/>','AUVENT · FCP',110,40.5)}
+        ${Z('mp','<rect x="12" y="47" width="196" height="34" rx="3" class="p"/>','PLANCHE DE BORD',110,79,scr)}
+        ${Z('pu','<polygon points="82,85 138,85 144,109 76,109" class="p"/>','PUPITRE',110,104,'<line x1="100" y1="88" x2="100" y2="97" class="l"/><line x1="120" y1="88" x2="120" y2="97" class="l"/>')}
+        ${Z('pc','<rect x="76" y="112" width="68" height="20" rx="3" class="p"/>','CONSOLE',110,126)}
+        <rect x="2" y="88" width="66" height="42" rx="5" class="seat"/><rect x="152" y="88" width="66" height="42" rx="5" class="seat"/><text x="35" y="113" class="st">CDB</text><text x="185" y="113" class="st">OPL</text></svg>`;
       bar.addEventListener('click',e=>{ const b=e.target.closest('[data-fl]'); if(!b) return; const k=b.dataset.fl; if(FL[k]) close2D(k); else float2D(k); }); }
     bar.querySelectorAll('[data-fl]').forEach(b=>b.classList.toggle('on',!!FL[b.dataset.fl])); }
   setTimeout(flBtns,1500);
