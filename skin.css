@@ -606,3 +606,6 @@ body.school #v-ovh .pb.vlv:not(.bk) .box span{color:#222!important;text-shadow:n
 .miniCard div{display:flex;justify-content:space-between;gap:3px}.miniCard i{font-style:normal;font-weight:700}
 .duE{position:relative}
 #flBar [data-prepbtn]{font-size:12px}
+.prepDoc .fv{font:700 13px ui-monospace,Consolas,monospace}
+.prepDoc tr.tot td{border-top:1.5px solid #17202c;font-weight:700}
+.prepDoc button.pri{background:#2a5bd7;color:#fff;border-color:#2a5bd7}

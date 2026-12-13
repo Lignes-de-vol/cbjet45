@@ -115,8 +115,11 @@ function loadsheetHTML(){ const {x}=calc(P.day); return `<div class="fiche"><div
  <div><h4>À faire (§ 6.2)</h4><p>Le CDB annonce les passagers et la ZFW, l'OPL la rentre page PERF INIT et annonce la GW. Page TAKE OFF 1 : PRE-FLT COMPLETE, MAC → trim, puis sélectionner V1 VR V2. Recopier TOW, TRIM et vitesses sur le carton.</p></div></div></div>`; }
 
 // ---------- Formulaires carburant / limitation structurale ----------
-function fuelForm(){ const f=P.forms.fuel||{}; const L=[['taxi','A · Roulage (départ)'],['trip','B · Délestage'],['rr','C · Réserve de route'],['alt','D · Dégagement'],['fin','E · Réserve finale'],['min','Total minimum'],['block','BLOCK (arrondi à la centaine supérieure)']];
-  return `<div class="pform" data-form="fuel"><h4>Plan de vol carburant · CDB</h4><p class="ph">Règles d'emport du mémento (§ 3.6). Délestage et dégagement : voir l'OFP dans le dossier.</p><table>${L.map(([k,t])=>`<tr><td>${t}</td><td><input data-k="${k}" value="${f[k]||''}" inputmode="numeric"> kg</td></tr>`).join('')}</table><div class="pb"><button data-chk="fuel">Vérifier</button><button data-sol="fuel">Voir le calcul</button></div><p class="psol"></p></div>`; }
+function fuelForm(){ const {x}=calc(P.day); const L=[['taxi','A · Roulage (départ)'],['trip','B · Délestage LFBZ → LFBD'],['rr','C · Réserve de route (5 %, mini 300)'],['alt','D · Dégagement '+LD.altAd],['fin','E · Réserve finale (30 min)'],['min','Total minimum'],['block','BLOCK proposé']];
+  return `<div class="pform" data-form="fuel"><h4>Plan de vol carburant · CDB</h4><p class="ph">Valeurs proposées par le plan de vol (OFP). Le CDB les contrôle (règles du § 3.6), décide d'un éventuel supplément, puis valide. Le mécanicien a fait le plein à ${fmtK(x.block)} kg.</p>
+  <table>${L.map(([k,t])=>`<tr class="${k=='block'?'tot':''}"><td>${t}</td><td><b class="fv">${fmtK(x[k])}</b> kg</td></tr>`).join('')}
+  <tr><td>Carburant au décollage (block − roulage)</td><td><b class="fv">${fmtK(x.tof)}</b> kg</td></tr></table>
+  <div class="pb"><button data-chk="fuel" class="pri">✓ Plan carburant vérifié (CDB)</button><button data-sol="fuel">Voir le calcul</button></div><p class="psol">${P.done.fuel?'✓ Plan carburant validé.':''}</p></div>`; }
 function structForm(){ const f=P.forms.struct||{}; const L=[['zfwL','ZFW : 19 000 + carburant au décollage'],['towL','TOW : MTOW'],['ldwL','LDGW : 21 000 + délestage'],['struct','Limitation structurale (la plus petite)']];
   return `<div class="pform" data-form="struct"><h4>Limitation structurale · CDB</h4><p class="ph">Toutes les limitations ramenées au décollage (§ 3.15). Carburant au décollage = block − roulage.</p><table>${L.map(([k,t])=>`<tr><td>${t}</td><td><input data-k="${k}" value="${f[k]||''}" inputmode="numeric"> kg</td></tr>`).join('')}</table><div class="pb"><button data-chk="struct">Vérifier</button><button data-sol="struct">Voir le calcul</button></div><p class="psol"></p></div>`; }
 
@@ -211,7 +214,8 @@ document.addEventListener('click',e=>{ const t=e.target;
   const rd=t.closest&&t.closest('[data-rand]'); if(rd){ P.rand=rd.checked; save(); return; }
   const say=t.closest&&t.closest('[data-say]'); if(say){ try{ audioInit(); speak(say.dataset.say=='dep'?atisTxt(P.day):ATIS_ARR,'ATIS'); }catch(err){} return; }
   const ck=t.closest&&t.closest('[data-chk]'); if(ck){ const k=ck.dataset.chk, f=ck.closest('.pform'), {x,why}=calc(P.day); let ok=true;
-    if(k=='quiz'){ const q=P.forms.quiz||{}; ok=q.q1=='Non'&&q.q2=='1'; f.querySelector('.psol').innerHTML=ok?'✓ Juste : le départ est accessible (pas de dégagement au décollage) et la destination aussi (un seul dégagement à destination).':'✗ Revoyez : départ accessible → pas de dégagement au décollage ; destination accessible → un seul dégagement.'; }
+    if(k=='fuel'){ if(opened.cdb){ setTimeout(()=>{ if(WINS.fuel) WINS.fuel.close(); STEPS[2].open(); },900); } f.querySelector('.psol').textContent='✓ Plan carburant validé : block '+fmtK(x.block)+' kg, carburant au décollage '+fmtK(x.tof)+' kg (à reporter dans la limitation structurale).'; }
+    else if(k=='quiz'){ const q=P.forms.quiz||{}; ok=q.q1=='Non'&&q.q2=='1'; f.querySelector('.psol').innerHTML=ok?'✓ Juste : le départ est accessible (pas de dégagement au décollage) et la destination aussi (un seul dégagement à destination).':'✗ Revoyez : départ accessible → pas de dégagement au décollage ; destination accessible → un seul dégagement.'; }
     else { const F=P.forms[k]||{}; f.querySelectorAll('input[data-k]').forEach(i=>{ const g=Math.abs((+String(F[i.dataset.k]||'').replace(/\s/g,''))-x[i.dataset.k])<1; i.classList.toggle('ok',g); i.classList.toggle('ko',!g); if(!g) ok=false; });
       f.querySelector('.psol').textContent=ok?'✓ Juste.':'✗ Certaines cases sont fausses (en rouge).'; }
     if(ok){ P.done[k=='quiz'?'dos':k]=1; save(); refreshMain(); } return; }
@@ -233,5 +237,30 @@ function placeCards(){ const mp=window.CK&&CK.panels&&CK.panels.mp; if(!mp) retu
 setTimeout(placeCards,2500); setInterval(()=>{ const h=document.querySelector('.cartHost'); if(window.CK&&CK.panels&&!h) placeCards(); },3000);
 // bouton « Prépa » dans la barre des panneaux 2D
 setInterval(()=>{ const b=document.getElementById('flBar'); if(b&&!b.querySelector('[data-prepbtn]')){ const x=document.createElement('button'); x.dataset.prepbtn=1; x.title='Préparation du vol : dossier, carburant, limitations, cartons, fiches'; x.innerHTML='🗂<span>Prépa</span>'; x.onclick=()=>prepOpen(); b.prepend(x); } },1000);
-window.PREP={open:prepOpen,calc:()=>calc(P.day),state:()=>P,placeCards};
+function fillAll(k){ const {x}=calc(P.day);
+  if(k=='dos'){ P.forms.quiz={q1:'Non',q2:'1'}; P.done.dos=1; }
+  if(k=='cdb'||k=='fuel'){ P.done.fuel=1; }
+  if(k=='cdb'||k=='struct'){ P.forms.struct={zfwL:x.zfwL,towL:x.towL,ldwL:x.ldwL,struct:x.struct}; P.done.struct=1; }
+  if(k=='to1'||k=='to2'){ const E=expect('to'), c=P.cards.to=P.cards.to||{}; for(const q in E) if(k=='to2'||PART1.includes(q)) if(!E[q].some(e=>n0(e)==n0(c[q]||''))) c[q]=E[q][0]; if(k=='to1') P.done.dep=1; }
+  if(k=='ldg'){ const E=expect('ldg'), c=P.cards.ldg=P.cards.ldg||{}; for(const q in E) if(!E[q].some(e=>n0(e)==n0(c[q]||''))) c[q]=E[q][0]; }
+  save(); }
+const GATE={dos:{ok:()=>!!P.done.dos,open:()=>STEPS[0].open(),msg:'Préparation du vol : commencez par le dossier (météo, NOTAM, accessibilité).'},
+ cdb:{ok:()=>P.done.fuel&&P.done.struct,open:()=>{ STEPS[P.done.fuel?2:1].open(); },msg:'Préparation : plan carburant puis limitation structurale (CDB).'},
+ to1:{ok:()=>checkCard('to',true).part1Bad==0,open:()=>STEPS[3].open(),msg:'Préparation : ATIS, table de limitation et carton décollage, 1re partie (PF).'},
+ to2:{ok:()=>checkCard('to',true).bad==0,open:()=>STEPS[5].open(),msg:'Load sheet : complétez la 2e partie du carton décollage.'},
+ ldg:{ok:()=>checkCard('ldg',true).bad==0,open:()=>STEPS[6].open(),msg:'Préparation de l\'arrivée : fiche de Bordeaux et carton atterrissage.'}};
+const opened={};
+function flightDay(){ if(P.rand||JSON.stringify(P.day)!=JSON.stringify(DAY0)){ P.rand=false; P.day=Object.assign({},DAY0); P.cards={to:{},ldg:{}}; P.forms={}; P.done={}; save(); refreshMain(); placeCards(); } }
+function gate(k){ const G=GATE[k]; if(!G) return true;
+  if(window.VD&&VD.demo){ if(!G.ok()) { flightDay(); fillAll(k); refreshMain(); placeCards(); } return true; }
+  if(G.ok()){ if(opened[k]){ delete opened[k]; refreshMain(); placeCards(); } return true; }
+  if(!opened[k]){ opened[k]=1; flightDay(); Object.keys(WINS).forEach(w=>{ if(w!='main') WINS[w].close(); }); prepOpen(); G.open(); try{ toast(G.msg); }catch(e){} }
+  return false; }
+function autofill(k){ flightDay(); fillAll(k); Object.keys(WINS).forEach(w=>{ if(w!='main') WINS[w].close(); }); refreshMain(); placeCards(); delete opened[k]; }
+// vol lancé à une étape plus loin : ce qui précède est considéré comme préparé
+const GPH={dos:'bd_meet',cdb:'bd_prep',to1:'bd_prep',to2:'bd_board',ldg:'bd_crz'};
+if(window.VD){ const st0=VD.start; VD.start=function(ph,...r){ try{ Object.keys(opened).forEach(k=>delete opened[k]); const L=(typeof VDP!='undefined'?VDP:[]).map(p=>p.id);
+    for(const k in GPH){ const i=L.indexOf(GPH[k]); if(i>=0&&i<ph&&!GATE[k].ok()){ flightDay(); fillAll(k); } } placeCards(); refreshMain(); }catch(e){ console.warn(e); }
+  return st0.call(this,ph,...r); }; }
+window.PREP={gate,autofill,open:prepOpen,calc:()=>calc(P.day),state:()=>P,placeCards};
 })();

@@ -134,8 +134,10 @@ const APP_BD='APPROACH BRIEFING. VAVIX 1 ZULU ARRIVAL, THEN ILS RUNWAY 23. LOCAL
 const ffTo=(p,alt,hdg)=>()=>{ const P=typeof p=='function'?p():p; Object.assign(S.ac,{x:P.x,y:P.y}); if(alt!=null) S.ac.alt=alt; if(hdg!=null) S.ac.hdg=hdg; };
 const onRoute=(n,d)=>()=>{ const w=fxp(n), prv=ROUTE[Math.max(0,rIdx(n)-1)], from=prv&&prv.p?prv.p:S.ac; return off(w,brgAB(w,from),d); };
 
+const PGATE=(k,wt,txt)=>st('NARR',txt,[],{w:()=>!window.PREP||PREP.gate(k),wt,ff:()=>{ if(window.PREP) PREP.autofill(k); },n:'Fenêtre « Préparation du vol » : remplissez puis vérifiez. ⏩ remplit à votre place.'});
 const BDP=[
- {id:'bd_meet',n:'Arrivée à l\'avion : mécanicien et hôtesse',s:'Rencontre du mécanicien (compte rendu, carburant), arrivée de l\'hôtesse, briefing équipage',pre:'bdcold',steps:[
+ {id:'bd_meet',n:'Préparation au bureau des opérations, puis arrivée à l\'avion',s:'Dossier du vol (météo, NOTAM, accessibilité), puis rencontre du mécanicien et de l\'hôtesse, briefing équipage',pre:'bdcold',steps:[
+   PGATE('dos','Dossier du vol : météo, NOTAM, accessibilité (CDB)','DOSSIER DU VOL ÉTUDIÉ : LES TERRAINS SONT ACCESSIBLES. ON VA À L\'AVION.'),
    st('NARR','VOUS ARRIVEZ À L\'AVION SUR LE PARKING DE BIARRITZ. LE MÉCANICIEN VOUS ATTEND AU PIED DE LA PASSERELLE.',[],{n:'Avion froid, porte passagers ouverte.'}),
    st('MECA','BONJOUR MESSIEURS ! L\'AVION EST PRÊT. LE PLEIN EST FAIT À 2600 KILOS, J\'AI LE BON CARBURANT À VOUS FAIRE SIGNER. RIEN À SIGNALER SUR LE TOUR AVION, LES GOUPILLES DE TRAIN SONT DANS LE COCKPIT.'),
    st('PM','MERCI, JE SIGNE LE BON. ON VÉRIFIE LE COMPTE RENDU MATÉRIEL : PAS D\'ITEM OUVERT.',[],{n:'Le CDB (PM, place gauche) signe le bon de carburant et consulte le compte rendu matériel.'}),
@@ -146,7 +148,13 @@ const BDP=[
    st('PNC','BIEN NOTÉ. LA CABINE EST PRÊTE POUR L\'EMBARQUEMENT DÈS QUE VOUS ME LE DITES.'),
    st('PM','MERCI. ON SE MET EN PLACE.') ]},
  fromBZ('bz_arr',{id:'bd_arr',pre:'bdcold',mod:()=>{ S.pncAboard=true; S.mecaHere=true; }}),
- fromBZ('bz_prep',{id:'bd_prep',pre:'bdpwr'}),
+ (()=>{ const P=fromBZ('bz_prep',{id:'bd_prep',pre:'bdpwr'}), s=P.steps;
+   s[0]=Object.assign({},s[0],{s:'CARBURANT : BLOCK 2600, TRIP 800, TAXI 200. LIMITATION STRUCTURALE : 21400'});
+   s.unshift(PGATE('cdb','Plan de vol carburant et limitation structurale (CDB)',null));
+   const a=s.findIndex(x=>x.r=='ATIS'); if(a>=0) s.splice(a+1,0,PGATE('to1','Table de limitation et carton décollage, 1re partie (PF)',null));
+   const p=s.findIndex(x=>typeof x.s=='string'&&/PLTOW CHECKED/.test(x.s)); if(p>=0) s[p]=Object.assign({},s[p],{s:'PLTOW CHECKED, MTOW 21400'});
+   s.forEach((x,i)=>{ if(typeof x.n=='string'&&/TF 40/.test(x.n)) s[i]=Object.assign({},x,{n:x.n.replace('TF 40','TF 48, OAT 9')}); });
+   return P; })(),
  (()=>{ const P=fromBZ('bz_board',{id:'bd_board',pre:'bdprepd'}), s=P.steps, PN=()=>!!(window.PNC2D);
    const i=s.findIndex(x=>x.a&&x.a.includes('board=1'));
    if(i>=0) s.splice(i,1,
@@ -159,6 +167,8 @@ const BDP=[
    if(j>=0) s[j]=Object.assign({},s[j],{w:()=>S.pax>=BZ.pax&&(S.pncReady||!PN()),wt:'Fin de l\'embarquement et contrôle final de l\'hôtesse',ff:()=>{ S.pax=BZ.pax; S.boarding=0; S.pncReady=true; }});
    const ag=s.findIndex(x=>x.r=='AGENT'); if(ag>=0) s[ag]=Object.assign({},s[ag],{w:()=>!!S.cordoHere||!(window.W3D&&W3D.packOk),wt:'Le coordinateur monte au poste avec le devis de masse et centrage',ff:()=>{ S.cordoHere=true; }});
    const k2=s.findIndex(x=>x.a&&x.a.includes('door=0')); if(k2>=0) s.splice(k2+1,0,st('PM','SEAT BELTS ON',['seatBelt=ON']));
+   s.forEach((x,i)=>{ if(typeof x.s=='string'&&/MTOW 22600/.test(x.s)) s[i]=Object.assign({},x,{s:x.s.replace('MTOW 22600','MTOW 21400')}); });
+   const v=s.findIndex(x=>typeof x.s=='function'&&/V1/.test(String(x.s))); if(v>=0) s.splice(v+1,0,PGATE('to2','Carton décollage, 2e partie : TOW, TRIM, V1 VR V2',null));
    return P; })(),
  fromBZ('bz_bstart',{id:'bd_bstart',pre:'bdready'}),
  fromBZ('bz_start',{id:'bd_start',pre:'bdready',mod:()=>{ S.mecaHere=true; }}),
@@ -187,6 +197,7 @@ const BDP=[
    st('ATIS',ATIS_BD),
    st('PF',`ATIS ${BD.atis} : PISTE 23, VENT 250 POUR 8 NŒUDS, 10 KILOMÈTRES, FRAGMENTÉS 2500 PIEDS, 11 SUR 7, QNH ${BD.qnh}`),
    st('PM','CHECK'),
+   PGATE('ldg','Fiche de Bordeaux et carton atterrissage',null),
    st('PM','PROCHE DE VAVIX, ON PASSE AVEC BORDEAUX',[],{w:()=>dist(S.ac,fxp('VAVIX'))<14,wt:'Croisière en NAV vers VAVIX',ff:ffTo(onRoute('VAVIX',13.5),14000)}),
    st('ATC','MT 200 DU, CONTACT BORDEAUX APPROACH 121.2, GOOD DAY'), st('PM','121.2, MT 200 DU, GOOD DAY'),
    st('PM',`BORDEAUX APPROACH, MT 200 DU, FLIGHT LEVEL 140, INFORMATION ${BD.atis}`),
