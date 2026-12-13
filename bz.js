@@ -192,7 +192,7 @@ const BZP=[
    st('PNC','CABINE : EMBARQUEMENT EN COURS',[],{w:()=>S.pax>=20,wt:'Embarquement des passagers',ff:()=>{ S.pax=BZ.pax; S.boarding=0; }}),
    st('AGENT',`VOICI LE LOAD SHEET DU MT 110 BA : ${BZ.pax} PASSAGERS, ZÉRO FUEL ${BZ.zfw}, DÉCOLLAGE 20100`,[],{n:'Arrivée du load sheet (voir le dossier du vol).'}),
    st('PM',`LOAD SHEET : ZFW ${BZ.zfw}, TOW 20100, MTOW 22600, ${BZ.pax} PAX, TRIM ${trimFromMac(BZ.mac)}`,[],{n:'Le CDB annonce ZFW, TOW, MTOW, PAX et TRIM.'}),
-   st('PF',null,['fmsZfw','trimTo'],{n:'L\'OPL entre la ZFW dans le FMS (PERF INIT) et sélectionne V1, VR, V2 (TAKEOFF REF) ; trim affiché.'}),
+   st('PF',null,['fmsZfw','trimTo'],{n:'L\'OPL entre la ZFW dans le FMS en kg sur 5 chiffres (PERF INIT, 17700) et sélectionne V1, VR, V2 (TAKEOFF REF) ; trim affiché.'}),
    st('PF',()=>'V1 '+S.fms.v1+', VR '+S.fms.vr+', V2 '+S.fms.v2+', SET'),
    st('PM','CHECK',[],{n:'Le CDB complète le carton (seconde partie).'}),
    st('PNC',`COMMANDANT, ${BZ.pax} PASSAGERS À BORD, BAGAGES RANGÉS, CABINE PRÊTE`,[],{w:()=>S.pax>=BZ.pax,wt:'Fin de l\'embarquement',ff:()=>{ S.pax=BZ.pax; S.boarding=0; }}),

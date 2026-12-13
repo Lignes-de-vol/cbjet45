@@ -84,7 +84,7 @@ function profile(){ const f=S.fms, R=ROUTE; if(!R.length) return null; const cum
 function alongPos(dist){ let s=0; for(let i=1;i<ROUTE.length;i++){ const l=ROUTE[i], p=ROUTE[i-1]; if(l.disc||p.disc||!l.d) continue; if(s+l.d>=dist){ const k=(dist-s)/l.d; return {x:p.p.x+(l.p.x-p.p.x)*k,y:p.p.y+(l.p.y-p.p.y)*k}; } s+=l.d; } return null; }
 function distToGo(){ const g=navGuide(); if(!g) return null; let d=g.d; for(let i=S.fms.wi+1;i<ROUTE.length;i++){ if(ROUTE[i].disc) break; d+=ROUTE[i].d||0; } return d; }
 function etaStr(dist){ const gs=Math.max(S.ac.gs||0,S.ac.gnd?250:120); const t=new Date(S.utc0+S.simT*1000+dist/gs*3600000); return pad(t.getUTCHours(),2)+pad(t.getUTCMinutes(),2)+'z'; }
-function fuelAt(dist){ const gs=Math.max(S.ac.gs||0,250), ff=Math.max(E[0].ff+E[1].ff,900); return Math.max(0,Math.round((S.fuel[0]+S.fuel[1]-ff*dist/gs)/10)/100); }
+function fuelAt(dist){ const gs=Math.max(S.ac.gs||0,250), ff=Math.max(E[0].ff+E[1].ff,900); return Math.max(0,Math.round((S.fuel[0]+S.fuel[1]-ff*dist/gs)/10)*10); }
 
 // ---------- Performances (inchangé) ----------
 const V2TAB=[[15000,118],[16000,122],[17000,126],[18000,129],[19000,133],[20000,136],[21000,140],[22000,143],[23000,146]];
@@ -164,10 +164,10 @@ const P737={
       L6:()=>{ if(f.holdM){ f.holdM=null; if(!f.rm) f.pend=false; } },
       R6:()=>{ if(f.hold&&!f.holdM){ f.holdExit=true; fmMsg(''); } }}}; },
  PERF:()=>{ const f=S.fms, gw=f.zfw?f.zfw+S.fuel[0]+S.fuel[1]:0; return {t:'PERF INIT',pg:[1,1],
-   L:[['GW/CRZ CG',gw?(gw/1000).toFixed(1)+'/'+(f.mac||24).toFixed(1)+'%':DASH(5)],['PLAN/FUEL',((S.fuel[0]+S.fuel[1])/1000).toFixed(1)],['ZFW',f.zfw?(f.zfw/1000).toFixed(1):BOX(5)],['RESERVES',f.resOk?(f.res/1000).toFixed(1):BOX(4)],['COST INDEX',f.ci!=null?String(f.ci):BOX(3)],['------------------------','<INDEX']],
+   L:[['GW/CRZ CG',gw?Math.round(gw)+'/'+(f.mac||24).toFixed(1)+'%':DASH(5)],['PLAN/FUEL',String(Math.round(S.fuel[0]+S.fuel[1]))],['ZFW',f.zfw?String(Math.round(f.zfw)):BOX(5)],['RESERVES',f.resOk?String(Math.round(f.res)):BOX(4)],['COST INDEX',f.ci!=null?String(f.ci):BOX(3)],['------------------------','<INDEX']],
    R:[['CRZ ALT',f.crz?'FL'+pad(f.crz,3):BOX(5)],['CRZ WIND','---°/---'],['ISA DEV','+0°C'],['T/C OAT',f.crz?Math.round(15-1.98*f.crz/10)+'°C':'---'],['TRANS ALT',String(f.ta||5000)],['','N1 LIMIT>']],
-   k:{L3:v=>{ let n=+v; if(n<100) n=Math.round(n*1000); if(n<10000||n>19000) return bad(); f.zfw=n; fmsSpeeds(); f.v1s=f.vrs=f.v2s=false; },
-      L4:v=>{ let n=+v; if(n<100) n=Math.round(n*1000); if(!(n>=300&&n<=3000)) return bad(); f.res=n; f.resOk=true; },
+   k:{L3:v=>{ const n=+v; if(!/^\d{5}$/.test(String(v).trim())||n<10000||n>19000) return bad('ZFW EN KG (5 CHIFFRES)'); f.zfw=n; fmsSpeeds(); f.v1s=f.vrs=f.v2s=false; },
+      L4:v=>{ const n=+v; if(!/^\d{3,4}$/.test(String(v).trim())||!(n>=300&&n<=3000)) return bad('RESERVES EN KG'); f.res=n; f.resOk=true; },
       L5:v=>{ const n=+v; if(!(n>=0&&n<=500)) return bad(); f.ci=n; },
       R1:v=>{ let n=+String(v).replace('FL',''); if(n>450) n=n/100; if(!n||n>370) return bad(); f.crz=Math.round(n); },
       R5:v=>{ const n=+v; if(!(n>=1000&&n<=18000)) return bad(); f.ta=n; },
@@ -183,12 +183,12 @@ const P737={
      k:{R1:()=>f.rwCond=(f.rwCond=='WET'?'DRY':'WET'),R2:()=>f.ai=({NO:'ENG',ENG:'ENG+WING','ENG+WING':'NO'})[f.ai||'NO'],L6:()=>go('INDEX')}};
    const w=tow(), sv=(v,s)=>v?(s?String(v):String(v)+' SEL>'):'---', ok=f.v1s&&f.vrs&&f.v2s&&f.trim!=null&&f.eoacc;
    return {t:'TAKEOFF REF',pg:[1,2],L:[['FLAPS / RWY','2 / '+(r.rwy?'RW'+r.rwy:'----')],['RWY COND',f.rwCond||'DRY'],['ANTI ICE',f.ai||'NO'],['EO ACC',f.eoacc?String(f.eoacc):BOX(4)],['TRIM',f.trim!=null?'+'+String(Math.round(f.trim)):'---'],['------------------------','<INDEX']],
-   R:[['V1',sv(f.v1,f.v1s),f.v1s?'c-g':''],['VR',sv(f.vr,f.vrs),f.vrs?'c-g':''],['V2',sv(f.v2,f.v2s),f.v2s?'c-g':''],['MAC TOW',f.mac!=null?f.mac+'%':'□□.□'],['TOW',w?(w/1000).toFixed(1):DASH(5)],['PRE-FLT',ok?'COMPLETE':'INCOMPLETE',ok?'':'c-a']],
+   R:[['V1',sv(f.v1,f.v1s),f.v1s?'c-g':''],['VR',sv(f.vr,f.vrs),f.vrs?'c-g':''],['V2',sv(f.v2,f.v2s),f.v2s?'c-g':''],['MAC TOW',f.mac!=null?f.mac+'%':'□□.□'],['TOW',w?String(Math.round(w)):DASH(5)],['PRE-FLT',ok?'COMPLETE':'INCOMPLETE',ok?'':'c-a']],
    k:{L4:v=>{ const n=+v; if(!(n>=400&&n<=5000)) return bad(); f.eoacc=n; },L6:()=>go('INDEX'),
       R4:v=>{ const n=+v; if(!(n>=16&&n<=34)) return bad(); f.mac=n; f.trim=trimFromMac(n); },
       R1:()=>selV('v1'),R2:()=>selV('vr'),R3:()=>selV('v2')}}; },
  APPROACH:()=>{ const gw=(S.fms.zfw||15800)+S.fuel[0]+S.fuel[1], v=vref(), r=S.fms.ra||{}, A=NDB.AP[r.dest], rw=r.app&&A?A.apps[r.app].rwy:'';
-   return {t:'APPROACH REF',pg:[1,1],L:[['GROSS WT',(gw/1000).toFixed(1)],['',''],['',''],[r.dest||'',rw?'RW'+rw:''],['ILS - CRS',rw?'109.75/'+pad(A.rwys[rw].hdg,3)+'°':''],['------------------------','<INDEX']],
+   return {t:'APPROACH REF',pg:[1,1],L:[['GROSS WT',String(Math.round(gw))],['',''],['',''],[r.dest||'',rw?'RW'+rw:''],['ILS - CRS',rw?'109.75/'+pad(A.rwys[rw].hdg,3)+'°':''],['------------------------','<INDEX']],
    R:[['FLAPS    VREF','45°  '+v+'KT'],['','30°  '+(v+6)+'KT'],['','20°  '+(v+14)+'KT'],['FLAP/SPD',S.fms.vrefSel?'45/'+v:'--/---'],['',''],['','']],
    k:{R1:()=>{ S.fms.sp='45/'+v; },R4:vv=>{ if(!/^45\/\d{3}$/.test(vv)) return bad(); S.fms.vrefSel=true; S.spd.vref=v; },L6:()=>go('INDEX')}}; },
  CLB:()=>{ const f=S.fms, pr=profile(), dg=pr&&f.ra?Math.max(0,pr.tc-(pr.cum[f.wi]-(navGuide()?navGuide().d:0))):null, nx=ROUTE.slice(f.wi).find(l=>l.alt&&!l.disc);
@@ -196,7 +196,7 @@ const P737={
    R:[['AT '+(nx?nx.n:''),nx?nx.alt:''],['TO T/C',dg!=null?etaStr(dg)+' / '+Math.round(dg)+'NM':'----'],['',''],['CLB N1',n1Tab().CLB.toFixed(1)+'%'],['',''],['','ENG OUT>']],
    k:{L1:v=>P737.PERF().k.R1(v),R6:()=>bad('NOT AVAILABLE')}}; },
  CRZ:()=>{ const f=S.fms, pr=profile(), g=navGuide(), done=pr&&f.ra?pr.cum[f.wi]-(g?g.d:0):0, tdd=pr?pr.td-done:null, dest=f.ra&&f.ra.dest;
-   return {t:(f.ra?'ACT ':'')+'ECON CRZ',pg:[1,1],L:[['CRZ ALT',f.crz?'FL'+pad(f.crz,3):BOX(5)],['TGT SPD','.740'],['TURB N1','82.0%'],['FUEL AT '+(dest||'----'),pr?fuelAt(pr.tot-done).toFixed(1):'--.-'],['',''],['------------------------','<ECON']],
+   return {t:(f.ra?'ACT ':'')+'ECON CRZ',pg:[1,1],L:[['CRZ ALT',f.crz?'FL'+pad(f.crz,3):BOX(5)],['TGT SPD','.740'],['TURB N1','82.0%'],['FUEL AT '+(dest||'----'),pr?fuelAt(pr.tot-done)+'':'-----'],['',''],['------------------------','<ECON']],
    R:[['STEP TO','NONE'],['TO T/D',tdd!=null?etaStr(Math.max(0,tdd))+' / '+Math.max(0,Math.round(tdd))+'NM':'----'],['ACTUAL WIND','000°/0'],['OPT     MAX','FL290 FL370'],['',''],['','LRC>']],
    k:{L1:v=>P737.PERF().k.R1(v)}}; },
  DES:()=>{ const f=S.fms, pr=profile(), g=navGuide(), done=pr&&f.ra?pr.cum[f.wi]-(g?g.d:0):0, tdd=pr?pr.td-done:null, ed=f.ra&&[...ROUTE].reverse().find(l=>l.src=='APP'&&l.alt&&!l.disc&&!/^RW/.test(l.n));
@@ -208,8 +208,8 @@ const P737={
       R:[['H/WIND    X/WIND','0     0'],['SAT/ISA DEV',Math.round(atmo(S.ac.alt).T)+'°C/+0°C'],['VERT DEV',DASH(4)],['',''],['GS',String(Math.round(S.ac.gs||0))+'KT'],['TOTAL',String(Math.round(E[0].used+E[1].used+S.fuelUsedApu))]],k:{}}; }
    if(sub==3) return {t:'RNP PROGRESS',pg:[3,3],L:[['RNP/ACTUAL','1.00/0.05NM'],['',''],['XTK ERROR',DASH(4)],['',''],['',''],['','']],R:[['',''],['GPS','2 SAT OK'],['',''],['',''],['',''],['','']],k:{}};
    const dtg=distToGo(), lw=ROUTE[Math.max(0,f.wi-1)], nw=ROUTE[f.wi+1]&&!ROUTE[f.wi+1].disc?ROUTE[f.wi+1]:null, nd=g&&nw?g.d+(nw.d||0):null;
-   return {t:(f.ra?'ACT ':'')+'PROGRESS',pg:[1,3],L:[['LAST',lw&&!lw.disc?lw.n:''],['TO',g?g.w.n:DASH(5),'c-m'],['NEXT',nw?nw.n:''],['DEST',f.ra?f.ra.dest:''],['TO T/D',''],['FUEL QTY',((S.fuel[0]+S.fuel[1])/1000).toFixed(1)]],
-     R:[['ALT   ATA  FUEL',''],['DTG   ETA  FUEL',g?Math.round(g.d)+'  '+etaStr(g.d)+'  '+fuelAt(g.d).toFixed(1):''],['',nd!=null?Math.round(nd)+'  '+etaStr(nd)+'  '+fuelAt(nd).toFixed(1):''],['',dtg!=null?Math.round(dtg)+'  '+etaStr(dtg)+'  '+fuelAt(dtg).toFixed(1):''],['',''],['','']],k:{}}; },
+   return {t:(f.ra?'ACT ':'')+'PROGRESS',pg:[1,3],L:[['LAST',lw&&!lw.disc?lw.n:''],['TO',g?g.w.n:DASH(5),'c-m'],['NEXT',nw?nw.n:''],['DEST',f.ra?f.ra.dest:''],['TO T/D',''],['FUEL QTY',String(Math.round(S.fuel[0]+S.fuel[1]))]],
+     R:[['ALT   ATA  FUEL',''],['DTG   ETA  FUEL',g?Math.round(g.d)+'  '+etaStr(g.d)+'  '+fuelAt(g.d):''],['',nd!=null?Math.round(nd)+'  '+etaStr(nd)+'  '+fuelAt(nd):''],['',dtg!=null?Math.round(dtg)+'  '+etaStr(dtg)+'  '+fuelAt(dtg):''],['',''],['','']],k:{}}; },
  FIX:()=>{ const f=S.fms, x=f.fix, w=x&&fix(x.n); const bd=w?{b:Math.round(wrap360(Math.atan2(S.ac.x-w.p.x,S.ac.y-w.p.y)/D2R)),d:Math.hypot(S.ac.x-w.p.x,S.ac.y-w.p.y)}:null;
    return {t:'FIX INFO',pg:[1,1],L:[['FIX',x?x.n:BOX(5)],['RAD/DIS',x&&x.rad!=null?pad(x.rad,3)+'/'+DASH(3):'---/---'],['RAD/DIS',x&&x.dis?'---/'+x.dis.toFixed(1):'---/---'],['ABEAM','<ABEAM'],['',''],['','<ERASE FIX']],
    R:[['RAD/DIS FR',bd?pad(bd.b,3)+'/'+bd.d.toFixed(1):''],['DTG',''],['',''],['',''],['',''],['','']],

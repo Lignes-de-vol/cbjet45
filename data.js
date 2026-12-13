@@ -306,7 +306,7 @@ const LES = [
   {w:"PF",x:"Altimètres : QNH 1005 au DCP (bouton HPA).",t:["hpa"],v:"main",ok:()=>S.dcp.qnh==1005&&!S.dcp.std},
   {w:"PF",x:"Affichage du départ : ALT SELECT 5000, HDG 310 au FCP.",t:["alt","hdg"],v:"main",ok:()=>S.fcp.alt==5000&&S.fcp.hdg==310},
   {w:"PM",x:"LANDING ELEVATION (Strasbourg ≈ 500 ft) : ELEV INCR sur le plafonnier (Shift+clic = 100 ft).",t:["elevInc"],v:"ovh",ok:()=>S.elev>=480&&S.elev<=520},
-  {w:"CDB",x:"Load sheet : ZFW 15800. L'OPL rentre la ZFW page PERF (LSK gauche 3) et annonce la GW.",t:["MCDU"],v:"ped",ok:()=>!!S.fms.zfw},
+  {w:"CDB",x:"Load sheet : ZFW 15800. L'OPL rentre la ZFW en kg sur 5 chiffres page PERF INIT (LSK gauche 3, ex. 15800) et annonce la GW.",t:["MCDU"],v:"ped",ok:()=>!!S.fms.zfw},
   {w:"OPL",x:"Page TAKEOFF : MAC TOW 24 (LSK droite 4) → trim calculé ; puis sélectionner les bugs V1/VR/V2 (LSK droite 1, 2, 3).",t:["MCDU"],v:"ped",ok:()=>S.fms.trim!=null&&S.fms.v1s&&S.fms.vrs&&S.fms.v2s},
   {w:"PF",x:"Afficher le trim de décollage (PITCH TRIM sur le pupitre) : valeur STAB sur la page STAT.",t:["tUp","tDn"],v:"ped",ok:()=>trimOk()},
   {w:"CDB",x:"Cabine prête : SEAT BELTS OFF.",t:["seatBelt"],v:"ovh",ok:()=>sw('seatBelt')=='OFF'},
