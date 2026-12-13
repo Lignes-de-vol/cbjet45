@@ -272,6 +272,25 @@ var CK = (function(){
       const Q=PX*(root._s||1), lp=root._c?new THREE.Vector3(x*Q-root._w*Q/2,-y*Q+root._h*Q/2,0):new THREE.Vector3(x*Q,-y*Q,0);
       root._g.updateMatrixWorld(true); pts.push(ckGroup.worldToLocal(root._g.localToWorld(lp))); }
     if(!pts.length) return null; const sx=side=='R'?.46:-.46; pts.sort((a,b)=>Math.abs(a.x-sx)-Math.abs(b.x-sx)); return pts[0]; }
+  // ---------- Panneaux en 2D : fenêtre flottante déplaçable, avec les vraies commandes ----------
+  // Les éléments du panneau partent dans la fenêtre 2D (toutes leurs commandes restent actives) ; le cockpit 3D en garde une copie à jour.
+  const FL={}; let FLZ=60; const FLN={ovh:'Plafonnier',gs:'Auvent · FCP',mp:'Planche de bord',pu:'Pupitre',pc:'Console'};
+  function float2D(k){ if(FL[k]){ FL[k].fw.front(); return; } const root=panels[k]; if(!root) return;
+    const w=root._w||root.offsetWidth, h=root._h||root.offsetHeight;
+    const W=document.createElement('div'); W.className=root.className.replace(/\bmirror\b/,''); if(root.id) W.id=root.id;
+    while(root.firstChild) W.appendChild(root.firstChild);
+    const m=[W,root]; root._h=''; MIRRORS.push(m);
+    const fw=FloatWin({title:FLN[k],icon:FLICON,el:W,w,h,onClose:()=>close2D(k,true)});
+    syncMirrors(); FL[k]={fw,W,root,m}; flBtns(); }
+  function close2D(k,fromWin){ const f=FL[k]; if(!f) return; delete FL[k]; const i=MIRRORS.indexOf(f.m); if(i>=0) MIRRORS.splice(i,1);
+    f.root.innerHTML=''; f.W.style.transform=''; while(f.W.firstChild) f.root.appendChild(f.W.firstChild); f.root._h=''; if(!fromWin) f.fw.close(); flBtns(); }
+  const FLICON='<svg viewBox="0 0 24 16" width="22" height="15"><rect x="1" y="1" width="22" height="14" rx="2.5" fill="#2b3138" stroke="#9aa6b2" stroke-width="1.2"/><rect x="3.5" y="3.5" width="5.5" height="5" rx=".8" fill="#0c1a2a" stroke="#4fd1ff" stroke-width=".8"/><rect x="10" y="3.5" width="5.5" height="5" rx=".8" fill="#0c1a2a" stroke="#4fd1ff" stroke-width=".8"/><circle cx="19.2" cy="6" r="2" fill="none" stroke="#e8edf2" stroke-width="1"/><rect x="3.5" y="10.5" width="3" height="2.5" rx=".5" fill="#f2b33d"/><rect x="7.5" y="10.5" width="3" height="2.5" rx=".5" fill="#e8edf2"/><rect x="11.5" y="10.5" width="3" height="2.5" rx=".5" fill="#e8edf2"/><rect x="15.5" y="10.5" width="5" height="2.5" rx=".5" fill="#57d36b"/></svg>';
+  function flBtns(){ let bar=document.getElementById('flBar');
+    if(!bar){ bar=document.createElement('div'); bar.id='flBar'; document.body.appendChild(bar);
+      bar.innerHTML=Object.keys(FLN).map(k=>`<button data-fl="${k}" title="Afficher ${FLN[k].toLowerCase()} en 2D">${FLICON}<span>${{ovh:'Plafond',gs:'FCP',mp:'Planche',pu:'Pupitre',pc:'Console'}[k]}</span></button>`).join('');
+      bar.addEventListener('click',e=>{ const b=e.target.closest('[data-fl]'); if(!b) return; const k=b.dataset.fl; if(FL[k]) close2D(k); else float2D(k); }); }
+    bar.querySelectorAll('[data-fl]').forEach(b=>b.classList.toggle('on',!!FL[b.dataset.fl])); }
+  setTimeout(flBtns,1500);
   function openDoor(o){ X.doorOpen=o; }
   function screenDir(x,y){ const r=renderer.domElement.getBoundingClientRect(); const v=new THREE.Vector3(((x-r.left)/r.width)*2-1,-((y-r.top)/r.height)*2+1,0.5); v.unproject(camera); return v.sub(camera.getWorldPosition(new THREE.Vector3())).normalize(); }
   function bindInput(){
@@ -319,8 +338,8 @@ var CK = (function(){
   // ---------- Recopie des écrans ----------
   let eicT=0;
   function screensTick(now){
-    $$('#ck3d canvas.c3').forEach(c=>{ const s=$('#'+c.dataset.src); if(s){ const x=c.getContext('2d'); x.drawImage(s,0,0); } });
-    if(now-eicT>220){ eicT=now; const src=$('#eicas'); $$('#ck3d .eic3').forEach(e=>{ e.innerHTML=src.innerHTML; }); syncMirrors(); quadTick(); }
+    $$('canvas.c3').forEach(c=>{ const s=$('#'+c.dataset.src); if(s){ const x=c.getContext('2d'); x.drawImage(s,0,0); } });
+    if(now-eicT>220){ eicT=now; const src=$('#eicas'); $$('.eic3').forEach(e=>{ e.innerHTML=src.innerHTML; }); syncMirrors(); quadTick(); }
   }
 
   // ---------- Boucle ----------
@@ -360,7 +379,7 @@ var CK = (function(){
     setSeat(VD.role=='PM'?'L':'R'); setView('seat');
     ready=true; requestAnimationFrame(frame);
   }
-  Object.assign(X,{init,ctlPos,setView,setSeat,openDoor,setThrDetent,detVal,aimEl,cam,DET});
+  Object.assign(X,{init,panels,FLICON:()=>FLICON,float2D,close2D,ctlPos,setView,setSeat,openDoor,setThrDetent,detVal,aimEl,cam,DET});
   Object.defineProperties(X,{scene:{get:()=>scene},camera:{get:()=>camera},ckGroup:{get:()=>ckGroup},acGroup:{get:()=>acGroup}});
   return X;
 })();

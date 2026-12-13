@@ -171,7 +171,13 @@ function ctlAct(el,z,ev){
   if(el.classList.contains('spring')){ el.classList.add('flick'); setTimeout(()=>el.classList.remove('flick'),350); }
   route(d);
 }
-function route(d){ if(window.NET&&NET.conn&&(VD.role=='PM'||VD.role=='PF')&&window.pilotReach) pilotReach(VD.role,[d.id]); if(window.NET&&NET.guest){ NET.send({t:'ctl',d}); return; } doCtl(d); if(window.VD) VD.onUser(d.id); }
+// retour immédiat sur le clic : coche verte si c'est la bonne action dans l'ordre, croix rouge « Ce n'est pas ça » sinon
+let LASTPT={x:innerWidth/2,y:innerHeight/2,t:0};
+addEventListener('pointerdown',e=>{ LASTPT={x:e.clientX,y:e.clientY,t:performance.now()}; },true);
+function clickMark(ok){ const m=document.createElement('div'); m.className='ckMark '+(ok?'ok':'ko'); m.innerHTML=ok?'<b>✓</b>':'<b>✗</b><span>Ce n\'est pas ça</span>';
+  m.style.left=(LASTPT.x+14)+'px'; m.style.top=(LASTPT.y-16)+'px'; document.body.appendChild(m); setTimeout(()=>m.classList.add('out'),ok?650:1500); setTimeout(()=>m.remove(),ok?1000:1900); }
+function clickCheck(id){ try{ if(!window.VD||!VD.expectIds) return; if(performance.now()-LASTPT.t>900) return; const ex=VD.expectIds(); if(!ex) return; const b=String(id).replace(/R$/,''); const ok=ex.includes(id)||ex.includes(b); clickMark(ok); if(!ok&&VD.rev) VD.rev.errs++; }catch(e){} }
+function route(d){ if(d&&d.id&&!d.fromNet) clickCheck(d.id); if(window.NET&&NET.conn&&(VD.role=='PM'||VD.role=='PF')&&window.pilotReach) pilotReach(VD.role,[d.id]); if(window.NET&&NET.guest){ NET.send({t:'ctl',d}); return; } doCtl(d); if(window.VD) VD.onUser(d.id); }
 function doCtl(d){
   const id=d.id, ct=CT[id];
   if(id=='flaps'&&(!d.v||d.v==sw('flaps')||d.dir)){ const fl=['0','1','2','3','FULL'], i=fl.indexOf(sw('flaps')); let st=d.dir||1; if(!d.noBounce&&(i+st>4||i+st<0)) st=-st; d.v=fl[clamp(i+st,0,4)]; }

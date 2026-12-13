@@ -28,6 +28,8 @@
         <button data-mode="demo"><b>▶ Démonstration</b><span>L'ordinateur joue le PF et le PM, le mécanicien, l'hôtesse et le contrôle. Vous regardez et écoutez.</span><i>Facile</i></button>
         <button data-mode="PM"><b>Je suis PM</b><span>Place gauche (CDB) : vous roulez et faites les actions du PM. L'ordinateur joue le PF.</span><i>Moyen</i></button>
         <button data-mode="PF"><b>Je suis PF</b><span>Place droite (OPL). L'ordinateur joue le PM (CDB, place gauche).</span><i>Moyen</i></button>
+        <button data-mode="prep"><b>🗂 Préparer le vol</b><span>Dans l'ordre du vrai simulateur : dossier, carburant, limitation structurale, table de limitation de Biarritz, cartons, fiches de Biarritz et de Bordeaux.</span><i>Préparation</i></button>
+        <button data-mode="rev"><b>📘 Réviser les procédures</b><span>On vous montre le déclencheur d'une procédure (BEFORE START, AFTER TAKE OFF…), puis vous la faites seule, check-list comprise.</span><i>Par cœur</i></button>
         <button data-mode="free"><b>Cockpit libre</b><span>Sans scénario : vous manipulez toutes les commandes, l'avion réagit (choisissez la situation de départ).</span><i>Entraînement</i></button>
         <button data-mode="net"><b>À deux à distance</b><span>Chacun chez soi : vous voyez le curseur (ou le doigt) de votre binôme en magenta.</span><i>Difficile</i></button>
       </div>
@@ -35,7 +37,7 @@
       <h3>2. Niveau</h3>
       <div class="hmSeg" data-set="lvl"><button data-v="deb">Débutant : annonces affichées, commandes montrées</button><button data-v="conf">Confirmé : vous annoncez seul (bouton Aide)</button></div>
       <h3 id="hmPhT">3. Commencer à</h3>
-      <select id="hmPh"></select><select id="hmFree" style="display:none">
+      <select id="hmPh"></select><div id="hmRev" style="display:none"><select id="hmRevP"></select><div class="hmSeg" id="hmRevR"><button data-v="PF">Je fais le PF (place droite)</button><button data-v="PM">Je fais le PM (place gauche)</button></div></div><select id="hmFree" style="display:none">
         <option value="bdcold">Avion froid au parking de Biarritz (porte ouverte)</option><option value="bdpwr">Avion sous tension sur APU</option><option value="bdready">Prêt pour la mise en route</option>
         <option value="bdastart">Moteurs en route, au parking</option><option value="bdhp">Au point d'attente piste 27</option><option value="bdlineup">Aligné piste 27</option>
         <option value="bdclimb">En montée après le décollage</option><option value="bdcrz">En croisière au FL 140</option><option value="bdapp">En approche de Bordeaux</option><option value="bdlanded">Au sol à Bordeaux après l'atterrissage</option><option value="bdparked">Au parking de Bordeaux, moteurs arrêtés</option></select>
@@ -44,6 +46,8 @@
     </div></div>`);
     document.body.appendChild(m);
     $('#hmPh').innerHTML=PH().map((p,i)=>`<option value="${i}">${i+1}. ${esc(p.n)}</option>`).join('');
+    try{ $('#hmRevP').innerHTML=VD.revList().map((r,i)=>`<option value="${i}">${i+1}. ${esc(r.k)}</option>`).join(''); }catch(e){ console.warn(e); }
+    HUD.revRole=HUD.revRole||'PF'; m.querySelectorAll('#hmRevR button').forEach(b=>b.onclick=()=>{ HUD.revRole=b.dataset.v; refreshMenu(); });
     m.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ HUD.mode=b.dataset.mode; refreshMenu(); });
     m.querySelectorAll('[data-set] button').forEach(b=>b.onclick=()=>{ VD.lvl=b.dataset.v; refreshMenu(); });
     $('#hmX').onclick=()=>menu(false);
@@ -58,22 +62,44 @@
     const box=$('#hmNet'); const v=$('#v-net');
     if(HUD.mode=='net'){ if(v&&v.parentElement!==box){ box.appendChild(v); } if(v){ v.style.display='block'; renderNet(); } box.style.display='block'; }
     else box.style.display='none';
-    const fr=HUD.mode=='free'; $('#hmPh').style.display=fr?'none':''; $('#hmFree').style.display=fr?'':'none'; $('#hmPhT').textContent=fr?'3. Situation de départ':'3. Commencer à';
+    const fr=HUD.mode=='free', rv=HUD.mode=='rev', pp=HUD.mode=='prep'; $('#hmPh').style.display=fr||rv?'none':''; $('#hmFree').style.display=fr?'':'none'; $('#hmRev').style.display=rv?'':'none';
+    m.querySelectorAll('#hmRevR button').forEach(b=>b.classList.toggle('on',b.dataset.v==HUD.revRole));
+    $('#hmPhT').textContent=fr?'3. Situation de départ':rv?'3. Procédure à réviser':'3. Commencer à';
     m.querySelector('[data-set="lvl"]').style.opacity=fr?.4:1; $('#hmOne').parentElement.style.display=fr?'none':'';
     $('#hmStart').disabled = HUD.mode=='net' && !(window.NET&&NET.conn&&NET.conn.open);
-    $('#hmStart').textContent = HUD.mode=='net'&&NET.guest ? 'L\'hôte lance le vol' : fr?'▶ Ouvrir le cockpit':'▶ Commencer le vol';
+    $('#hmStart').textContent = HUD.mode=='net'&&NET.guest ? 'L\'hôte lance le vol' : fr?'▶ Ouvrir le cockpit':rv?'▶ Voir le déclencheur':pp?'▶ Préparer le vol':'▶ Commencer le vol';
+    $('#hmOne').parentElement.style.display=fr||rv||pp?'none':''; if(pp){ $('#hmPh').style.display='none'; $('#hmPhT').textContent='3. Le cockpit est mis sous tension, la préparation s\'ouvre'; }
   }
   function menu(show){ const m=$('#hMenu'); if(!m) return; m.style.display=show?'flex':'none'; if(show) refreshMenu(); }
   function startFlight(ph,one){
     audioInit(); VD.voice=!S.mute; $('#hVoice').textContent=VD.voice?'🔊':'🔇';
     VD.onePhase=!!one; clearTimeout(VD.chT);
     if(HUD.mode=='free'){ try{ VD.stop(); }catch(e){} VD.finished=false; VD.role=VD.role=='PM'?'PM':'PF'; bdPreset($('#hmFree').value); S.paused=false; VD.render(true); CK.setView('seat'); menu(false); toast('Cockpit libre : toutes les commandes sont actives'); const ph=$('#hPh'); if(ph) ph.textContent='· cockpit libre'; return; }
+    if(HUD.mode=='rev'){ menu(false); revCard(+$('#hmRevP').value); return; }
+    if(HUD.mode=='prep'){ try{ VD.stop(); }catch(e){} VD.finished=false; VD.role=VD.role=='PM'?'PM':'PF'; bdPreset('bdpwr'); S.paused=false; VD.render(true); CK.setSeat(VD.role=='PM'?'L':'R'); CK.setView('seat'); menu(false); PREP.open(); return; }
     if(HUD.mode=='demo'){ VD.role='BOTH'; VD.demo=true; }
     else if(HUD.mode=='net'){ VD.demo=false; if(NET.guest){ NET.send({t:'vdstart',ph}); menu(false); return; } }
     else { VD.role=HUD.mode; VD.demo=false; }
     try{ localStorage.setItem('cbjVD',JSON.stringify({role:VD.role,lvl:VD.lvl,voice:VD.voice,assist:VD.assist})); }catch(e){}
     VD.start(ph); CK.setSeat(VD.role=='PM'?'L':'R'); CK.setView('seat'); menu(false);
   }
+  // révision : carte « déclencheur », puis la procédure seule, puis le bilan
+  function revCard(n){ const R=VD.revList()[n]; if(!R) return; let c=$('#revDlg'); if(c) c.remove(); const role=HUD.revRole||'PF';
+    try{ VD.stop(); }catch(e){} VD.finished=false;
+    c=el(`<div id="revDlg"><div class="rvIn"><div class="rvTag">📘 Réviser les procédures · ${n+1}/${VD.revList().length}</div><h3>${esc(R.k)}</h3>
+      <div class="rvT"><b>Déclencheur</b><p>${esc(R.trig)}</p></div>
+      <p class="rvRole">Vous êtes <b>${role}</b> (${role=='PM'?'place gauche, CDB':'place droite, OPL'}). L'ordinateur fait l'autre pilote.</p>
+      <p class="rvHint">Faites les annonces et les actions dans l'ordre. Bonne action : coche verte et on avance tout seul. Mauvaise action : croix rouge. ${VD.lvl=='deb'?'Niveau débutant : les commandes à actionner sont montrées.':'Niveau confirmé : de mémoire (bouton Aide si besoin).'}</p>
+      <div class="rvB"><button class="pri" id="rvGo">▶ Faire la procédure</button><button id="rvMenu">Menu</button></div></div></div>`);
+    document.body.appendChild(c); c.addEventListener('pointerdown',e=>e.stopPropagation());
+    $('#rvMenu').onclick=()=>{ c.remove(); menu(true); };
+    $('#rvGo').onclick=()=>{ c.remove(); audioInit(); VD.voice=!S.mute; VD.revStart(n,role); CK.setSeat(role=='PM'?'L':'R'); CK.setView('seat'); }; }
+  window.revDone=function(R,sec){ let c=$('#revDlg'); if(c) c.remove(); const L=VD.revList(), nx=R.n+1<L.length?R.n+1:null;
+    c=el(`<div id="revDlg"><div class="rvIn"><div class="rvTag">📘 Réviser les procédures</div><h3>${R.errs?'Procédure terminée':'✓ Procédure parfaite'}</h3>
+      <p class="rvRes"><b>${esc(R.k)}</b><br>${R.errs?`${R.errs} erreur${R.errs>1?'s':''} (croix rouges)`:'Aucune erreur'} · ${Math.floor(sec/60)} min ${sec%60} s</p>
+      <div class="rvB"><button id="rvAgain">↻ Recommencer</button>${nx!=null?`<button class="pri" id="rvNext">Suivante : ${esc(L[nx].k)} ▶</button>`:''}<button id="rvMenu">Menu</button></div></div></div>`);
+    document.body.appendChild(c); c.addEventListener('pointerdown',e=>e.stopPropagation());
+    $('#rvAgain').onclick=()=>revCard(R.n); if(nx!=null) $('#rvNext').onclick=()=>revCard(nx); $('#rvMenu').onclick=()=>{ c.remove(); menu(true); }; };
   function hush(){ try{ if(window._au) _au.pause(); speechSynthesis.cancel(); }catch(e){} VD.speakEnd=0; }
   function jumpTo(ph){ audioInit(); hush(); clearTimeout(VD.chT); VD.onePhase=false;
     if(window.NET&&NET.conn&&NET.conn.open){ if(NET.guest){ NET.send({t:'vdstart',ph}); toast('Étape demandée à l\'hôte : '+(ph+1)); return; } NET.send({t:'hush'}); VD.demo=false; }
@@ -142,7 +168,7 @@
     // on l'utilise à la place de la voix enregistrée, nettement meilleure
     const sv=VD.voice&&window.speechSynthesis&&!/^(ATC|ATIS|AVION)$/.test(who)&&(isFr(txt)||/^(PNC|MECA|AGENT)$/.test(who))?frSysVoice(who):null;
     if(sv){ if(window.NET&&NET.host&&NET.conn) NET.send({t:'speak',txt,who}); try{ if(window._au) _au.pause(); speechSynthesis.cancel();
-        const u=new SpeechSynthesisUtterance(txt.replace(/\s*\([^)]*\)/g,'').replace(/\.\.\./g,', ').toLowerCase().replace(/(^|[.!?]\s+)([a-zàâéèêîôûç])/g,(m,a,b)=>a+b.toUpperCase()));
+        const u=new SpeechSynthesisUtterance(txt.replace(/\s*\([^)]*\)/g,'').replace(/\bON\b(?=\s*(?:$|[,.;:!?)]))/g,'aune').replace(/\.\.\./g,', ').toLowerCase().replace(/(^|[.!?]\s+)([a-zàâéèêîôûç])/g,(m,a,b)=>a+b.toUpperCase()));
         u.voice=sv; u.lang=sv.lang; u.rate=1.0; const d=dur0(txt); VD.speakEnd=performance.now()+d+1200; window.VOXBUSY=performance.now()+d+600;
         u.onend=()=>{ VD.speakEnd=Math.min(VD.speakEnd,performance.now()+150); window.VOXBUSY=performance.now()+300; }; speechSynthesis.speak(u); return; }catch(e){} }
     if(!c) return speak0(txt,who);

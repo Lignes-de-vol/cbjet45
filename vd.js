@@ -285,7 +285,7 @@ function sayText(s){ return typeof s.s=='function'?s.s():s.s; }
 
 VD.start=function(ph,opt={}){
   if(VD.role=='BOTH' && !(window.NET&&NET.conn)) VD.demo=true;
-  Object.assign(VD,{on:true,ph,i:0,t:0,entered:false,log:[],hints:0,t0:performance.now(),peak:[0,0],rev:false,warn:'',stickHold:null,env:null});
+  Object.assign(VD,{rev:null,on:true,ph,i:0,t:0,entered:false,log:[],hints:0,t0:performance.now(),peak:[0,0],rev:false,warn:'',stickHold:null,env:null});
   const P=VDP[ph];
   if(!opt.keep){ vdPreset(P.pre); if(P.mod) P.mod(); }
   VD.steps=expand(P.steps); VD.enter(0);
@@ -293,11 +293,34 @@ VD.start=function(ph,opt={}){
   curLes=null; highlight([]); renderLesBar(); setMode(false); if(!ZONES.includes(curView)) showView('home');
   VD.render(true); if(window.NET&&NET.host) NET.push();
 };
-VD.stop=function(){ VD.demo=false; clearTimeout(VD.demoT); VD.on=false; S.botStick=false; S.scripted=false; S.trBrake=false; highlight([]); frameScreen(null); VD.render(true); try{speechSynthesis.cancel();}catch(e){} };
+VD.stop=function(){ VD.rev=null; VD.demo=false; clearTimeout(VD.demoT); VD.on=false; S.botStick=false; S.scripted=false; S.trBrake=false; highlight([]); frameScreen(null); VD.render(true); try{speechSynthesis.cancel();}catch(e){} };
 VD.enter=function(i){ VD.i=i; VD.t=0; VD.entered=false; VD.saidF=false; VD.botStage=0; VD.botT=0; VD.hiShow=false; VD.warn='';
   const s=VD.steps[i]; VD.latch=s?s.acts.map(()=>false):[]; VD.dirty=true; };
 VD.cur=()=>VD.steps[VD.i];
-VD.next=function(){ const s=VD.cur(); if(s){ VD.log.push({r:s.r,s:s.s?sayText(s):'',a:s.acts.map(a=>a.txt),me:seatOf(s.r)}); if(VD.log.length>40) VD.log.shift(); }
+// ---------- Réviser les procédures : on voit le déclencheur, puis on fait la procédure seule ----------
+const REVP=[
+ {k:'BEFORE START PROCEDURE',st:/^BEFORE START PROCEDURE$/,en:/^BEFORE START CHECK LIST COMPLETE$/,trig:"Les portes sont fermées et le PM a demandé la clairance de mise en route. Le PF appelle « BEFORE START PROCEDURE »."},
+ {k:'AFTER START PROCEDURE',st:/^AFTER START PROCEDURE$/,en:/^AFTER START CHECK LIST COMPLETE$/,trig:"Le moteur 1 est stabilisé, le PF a libéré le mécanicien (« … faire le signe à droite, merci et bonne journée ») et le sol a répondu. Le PF appelle « AFTER START PROCEDURE »."},
+ {k:'BEFORE TAKE OFF PROCEDURE',st:/^BEFORE TAKE OFF PROCEDURE$/,en:/^BEFORE TAKE OFF CHECK LIST COMPLETE$/,trig:"Autorisé à l'alignement, le PF a fait l'annonce passagers « DÉCOLLAGE IMMINENT ». Le CDB (PM) appelle « BEFORE TAKE OFF PROCEDURE »."},
+ {k:'AFTER TAKE OFF PROCEDURE',st:/^AFTER TAKE ?-?OFF PROCEDURE$/,en:/^AFTER TAKE OFF CHECK LIST COMPLETE$/,trig:"Volets rentrés, calage standard affiché (« STANDARD SET »), top de l'OFP (« AT MY TOP … TOP »). Le PF appelle « AFTER TAKE OFF PROCEDURE »."},
+ {k:'CLIMB PROCEDURE',st:/^FLIGHT LEVEL ONE HUNDRED$/,en:/^CLIMB PROCEDURE COMPLETE$/,trig:"Passage du niveau 100 en montée : le PM annonce « FLIGHT LEVEL ONE HUNDRED », le PF appelle « CLIMB PROCEDURE, SEAT BELT OFF »."},
+ {k:'DESCENT PROCEDURE',st:/^FLIGHT LEVEL ONE HUNDRED$/,en:/^DESCENT CHECK LIST COMPLETE$/,trig:"Passage du niveau 100 en descente : le PM annonce « FLIGHT LEVEL ONE HUNDRED », le PF appelle « DESCENT PROCEDURE »."},
+ {k:'AFTER LANDING PROCEDURE',st:/^AFTER LANDING PROCEDURE/,en:/^AFTER LANDING CHECK LIST COMPLETE$/,trig:"La piste est dégagée. Le CDB (PM) appelle « AFTER LANDING PROCEDURE »."},
+ {k:'PARKING PROCEDURE',st:/^SET TAXI OFF/,en:/^PARKING CHECK LIST COMPLETE$/,trig:"Arrivée au parking de Bordeaux. Le CDB (PM) annonce « SET TAXI OFF, TRANSPONDER STBY 2000 »."}];
+VD.revList=function(){ if(VD._revL) return VD._revL; const out=[]; let ph=0, i0=0;
+  const txt=s=>{ try{ return s.s?String(sayText(s)).trim().toUpperCase():''; }catch(e){ return ''; } };
+  for(const R of REVP){ let found=null;
+    for(let p=ph;p<VDP.length&&!found;p++){ const L=expand(VDP[p].steps);
+      for(let i=(p==ph?i0:0);i<L.length;i++){ if(R.st.test(txt(L[i]))){ let e=-1; for(let j=i+1;j<L.length;j++) if(R.en.test(txt(L[j]))){ e=j; break; } if(e<0) continue; /* la procédure continue à l'étape suivante : on la prend là */ found={...R,ph:p,i,e}; break; } } }
+    if(found){ out.push(found); ph=found.ph; i0=found.e+1; } }
+  return VD._revL=out; };
+VD.revStart=function(n,role){ const R=VD.revList()[n]; if(!R) return; VD.demo=false; VD.role=role; VD.start(R.ph);
+  for(let j=0;j<R.i;j++){ const s=VD.steps[j]; if(s.clOpen) try{ eclOpen(s.clOpen); }catch(e){} (s.acts||[]).forEach(a=>{ try{ a.doit(); }catch(e){} }); }
+  if(S.ecl) S.ecl.mode='menu';
+  VD.enter(R.i); VD.rev={n,k:R.k,end:R.e,errs:0,t0:performance.now()}; VD.render(true); };
+function revEnd(){ const R=VD.rev; VD.rev=null; VD.on=false; VD.finished=true; S.botStick=false; highlight([]); frameScreen(null); VD.render(true);
+  if(window.revDone) revDone(R,Math.round((performance.now()-R.t0)/1000)); }
+VD.next=function(){ if(VD.rev&&VD.i>=VD.rev.end){ const s=VD.cur(); if(s) VD.log.push({r:s.r,s:s.s?sayText(s):'',a:s.acts.map(a=>a.txt),me:seatOf(s.r)}); revEnd(); return; } const s=VD.cur(); if(s){ VD.log.push({r:s.r,s:s.s?sayText(s):'',a:s.acts.map(a=>a.txt),me:seatOf(s.r)}); if(VD.log.length>40) VD.log.shift(); }
   if(VD.i+1>=VD.steps.length){ VD.finish(); return; } VD.enter(VD.i+1); };
 VD.finish=function(){ const P=VDP[VD.ph], sec=Math.round((performance.now()-VD.t0)/1000);
   PROG.vd=PROG.vd||{}; const k=P.id+'_'+VD.role+'_'+VD.lvl, prev=PROG.vd[k];
@@ -313,6 +336,10 @@ VD.say=function(fromRemote){ const s=VD.cur(); if(!s||!VD.on) return;
 VD.markSaid=function(){ const s=VD.cur(); if(s&&s.s&&seatOf(s.r)=='me'){ VD.saidF=true; VD.dirty=true; } };
 VD.hint=function(){ VD.hiShow=true; VD.hints++; VD.dirty=true; };
 VD.onUser=function(id){ VD.dirty=true; };
+// commandes attendues de MOI à l'étape en cours (dans l'ordre si l'étape est séquentielle) ; null = pas mon tour / pas de scénario
+VD.expectIds=function(){ const s=VD.cur(); if(!s||!VD.on||VD.demo||s.r=='ENV'||seatOf(s.r)!=='me') return null; const L=VD.latch||[]; let ids=[];
+  for(let k=0;k<s.acts.length;k++){ if(L[k]) continue; ids.push(...s.acts[k].ids); if(s.seq) break; }
+  if(s.clItem||s.cl) ids.push('kVALID'); return ids; };
 VD.holdStick=function(x,y){ VD.stickHold={x,y,t:1.1}; };
 VD.scriptedNow=()=>S.scripted;
 
@@ -360,9 +387,18 @@ VD.step=function(dt){
     return;
   }
   // humain (moi ou partenaire)
+  if(s.cl && !s.clItem && !(s.acts&&s.acts.length)){
+    const nx=VD.steps.slice(VD.i+1).find(x=>x.clItem);
+    if(nx && eclItemOk(nx) && VD.t>0.15){ VD.next(); return; }                    // item déjà validé : on passe à l'item suivant
+    const txt=s.s?sayText(s):''; if(VD.t>(txt?speakDur(txt)/1000:0)+0.5){ VD.next(); return; }   // le temps de le dire, puis on enchaîne
+    return; }
+  // vérification visuelle (N2, N1, FUEL FLOW, ITT, OIL PRESSURE, LOC STAR, POSITIVE CLIMB…) : pas d'action, on regarde l'instrument.
+  // La condition est remplie (sinon on attend plus haut) : on laisse le temps de l'annoncer puis on enchaîne seul.
+  if(s.w && s.s && !(s.acts&&s.acts.length) && !s.clItem){ const txt=sayText(s); if(VD.saidF || VD.t>(txt?speakDur(txt)/1000:0)+0.6) VD.next(); return; }
   const actsOk=VD.latch.every(Boolean) && (!s.clItem||eclItemOk(s));
   // à distance : dès que l'action attendue est faite (commande, check-list), on passe tout seul à l'étape suivante
-  const remoteAuto=!!(window.NET&&NET.conn)&&((s.acts&&s.acts.length)||s.clItem);
+  // dès que l'action attendue est faite (commande, check-list), on passe tout seul à l'étape suivante (seul ou à distance)
+  const remoteAuto=!!((s.acts&&s.acts.length)||s.clItem);
   const sayOk=!s.s || VD.saidF || remoteAuto;
   if(actsOk && sayOk && VD.t>(remoteAuto&&!VD.saidF?0.8:0.25)) VD.next();
 };
@@ -424,7 +460,7 @@ function speak(txt,who){
   window.VOXBUSY=performance.now()+speakDur(txt)+600;
   if(window.NET&&NET.host&&NET.conn) NET.send({t:'speak',txt,who});
   if(!VD.voice||!TTS.ok) return;
-  try{ const fr=isFr(txt), u=new SpeechSynthesisUtterance(txt.replace(/\s*\([^)]*\)/g,'').replace(/\.\.\./g,', ').toLowerCase()); const v=voiceFor(fr); if(v) u.voice=v; u.lang=fr?'fr-FR':'en-GB';
+  try{ const fr=isFr(txt), u=new SpeechSynthesisUtterance(txt.replace(/\s*\([^)]*\)/g,'').replace(/\bON\b(?=\s*(?:$|[,.;:!?)]))/g,fr?'aune':'ON').replace(/\.\.\./g,', ').toLowerCase()); const v=voiceFor(fr); if(v) u.voice=v; u.lang=fr?'fr-FR':'en-GB';
     u.rate=who=='AVION'?1.1:1.05; u.pitch=who=='AVION'?0.6:(who=='SOL'?0.9:1.05); speechSynthesis.speak(u); }catch(e){}
 }
 function flashIds(ids){ ids.forEach(id=>$$(`.ctl[data-id="${id}"],[data-tg="${id}"]`).forEach(el=>{ el.classList.remove('botfx'); void el.offsetWidth; el.classList.add('botfx'); })); }

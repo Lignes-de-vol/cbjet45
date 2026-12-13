@@ -92,7 +92,7 @@ function interp(t,x){ if(x<=t[0][0]) return t[0][1]; for(let i=1;i<t.length;i++)
 function tow(){ return S.fms.zfw ? S.fms.zfw+S.fuel[0]+S.fuel[1]-200 : 0; }
 function fmsSpeeds(){ const w=tow(); if(!w){ S.fms.v1=S.fms.vr=S.fms.v2=0; return; } const v2=Math.round(interp(V2TAB,w)+3); Object.assign(S.fms,{v2,vr:v2-7,v1:v2-12}); }
 function trimFromMac(m){ return Math.round(6.2-(m-16)*.2); } // trim décollage arrondi à l'entier
-function n1Tab(){ const to=91.6, flx=S.fms.tflex?Math.round((to-(S.fms.tflex-15)*.1)*10)/10:null; return {TO:to,FLX:flx,CLB:89.7,MCT:92.7,CRZ:85.4,GA:93.4}; }
+function n1Tab(){ const oat=window.PREPOAT?PREPOAT():9, to=91.6, flx=S.fms.tflex?Math.round((to-(S.fms.tflex-oat)*.1)*10)/10:null; return {TO:to,FLX:flx,CLB:89.7,MCT:92.7,CRZ:85.4,GA:93.4}; }
 function n1Bug(){ const s=S.fms.n1Sel; if(!s) return null; return n1Tab()[s]; }
 function vref(){ const gw=(S.fms.zfw||15800)+S.fuel[0]+S.fuel[1]; return Math.round(interp(V2TAB,gw)-6); }
 
@@ -173,9 +173,9 @@ const P737={
       R5:v=>{ const n=+v; if(!(n>=1000&&n<=18000)) return bad(); f.ta=n; },
       L6:()=>go('INDEX'),R6:()=>go('N1')}}; },
  N1:()=>{ const t=n1Tab(), s=S.fms.n1Sel, m=k=>(s==k?'<SEL> ':'')+(t[k]==null?'--.-':t[k].toFixed(1));
-   return {t:'N1 LIMIT',pg:[1,1],L:[['SEL TEMP',S.fms.tflex?S.fms.tflex+'°C':'--°C'],['OAT','15°C'],['',''],['',''],['',''],['------------------------','<TAKEOFF']],
+   return {t:'N1 LIMIT',pg:[1,1],L:[['SEL TEMP',S.fms.tflex?S.fms.tflex+'°C':'--°C'],['OAT',(window.PREPOAT?PREPOAT():9)+'°C'],['',''],['',''],['',''],['------------------------','<TAKEOFF']],
    R:[['TO',m('TO')],['FLX',m('FLX')],['CLB',m('CLB')],['MCT',m('MCT')],['CRZ',m('CRZ')],['GA',m('GA')]],
-   k:{L1:v=>{ const n=+v; if(!(n>15&&n<=60)) return bad(); S.fms.tflex=n; },L6:()=>go('TAKEOFF'),
+   k:{L1:v=>{ const n=+v, oat=window.PREPOAT?PREPOAT():9; if(!(n>oat&&n<=60)) return bad(); S.fms.tflex=n; },L6:()=>go('TAKEOFF'),
       R1:()=>S.fms.n1Sel='TO',R2:()=>{ if(!S.fms.tflex) return bad('ENTER SEL TEMP'); S.fms.n1Sel='FLX'; },R3:()=>S.fms.n1Sel='CLB',R4:()=>S.fms.n1Sel='MCT',R5:()=>S.fms.n1Sel='CRZ',R6:()=>S.fms.n1Sel='GA'}}; },
  TAKEOFF:()=>{ const f=S.fms, r=f.ra||curRte()||{}; if((f.sub||1)==2) return {t:'TAKEOFF REF',pg:[2,2],
      L:[['RW WIND','000°/0'],['RW SLOPE/HDG','U0.0/'+(r.rwy?pad(r.rwy==27?269:226,3):'---')],['OAT','15°C'],['',''],['',''],['------------------------','<INDEX']],
